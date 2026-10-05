@@ -1,6 +1,8 @@
 export enum TileType {
     Wall,
-    Floor
+    Floor,
+    StairsUp,
+    StairsDown
 }
 
 export class Tile {
@@ -11,6 +13,6 @@ export class Tile {
     ) {}
 
     public get isWalkable(): boolean {
-        return this.type === TileType.Floor;
+        return this.type !== TileType.Wall;
     }
 }

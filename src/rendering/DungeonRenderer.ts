@@ -22,24 +22,26 @@ export class DungeonRenderer extends Container {
 
                 const graphic = new Graphics();
 
-                if (tile.type === TileType.Floor) {
-                    graphic.rect(
-                        0,
-                        0,
-                        this.tileSize,
-                        this.tileSize
-                    );
+                switch (tile.type) {
+                    case TileType.Floor:
+                        graphic.rect(0, 0, this.tileSize, this.tileSize);
+                        graphic.fill(0x555555);
+                        break;
 
-                    graphic.fill(0x555555);
-                } else {
-                    graphic.rect(
-                        0,
-                        0,
-                        this.tileSize,
-                        this.tileSize
-                    );
+                    case TileType.StairsUp:
+                        graphic.rect(0, 0, this.tileSize, this.tileSize);
+                        graphic.fill(0x4488ff);
+                        break;
 
-                    graphic.fill(0x181818);
+                    case TileType.StairsDown:
+                        graphic.rect(0, 0, this.tileSize, this.tileSize);
+                        graphic.fill(0xffaa00);
+                        break;
+
+                    default:
+                        graphic.rect(0, 0, this.tileSize, this.tileSize);
+                        graphic.fill(0x181818);
+                        break;
                 }
 
                 graphic.position.set(

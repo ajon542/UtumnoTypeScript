@@ -40,6 +40,8 @@ export class DungeonGenerator {
             level.rooms.push(room);
         }
 
+        this.placeStairs(level);
+
         return level;
     }
 
@@ -158,5 +160,28 @@ export class DungeonGenerator {
         return Math.floor(
             Math.random() * (max - min + 1)
         ) + min;
+    }
+
+    private placeStairs(level: DungeonLevel): void {
+        if (level.rooms.length < 2) {
+            return;
+        }
+
+        const firstRoom = level.rooms[0];
+        const lastRoom = level.rooms[level.rooms.length - 1];
+
+        if (level.depth > 1) {
+            level.setTileType(
+                firstRoom.centerX,
+                firstRoom.centerY,
+                TileType.StairsUp
+            );
+        }
+
+        level.setTileType(
+            lastRoom.centerX,
+            lastRoom.centerY,
+            TileType.StairsDown
+        );
     }
 }
