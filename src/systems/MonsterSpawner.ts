@@ -7,6 +7,8 @@ import {
     GOBLIN_SPAWN_CHANCE,
     MAX_MONSTERS_PER_ROOM,
     MIN_MONSTERS_PER_ROOM,
+    ORC_MIN_DEPTH,
+    ORC_SPAWN_CHANCE,
     ROOM_MONSTER_SPAWN_CHANCE
 } from "../core/GameConfig";
 
@@ -100,7 +102,17 @@ export class MonsterSpawner {
             return MonsterType.Rat;
         }
 
-        return Math.random() < GOBLIN_SPAWN_CHANCE ? MonsterType.Goblin : MonsterType.Rat;
+        const roll = Math.random();
+
+        if (depth >= ORC_MIN_DEPTH && roll < ORC_SPAWN_CHANCE) {
+            return MonsterType.Orc;
+        }
+
+        if (roll < ORC_SPAWN_CHANCE + GOBLIN_SPAWN_CHANCE) {
+            return MonsterType.Goblin;
+        }
+
+        return MonsterType.Rat;
     }
 
     private randomInt(min: number, max: number): number {

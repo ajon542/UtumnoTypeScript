@@ -9,12 +9,17 @@ import {
     RAT_ACTION_INTERVAL,
     RAT_BASE_DAMAGE,
     RAT_BASE_EXPERIENCE,
-    RAT_BASE_HEALTH
+    RAT_BASE_HEALTH,
+    ORC_ACTION_INTERVAL,
+    ORC_BASE_DAMAGE,
+    ORC_BASE_EXPERIENCE,
+    ORC_BASE_HEALTH
 } from "../core/GameConfig";
 
 export enum MonsterType {
     Rat,
-    Goblin
+    Goblin,
+    Orc
 }
 
 export class Monster extends Entity {
@@ -51,6 +56,12 @@ export class Monster extends Entity {
                 this.damage = GOBLIN_BASE_DAMAGE + Math.floor(depthTier / 2);
                 this.experienceReward = GOBLIN_BASE_EXPERIENCE + depthTier;
                 this.actionInterval = GOBLIN_ACTION_INTERVAL;
+                break;
+            case MonsterType.Orc:
+                this.maxHealth = ORC_BASE_HEALTH + depthHealthBonus;
+                this.damage = ORC_BASE_DAMAGE + Math.floor(depthTier / 2);
+                this.experienceReward = ORC_BASE_EXPERIENCE + depthTier;
+                this.actionInterval = ORC_ACTION_INTERVAL;
                 break;
         }
 

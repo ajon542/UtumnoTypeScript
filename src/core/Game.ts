@@ -453,9 +453,10 @@ export class Game {
         switch (monster.type) {
             case MonsterType.Rat:
                 return 0xcc3333;
-
             case MonsterType.Goblin:
                 return 0x33aa44;
+            case MonsterType.Orc:
+                return 0x8b4513;
         }
     }
 

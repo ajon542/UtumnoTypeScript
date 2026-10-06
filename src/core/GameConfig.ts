@@ -17,6 +17,13 @@ export const GOBLIN_BASE_DAMAGE = 2;
 export const GOBLIN_BASE_EXPERIENCE = 4;
 export const GOBLIN_ACTION_INTERVAL = 1;
 
+export const ORC_BASE_HEALTH = 10;
+export const ORC_BASE_DAMAGE = 3;
+export const ORC_BASE_EXPERIENCE = 7;
+export const ORC_ACTION_INTERVAL = 1;
+export const ORC_MIN_DEPTH = 6;
+export const ORC_SPAWN_CHANCE = 0.20;
+
 export const MONSTER_DETECTION_RANGE = 5;
 export const MONSTER_HEALTH_PER_DEPTH = 0.5;
 
