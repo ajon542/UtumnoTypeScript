@@ -1,13 +1,17 @@
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
+import { PathfindingSystem } from "./PathfindingSystem";
 
 export class MonsterSystem {
     private readonly detectionRange = 5;
+    private readonly pathfinding: PathfindingSystem;
 
     constructor(
         private readonly level: DungeonLevel
-    ) {}
+    ) {
+        this.pathfinding = new PathfindingSystem(level);
+    }
 
     public update(
         monsters: Monster[],
@@ -43,50 +47,42 @@ export class MonsterSystem {
         player: Player,
         monsters: Monster[]
     ): void {
-        const deltaX = player.x - monster.x;
-        const deltaY = player.y - monster.y;
+        const nextStep =
+            this.pathfinding.findNextStep(
+                {
+                    x: monster.x,
+                    y: monster.y
+                },
+                {
+                    x: player.x,
+                    y: player.y
+                }
+            );
 
-        let moveX = 0;
-        let moveY = 0;
-
-        if (Math.abs(deltaX) > Math.abs(deltaY)) {
-            moveX = Math.sign(deltaX);
-        } else {
-            moveY = Math.sign(deltaY);
-        }
-
-        const targetX = monster.x + moveX;
-        const targetY = monster.y + moveY;
-
-        const tile = this.level.getTile(
-            targetX,
-            targetY
-        );
-
-        if (!tile?.isWalkable) {
-            return;
-        }
-
-        if (
-            targetX === player.x &&
-            targetY === player.y
-        ) {
+        if (!nextStep) {
             return;
         }
 
         const occupied = monsters.some(
             other =>
                 other !== monster &&
-                other.x === targetX &&
-                other.y === targetY
+                other.x === nextStep.x &&
+                other.y === nextStep.y
         );
 
         if (occupied) {
             return;
         }
 
-        monster.x = targetX;
-        monster.y = targetY;
+        if (
+            nextStep.x === player.x &&
+            nextStep.y === player.y
+        ) {
+            return;
+        }
+
+        monster.x = nextStep.x;
+        monster.y = nextStep.y;
     }
 
     private getDistance(
