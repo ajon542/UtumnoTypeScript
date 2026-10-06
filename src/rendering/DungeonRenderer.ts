@@ -1,9 +1,9 @@
 import { Container, Graphics } from "pixi.js";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType } from "../dungeon/Tile";
+import { TILE_SIZE } from "../core/GameConfig";
 
 export class DungeonRenderer extends Container {
-    private readonly tileSize = 16;
 
     constructor(level: DungeonLevel) {
         super();
@@ -24,29 +24,29 @@ export class DungeonRenderer extends Container {
 
                 switch (tile.type) {
                     case TileType.Floor:
-                        graphic.rect(0, 0, this.tileSize, this.tileSize);
+                        graphic.rect(0, 0, TILE_SIZE, TILE_SIZE);
                         graphic.fill(0x555555);
                         break;
 
                     case TileType.StairsUp:
-                        graphic.rect(0, 0, this.tileSize, this.tileSize);
+                        graphic.rect(0, 0, TILE_SIZE, TILE_SIZE);
                         graphic.fill(0x4488ff);
                         break;
 
                     case TileType.StairsDown:
-                        graphic.rect(0, 0, this.tileSize, this.tileSize);
+                        graphic.rect(0, 0, TILE_SIZE, TILE_SIZE);
                         graphic.fill(0xffaa00);
                         break;
 
                     default:
-                        graphic.rect(0, 0, this.tileSize, this.tileSize);
+                        graphic.rect(0, 0, TILE_SIZE, TILE_SIZE);
                         graphic.fill(0x181818);
                         break;
                 }
 
                 graphic.position.set(
-                    x * this.tileSize,
-                    y * this.tileSize
+                    x * TILE_SIZE,
+                    y * TILE_SIZE
                 );
 
                 this.addChild(graphic);

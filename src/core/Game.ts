@@ -8,17 +8,24 @@ import { DungeonRenderer } from "../rendering/DungeonRenderer";
 import { EntityRenderer } from "../rendering/EntityRenderer";
 import { MovementSystem } from "../systems/MovementSystem";
 import { HudRenderer } from "../rendering/HudRenderer";
+import { Monster } from "../entities/Monster";
+import { MonsterSpawner } from "../systems/MonsterSpawner";
+import { CombatSystem } from "../systems/CombatSystem";
 
 export class Game {
     private readonly world = new Container();
     private readonly generator = new DungeonGenerator();
+    private readonly monsterSpawner = new MonsterSpawner();
     private readonly hud = new HudRenderer();
+    private readonly combatSystem = new CombatSystem();
 
     private level!: DungeonLevel;
     private player!: Player;
     private playerRenderer!: EntityRenderer;
     private movementSystem!: MovementSystem;
     private camera!: Camera;
+    private monsters: Monster[] = [];
+    private readonly monsterRenderers = new Map<Monster, EntityRenderer>();
 
     private depth = 1;
 
@@ -59,16 +66,37 @@ export class Game {
             spawnRoom.centerY
         );
 
+        this.monsters = this.monsterSpawner.spawn(this.level);
+
         this.movementSystem = new MovementSystem(this.level);
 
         const dungeonRenderer =
             new DungeonRenderer(this.level);
 
         this.playerRenderer =
-            new EntityRenderer(this.player);
+            new EntityRenderer(
+                this.player,
+                0xffffff
+            );
 
         this.world.addChild(dungeonRenderer);
         this.world.addChild(this.playerRenderer);
+
+        this.monsterRenderers.clear();
+
+        for (const monster of this.monsters) {
+            const monsterRenderer = new EntityRenderer(
+                monster,
+                0xcc3333
+            );
+
+            this.monsterRenderers.set(
+                monster,
+                monsterRenderer
+            );
+
+            this.world.addChild(monsterRenderer);
+        }
 
         this.camera = new Camera(
             this.world,
@@ -91,41 +119,69 @@ export class Game {
     }
 
     private handleKeyDown(event: KeyboardEvent): void {
-        let moved = false;
+        let deltaX = 0;
+        let deltaY = 0;
 
-        switch (event.key.toLowerCase()) {
-            case "w":
-                moved = this.movementSystem.move(
-                    this.player,
-                    0,
-                    -1
-                );
+        switch (event.key) {
+            case "ArrowUp":
+                deltaY = -1;
                 break;
 
-            case "s":
-                moved = this.movementSystem.move(
-                    this.player,
-                    0,
-                    1
-                );
+            case "ArrowDown":
+                deltaY = 1;
                 break;
 
-            case "a":
-                moved = this.movementSystem.move(
-                    this.player,
-                    -1,
-                    0
-                );
+            case "ArrowLeft":
+                deltaX = -1;
                 break;
 
-            case "d":
-                moved = this.movementSystem.move(
-                    this.player,
-                    1,
-                    0
-                );
+            case "ArrowRight":
+                deltaX = 1;
                 break;
+
+            default:
+                return;
         }
+
+        event.preventDefault();
+
+        const targetX = this.player.x + deltaX;
+        const targetY = this.player.y + deltaY;
+
+        const monster = this.monsters.find(
+            monster =>
+                monster.x === targetX &&
+                monster.y === targetY
+        );
+
+        if (monster) {
+            this.combatSystem.attack(monster);
+
+            if (monster.isDead) {
+                this.monsters = this.monsters.filter(
+                    existingMonster =>
+                        existingMonster !== monster
+                );
+
+                const renderer =
+                    this.monsterRenderers.get(monster);
+
+                if (renderer) {
+                    this.world.removeChild(renderer);
+                    renderer.destroy();
+
+                    this.monsterRenderers.delete(monster);
+                }
+            }
+
+            return;
+        }
+
+        const moved = this.movementSystem.move(
+            this.player,
+            deltaX,
+            deltaY
+        );
 
         if (!moved) {
             return;
