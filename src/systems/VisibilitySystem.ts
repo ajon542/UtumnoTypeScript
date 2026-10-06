@@ -1,5 +1,8 @@
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { VisibilityState } from "../dungeon/Tile";
+import {
+    TileType,
+    VisibilityState
+} from "../dungeon/Tile";
 import { Player } from "../entities/Player";
 
 export class VisibilitySystem {
@@ -28,17 +31,103 @@ export class VisibilitySystem {
                     continue;
                 }
 
-                const distance = Math.sqrt(
-                    Math.pow(x - player.x, 2) +
-                    Math.pow(y - player.y, 2)
-                );
-
-                if (distance > this.visionRadius) {
+                if (
+                    !this.isWithinVisionRadius(
+                        player.x,
+                        player.y,
+                        x,
+                        y
+                    )
+                ) {
                     continue;
                 }
 
-                tile.visibility =
-                    VisibilityState.Visible;
+                if (
+                    this.hasLineOfSight(
+                        player.x,
+                        player.y,
+                        x,
+                        y
+                    )
+                ) {
+                    tile.visibility =
+                        VisibilityState.Visible;
+                }
+            }
+        }
+    }
+
+    private isWithinVisionRadius(
+        startX: number,
+        startY: number,
+        targetX: number,
+        targetY: number
+    ): boolean {
+        const deltaX = targetX - startX;
+        const deltaY = targetY - startY;
+
+        const distance = Math.sqrt(
+            deltaX * deltaX +
+            deltaY * deltaY
+        );
+
+        return distance <= this.visionRadius;
+    }
+
+    private hasLineOfSight(
+        startX: number,
+        startY: number,
+        targetX: number,
+        targetY: number
+    ): boolean {
+        let x = startX;
+        let y = startY;
+
+        const deltaX = Math.abs(targetX - startX);
+        const deltaY = Math.abs(targetY - startY);
+
+        const stepX =
+            startX < targetX ? 1 : -1;
+
+        const stepY =
+            startY < targetY ? 1 : -1;
+
+        let error = deltaX - deltaY;
+
+        while (true) {
+            if (
+                x === targetX &&
+                y === targetY
+            ) {
+                return true;
+            }
+
+            // Do not let the player's own tile block vision.
+            if (
+                x !== startX ||
+                y !== startY
+            ) {
+                const tile =
+                    this.level.getTile(x, y);
+
+                if (
+                    !tile ||
+                    tile.type === TileType.Wall
+                ) {
+                    return false;
+                }
+            }
+
+            const doubleError = 2 * error;
+
+            if (doubleError > -deltaY) {
+                error -= deltaY;
+                x += stepX;
+            }
+
+            if (doubleError < deltaX) {
+                error += deltaX;
+                y += stepY;
             }
         }
     }
