@@ -11,7 +11,7 @@ import { DungeonRenderer } from "../rendering/DungeonRenderer";
 import { EntityRenderer } from "../rendering/EntityRenderer";
 import { MovementSystem } from "../systems/MovementSystem";
 import { HudRenderer } from "../rendering/HudRenderer";
-import { Monster } from "../entities/Monster";
+import { Monster, MonsterType } from "../entities/Monster";
 import { MonsterSpawner } from "../systems/MonsterSpawner";
 import { CombatSystem } from "../systems/CombatSystem";
 import { MonsterSystem } from "../systems/MonsterSystem";
@@ -116,7 +116,7 @@ export class Game {
         for (const monster of this.monsters) {
             const monsterRenderer = new EntityRenderer(
                 monster,
-                0xcc3333
+                this.getMonsterColor(monster)
             );
 
             this.monsterRenderers.set(
@@ -418,5 +418,15 @@ export class Game {
 
         this.depth = newDepth;
         this.loadLevel(this.depth, change > 0 ? "up" : "down");
+    }
+
+    private getMonsterColor(monster: Monster): number {
+        switch (monster.type) {
+            case MonsterType.Rat:
+                return 0xcc3333;
+
+            case MonsterType.Goblin:
+                return 0x33aa44;
+        }
     }
 }

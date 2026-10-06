@@ -30,11 +30,13 @@ export class MonsterSpawner {
                     continue;
                 }
 
+                const monsterType = this.selectMonsterType(level.depth);
+
                 monsters.push(
                     new Monster(
                         position.x,
                         position.y,
-                        MonsterType.Rat,
+                        monsterType,
                         level.depth
                     )
                 );
@@ -82,6 +84,14 @@ export class MonsterSpawner {
         }
 
         return undefined;
+    }
+
+    private selectMonsterType(depth: number): MonsterType {
+        if (depth < 3) {
+            return MonsterType.Rat;
+        }
+
+        return Math.random() < 0.7 ? MonsterType.Rat : MonsterType.Goblin;
     }
 
     private randomInt(min: number, max: number): number {

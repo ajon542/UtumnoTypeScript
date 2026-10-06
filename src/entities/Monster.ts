@@ -1,7 +1,8 @@
 import { Entity } from "./Entity";
 
 export enum MonsterType {
-    Rat
+    Rat,
+    Goblin
 }
 
 export class Monster extends Entity {
@@ -25,16 +26,17 @@ export class Monster extends Entity {
 
         switch (type) {
             case MonsterType.Rat:
-                this.maxHealth =
-                    3 + depthTier;
-
-                this.damage =
-                    1 + Math.floor(depthTier / 2);
-
-                this.experienceReward =
-                    2 + depthTier;
-
+                this.maxHealth = 3 + depthTier;
+                this.damage = 1 + Math.floor(depthTier / 2);
+                this.experienceReward = 2 + depthTier;
                 this.actionInterval = 2;
+                break;
+
+            case MonsterType.Goblin:
+                this.maxHealth = 5 + depthTier;
+                this.damage = 2 + Math.floor(depthTier / 2);
+                this.experienceReward = 4 + depthTier;
+                this.actionInterval = 1;
                 break;
         }
 
