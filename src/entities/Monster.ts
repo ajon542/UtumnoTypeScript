@@ -10,19 +10,31 @@ export class Monster extends Entity {
     public readonly actionInterval: number;
     private turnsUntilAction = 0;
     public readonly experienceReward: number;
+    public readonly damage!: number;
 
     constructor(
         x: number,
         y: number,
-        public readonly type: MonsterType
+        public readonly type: MonsterType,
+        depth: number = 1
     ) {
         super(x, y);
 
+        const depthTier =
+            Math.floor((depth - 1) / 5);
+
         switch (type) {
             case MonsterType.Rat:
-                this.maxHealth = 3;
+                this.maxHealth =
+                    3 + depthTier;
+
+                this.damage =
+                    1 + Math.floor(depthTier / 2);
+
+                this.experienceReward =
+                    2 + depthTier;
+
                 this.actionInterval = 2;
-                this.experienceReward = 2;
                 break;
         }
 

@@ -34,7 +34,8 @@ export class MonsterSpawner {
                     new Monster(
                         position.x,
                         position.y,
-                        MonsterType.Rat
+                        MonsterType.Rat,
+                        level.depth
                     )
                 );
             }

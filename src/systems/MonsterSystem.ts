@@ -34,7 +34,10 @@ export class MonsterSystem {
             }
 
             if (distance === 1) {
-                player.takeDamage(1);
+                player.takeDamage(
+                    monster.damage
+                );
+
                 continue;
             }
 

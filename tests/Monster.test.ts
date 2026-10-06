@@ -27,3 +27,42 @@ test("rat awards two experience", () => {
 
     expect(rat.experienceReward).toBe(2);
 });
+
+test("rat has base stats at shallow depths", () => {
+    const rat = new Monster(
+        0,
+        0,
+        MonsterType.Rat,
+        1
+    );
+
+    expect(rat.maxHealth).toBe(3);
+    expect(rat.damage).toBe(1);
+    expect(rat.experienceReward).toBe(2);
+});
+
+test("rat becomes stronger at depth six", () => {
+    const rat = new Monster(
+        0,
+        0,
+        MonsterType.Rat,
+        6
+    );
+
+    expect(rat.maxHealth).toBe(4);
+    expect(rat.damage).toBe(1);
+    expect(rat.experienceReward).toBe(3);
+});
+
+test("rat damage increases at depth eleven", () => {
+    const rat = new Monster(
+        0,
+        0,
+        MonsterType.Rat,
+        11
+    );
+
+    expect(rat.maxHealth).toBe(5);
+    expect(rat.damage).toBe(2);
+    expect(rat.experienceReward).toBe(4);
+});
