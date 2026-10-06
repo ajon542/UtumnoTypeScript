@@ -11,6 +11,7 @@ import { HudRenderer } from "../rendering/HudRenderer";
 import { Monster } from "../entities/Monster";
 import { MonsterSpawner } from "../systems/MonsterSpawner";
 import { CombatSystem } from "../systems/CombatSystem";
+import { MonsterSystem } from "../systems/MonsterSystem";
 
 export class Game {
     private readonly world = new Container();
@@ -23,10 +24,12 @@ export class Game {
     private player!: Player;
     private playerRenderer!: EntityRenderer;
     private movementSystem!: MovementSystem;
+    private monsterSystem!: MonsterSystem;
     private camera!: Camera;
     private monsters: Monster[] = [];
     private readonly monsterRenderers = new Map<Monster, EntityRenderer>();
-
+    
+    private playerInitialized = false;
     private depth = 1;
 
     constructor(
@@ -61,14 +64,27 @@ export class Game {
             throw new Error("Dungeon generation produced no rooms.");
         }
 
-        this.player = new Player(
-            spawnRoom.centerX,
-            spawnRoom.centerY
+        if (!this.playerInitialized) {
+            this.player = new Player(
+                spawnRoom.centerX,
+                spawnRoom.centerY
+            );
+
+            this.playerInitialized = true;
+        } else {
+            this.player.x = spawnRoom.centerX;
+            this.player.y = spawnRoom.centerY;
+        }
+
+        this.hud.setHealth(
+            this.player.health,
+            this.player.maxHealth
         );
 
         this.monsters = this.monsterSpawner.spawn(this.level);
 
         this.movementSystem = new MovementSystem(this.level);
+        this.monsterSystem = new MonsterSystem(this.level);
 
         const dungeonRenderer =
             new DungeonRenderer(this.level);
@@ -174,6 +190,8 @@ export class Game {
                 }
             }
 
+            this.updateMonsters();
+
             return;
         }
 
@@ -195,6 +213,7 @@ export class Game {
         );
 
         this.checkStairs();
+        this.updateMonsters();
     }
 
     private checkStairs(): void {
@@ -229,5 +248,24 @@ export class Game {
                 "down"
             );
         }
+    }
+
+    private updateMonsters(): void {
+        this.monsterSystem.update(
+            this.monsters,
+            this.player
+        );
+
+        for (const monster of this.monsters) {
+            const renderer =
+                this.monsterRenderers.get(monster);
+
+            renderer?.updatePosition();
+        }
+
+        this.hud.setHealth(
+            this.player.health,
+            this.player.maxHealth
+        );
     }
 }
