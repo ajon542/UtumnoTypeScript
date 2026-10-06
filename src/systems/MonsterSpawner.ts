@@ -4,7 +4,7 @@ import { Monster, MonsterType } from "../entities/Monster";
 import { Room } from "../dungeon/Room";
 
 export class MonsterSpawner {
-    public spawn(level: DungeonLevel): Monster[] {
+    public spawn(level: DungeonLevel, playerX: number, playerY: number): Monster[] {
         const monsters: Monster[] = [];
 
         // Skip the first room because the player normally
@@ -20,11 +20,7 @@ export class MonsterSpawner {
             const monsterCount = this.randomInt(1, 3);
 
             for (let j = 0; j < monsterCount; j++) {
-                const position = this.findSpawnPosition(
-                    level,
-                    room,
-                    monsters
-                );
+                const position = this.findSpawnPosition(level, room, monsters, playerX, playerY);
 
                 if (!position) {
                     continue;
@@ -49,7 +45,9 @@ export class MonsterSpawner {
     private findSpawnPosition(
         level: DungeonLevel,
         room: Room,
-        monsters: Monster[]
+        monsters: Monster[],
+        playerX: number,
+        playerY: number
     ): { x: number; y: number } | undefined {
         const maxAttempts = 20;
 
@@ -67,6 +65,10 @@ export class MonsterSpawner {
             const tile = level.getTile(x, y);
 
             if (!tile || tile.type !== TileType.Floor) {
+                continue;
+            }
+
+            if (x === playerX && y === playerY) {
                 continue;
             }
 

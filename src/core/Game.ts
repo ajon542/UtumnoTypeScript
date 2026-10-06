@@ -94,8 +94,8 @@ export class Game {
 
         this.updateHud();
 
-        this.monsters = this.monsterSpawner.spawn(this.level);
-
+        this.monsters = this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
+        
         this.movementSystem = new MovementSystem(this.level);
         this.monsterSystem = new MonsterSystem(this.level);
 
@@ -277,42 +277,32 @@ export class Game {
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
 
-        this.checkStairs();
+        if (this.checkStairs()) {
+            return;
+        }
         this.updateMonsters();
     }
 
-    private checkStairs(): void {
-        const tile = this.level.getTile(
-            this.player.x,
-            this.player.y
-        );
+    private checkStairs(): boolean {
+        const tile = this.level.getTile(this.player.x, this.player.y);
 
         if (!tile) {
-            return;
+            return false;
         }
 
         if (tile.type === TileType.StairsDown) {
             this.depth++;
-
-            this.loadLevel(
-                this.depth,
-                "up"
-            );
-
-            return;
+            this.loadLevel(this.depth, "up");
+            return true;
         }
 
-        if (
-            tile.type === TileType.StairsUp &&
-            this.depth > 1
-        ) {
+        if (tile.type === TileType.StairsUp && this.depth > 1) {
             this.depth--;
-
-            this.loadLevel(
-                this.depth,
-                "down"
-            );
+            this.loadLevel(this.depth, "down");
+            return true;
         }
+
+        return false;
     }
 
     private updateMonsters(): void {
