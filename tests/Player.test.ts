@@ -1,5 +1,6 @@
 import { Player } from "../src/entities/Player";
 import { Item, ItemRarity, ItemType } from "../src/items/Item";
+import { PLAYER_REGENERATION_INTERVAL } from "../src/core/GameConfig";
 
 describe("Player", () => {
     test("starts at level one with zero experience", () => {
@@ -90,24 +91,24 @@ describe("Player", () => {
         expect(player.equippedWeapon).toBeUndefined();
     });
 
-    test("regenerates one health after five safe turns", () => {
+    test("regenerates one health after the regeneration interval", () => {
         const player = new Player(0, 0);
 
         player.takeDamage(5);
 
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < PLAYER_REGENERATION_INTERVAL; i++) {
             player.completeTurn();
         }
 
         expect(player.health).toBe(6);
     });
 
-    test("does not regenerate before five safe turns", () => {
+    test("does not regenerate before the regeneration interval", () => {
         const player = new Player(0, 0);
 
         player.takeDamage(5);
 
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < PLAYER_REGENERATION_INTERVAL - 1; i++) {
             player.completeTurn();
         }
 
@@ -119,13 +120,13 @@ describe("Player", () => {
 
         player.takeDamage(5);
 
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < PLAYER_REGENERATION_INTERVAL - 1; i++) {
             player.completeTurn();
         }
 
         player.takeDamage(1);
 
-        for (let i = 0; i < 4; i++) {
+        for (let i = 0; i < PLAYER_REGENERATION_INTERVAL - 1; i++) {
             player.completeTurn();
         }
 
@@ -139,13 +140,11 @@ describe("Player", () => {
     test("does not regenerate above maximum health", () => {
         const player = new Player(0, 0);
 
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < PLAYER_REGENERATION_INTERVAL * 2; i++) {
             player.completeTurn();
         }
 
-        expect(player.health).toBe(
-            player.maxHealth
-        );
+        expect(player.health).toBe(player.maxHealth);
     });
 
     test("weapon increases player attack power", () => {
@@ -170,13 +169,13 @@ describe("Player", () => {
 
     test("armor reduces incoming damage", () => {
         const player = new Player(0, 0);
-        const armor = new Item("Armor", ItemType.Armor, ItemRarity.Common, 2);
+        const armor = new Item("Armor", ItemType.Armor, ItemRarity.Common, 10);
 
         player.addItem(armor);
         player.equipItem(armor);
-        player.takeDamage(3);
+        player.takeDamage(6);
 
-        expect(player.health).toBe(9);
+        expect(player.health).toBe(7);
     });
 
     test("armor cannot reduce damage below one", () => {

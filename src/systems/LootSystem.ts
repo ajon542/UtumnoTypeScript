@@ -1,4 +1,16 @@
 import { Item, ItemRarity, ItemType } from "../items/Item";
+import {
+    LOOT_BASE_EPIC_CHANCE,
+    LOOT_BASE_POWER,
+    LOOT_BASE_RARE_CHANCE,
+    LOOT_BASE_UNCOMMON_CHANCE,
+    LOOT_DEPTH_BONUS_PER_LEVEL,
+    LOOT_EPIC_DEPTH_MULTIPLIER,
+    LOOT_MAX_DEPTH_BONUS,
+    LOOT_POWER_DEPTH_INTERVAL,
+    LOOT_RARE_DEPTH_MULTIPLIER,
+    LOOT_UNCOMMON_DEPTH_MULTIPLIER
+} from "../core/GameConfig";
 
 export class LootSystem {
     public generateItem(depth: number): Item {
@@ -11,12 +23,12 @@ export class LootSystem {
     }
 
     private selectRarity(depth: number): ItemRarity {
-        const depthBonus = Math.min((depth - 1) * 0.01, 0.20);
+        const depthBonus = Math.min((depth - 1) * LOOT_DEPTH_BONUS_PER_LEVEL, LOOT_MAX_DEPTH_BONUS);
         const roll = Math.random();
 
-        const epicChance = 0.02 + depthBonus * 0.15;
-        const rareChance = 0.08 + depthBonus * 0.35;
-        const uncommonChance = 0.20 + depthBonus * 0.50;
+        const epicChance = LOOT_BASE_EPIC_CHANCE + depthBonus * LOOT_EPIC_DEPTH_MULTIPLIER;
+        const rareChance = LOOT_BASE_RARE_CHANCE + depthBonus * LOOT_RARE_DEPTH_MULTIPLIER;
+        const uncommonChance = LOOT_BASE_UNCOMMON_CHANCE + depthBonus * LOOT_UNCOMMON_DEPTH_MULTIPLIER;
 
         if (roll < epicChance) {
             return ItemRarity.Epic;
@@ -35,8 +47,7 @@ export class LootSystem {
 
     private calculatePower(depth: number, rarity: ItemRarity): number {
         const rarityBonus = rarity;
-
-        return 1 + Math.floor((depth - 1) / 5) + rarityBonus;
+        return LOOT_BASE_POWER + Math.floor((depth - 1) / LOOT_POWER_DEPTH_INTERVAL) + rarityBonus;
     }
 
     private generateName(type: ItemType, rarity: ItemRarity): string {

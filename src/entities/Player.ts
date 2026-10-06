@@ -1,15 +1,22 @@
 import { Entity } from "./Entity";
 import { Item, ItemType } from "../items/Item";
+import {
+    ARMOR_DAMAGE_REDUCTION_SCALE,
+    PLAYER_BASE_ATTACK,
+    PLAYER_BASE_HEALTH,
+    PLAYER_BASE_XP_REQUIREMENT,
+    PLAYER_HEALTH_PER_LEVEL,
+    PLAYER_REGENERATION_INTERVAL
+} from "../core/GameConfig";
 
 export class Player extends Entity {
     public health: number;
-    public maxHealth = 10;
+    public maxHealth = PLAYER_BASE_HEALTH;
 
     public level = 1;
     public experience = 0;
 
     private turnsSinceDamage = 0;
-    private readonly regenerationInterval = 5;
     public readonly inventory: Item[] = [];
     public equippedWeapon?: Item;
     public equippedArmor?: Item;
@@ -24,10 +31,16 @@ export class Player extends Entity {
     }
 
     public takeDamage(amount: number): void {
-        const damage = Math.max(1, amount - this.defensePower);
+        const healthBefore = this.health;
+        const damageReduction = ARMOR_DAMAGE_REDUCTION_SCALE / (ARMOR_DAMAGE_REDUCTION_SCALE + this.defensePower);
+        const damage = Math.max(1, Math.round(amount * damageReduction));
 
         this.health = Math.max(0, this.health - damage);
         this.turnsSinceDamage = 0;
+
+        console.log(
+            `[PLAYER DAMAGE] Incoming: ${amount} | Defense: ${this.defensePower} | Damage: ${damage} | HP: ${healthBefore} -> ${this.health}/${this.maxHealth}`
+        );
     }
 
     public gainExperience(amount: number): void {
@@ -39,7 +52,7 @@ export class Player extends Entity {
     }
 
     public get experienceToNextLevel(): number {
-        return this.level * 10;
+        return this.level * PLAYER_BASE_XP_REQUIREMENT;
     }
 
     public get isDead(): boolean {
@@ -53,13 +66,15 @@ export class Player extends Entity {
 
         this.turnsSinceDamage++;
 
-        if (this.turnsSinceDamage >= this.regenerationInterval) {
-            this.health = Math.min(
-                this.maxHealth,
-                this.health + 1
-            );
+        if (this.turnsSinceDamage >= PLAYER_REGENERATION_INTERVAL) {
+            const healthBefore = this.health;
 
+            this.health = Math.min(this.maxHealth, this.health + 1);
             this.turnsSinceDamage = 0;
+
+            console.log(
+                `[PLAYER REGEN] HP: ${healthBefore} -> ${this.health}/${this.maxHealth}`
+            );
         }
     }
 
@@ -99,10 +114,8 @@ export class Player extends Entity {
     }
 
     public get attackPower(): number {
-        const baseAttack = 1;
         const weaponPower = this.equippedWeapon?.power ?? 0;
-
-        return baseAttack + weaponPower;
+        return PLAYER_BASE_ATTACK + weaponPower;
     }
 
     public get defensePower(): number {
@@ -110,12 +123,15 @@ export class Player extends Entity {
     }
 
     private levelUp(): void {
-        this.experience -=
-            this.experienceToNextLevel;
+        this.experience -= this.experienceToNextLevel;
 
         this.level++;
 
-        this.maxHealth += 2;
+        this.maxHealth += PLAYER_HEALTH_PER_LEVEL;
         this.health = this.maxHealth;
+
+        console.log(
+            `[PLAYER LEVEL UP] Level: ${this.level} | Max HP: ${this.maxHealth} | XP to next: ${this.experienceToNextLevel}`
+        );
     }
 }

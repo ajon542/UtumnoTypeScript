@@ -2,6 +2,13 @@ import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType } from "../dungeon/Tile";
 import { Monster, MonsterType } from "../entities/Monster";
 import { Room } from "../dungeon/Room";
+import {
+    GOBLIN_MIN_DEPTH,
+    GOBLIN_SPAWN_CHANCE,
+    MAX_MONSTERS_PER_ROOM,
+    MIN_MONSTERS_PER_ROOM,
+    ROOM_MONSTER_SPAWN_CHANCE
+} from "../core/GameConfig";
 
 export class MonsterSpawner {
     public spawn(level: DungeonLevel, playerX: number, playerY: number): Monster[] {
@@ -13,11 +20,11 @@ export class MonsterSpawner {
             const room = level.rooms[i];
 
             // Not every room contains monsters.
-            if (Math.random() > 0.5) {
+            if (Math.random() > ROOM_MONSTER_SPAWN_CHANCE) {
                 continue;
             }
 
-            const monsterCount = this.randomInt(1, 3);
+            const monsterCount = MIN_MONSTERS_PER_ROOM + Math.floor(Math.random() * (MAX_MONSTERS_PER_ROOM - MIN_MONSTERS_PER_ROOM + 1));
 
             for (let j = 0; j < monsterCount; j++) {
                 const position = this.findSpawnPosition(level, room, monsters, playerX, playerY);
@@ -89,16 +96,14 @@ export class MonsterSpawner {
     }
 
     private selectMonsterType(depth: number): MonsterType {
-        if (depth < 3) {
+        if (depth < GOBLIN_MIN_DEPTH) {
             return MonsterType.Rat;
         }
 
-        return Math.random() < 0.7 ? MonsterType.Rat : MonsterType.Goblin;
+        return Math.random() < GOBLIN_SPAWN_CHANCE ? MonsterType.Goblin : MonsterType.Rat;
     }
 
     private randomInt(min: number, max: number): number {
-        return Math.floor(
-            Math.random() * (max - min + 1)
-        ) + min;
+        return Math.floor(Math.random() * (max - min + 1)) + min;
     }
 }

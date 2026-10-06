@@ -2,9 +2,9 @@ import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { PathfindingSystem } from "./PathfindingSystem";
+import { MONSTER_DETECTION_RANGE } from "../core/GameConfig";
 
 export class MonsterSystem {
-    private readonly detectionRange = 5;
     private readonly pathfinding: PathfindingSystem;
 
     constructor(
@@ -29,7 +29,7 @@ export class MonsterSystem {
                 player.y
             );
 
-            if (distance > this.detectionRange) {
+            if (distance > MONSTER_DETECTION_RANGE) {
                 continue;
             }
 

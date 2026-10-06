@@ -1,4 +1,16 @@
 import { Entity } from "./Entity";
+import {
+    GOBLIN_ACTION_INTERVAL,
+    GOBLIN_BASE_DAMAGE,
+    GOBLIN_BASE_EXPERIENCE,
+    GOBLIN_BASE_HEALTH,
+    MONSTER_DEPTH_SCALING_INTERVAL,
+    MONSTER_HEALTH_PER_DEPTH,
+    RAT_ACTION_INTERVAL,
+    RAT_BASE_DAMAGE,
+    RAT_BASE_EXPERIENCE,
+    RAT_BASE_HEALTH
+} from "../core/GameConfig";
 
 export enum MonsterType {
     Rat,
@@ -21,22 +33,22 @@ export class Monster extends Entity {
     ) {
         super(x, y);
 
-        const depthTier =
-            Math.floor((depth - 1) / 5);
+        const depthTier = Math.floor((depth - 1) / MONSTER_DEPTH_SCALING_INTERVAL);
+        const depthHealthBonus = Math.floor((depth - 1) * MONSTER_HEALTH_PER_DEPTH);
 
         switch (type) {
             case MonsterType.Rat:
-                this.maxHealth = 3 + depthTier;
-                this.damage = 1 + Math.floor(depthTier / 2);
-                this.experienceReward = 2 + depthTier;
-                this.actionInterval = 2;
+                this.maxHealth = RAT_BASE_HEALTH + depthHealthBonus;
+                this.damage = RAT_BASE_DAMAGE + Math.floor(depthTier / 2);
+                this.experienceReward = RAT_BASE_EXPERIENCE + depthTier;
+                this.actionInterval = RAT_ACTION_INTERVAL;
                 break;
 
             case MonsterType.Goblin:
-                this.maxHealth = 5 + depthTier;
-                this.damage = 2 + Math.floor(depthTier / 2);
-                this.experienceReward = 4 + depthTier;
-                this.actionInterval = 1;
+                this.maxHealth = GOBLIN_BASE_HEALTH + depthHealthBonus;
+                this.damage = GOBLIN_BASE_DAMAGE + Math.floor(depthTier / 2);
+                this.experienceReward = GOBLIN_BASE_EXPERIENCE + depthTier;
+                this.actionInterval = GOBLIN_ACTION_INTERVAL;
                 break;
         }
 

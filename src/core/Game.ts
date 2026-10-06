@@ -20,6 +20,7 @@ import { DebugSystem } from "../systems/DebugSystem";
 import { GroundItem } from "../entities/GroundItem";
 import { LootSystem } from "../systems/LootSystem";
 import { ItemType } from "../items/Item";
+import { MONSTER_LOOT_DROP_CHANCE } from "../core/GameConfig";
 
 export class Game {
     private readonly world = new Container();
@@ -448,7 +449,7 @@ export class Game {
     }
 
     private tryDropLoot(monster: Monster): void {
-        if (Math.random() >= 0.3) {
+        if (Math.random() >= MONSTER_LOOT_DROP_CHANCE) {
             return;
         }
 
