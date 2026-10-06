@@ -18,6 +18,10 @@ export class MonsterSystem {
         player: Player
     ): void {
         for (const monster of monsters) {
+
+            if (!monster.canAct()) {
+                continue;
+            }
             const distance = this.getDistance(
                 monster.x,
                 monster.y,

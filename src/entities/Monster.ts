@@ -7,6 +7,8 @@ export enum MonsterType {
 export class Monster extends Entity {
     public health: number;
     public readonly maxHealth: number;
+    public readonly actionInterval: number;
+    private turnsUntilAction = 0;
 
     constructor(
         x: number,
@@ -18,6 +20,7 @@ export class Monster extends Entity {
         switch (type) {
             case MonsterType.Rat:
                 this.maxHealth = 3;
+                this.actionInterval = 2;
                 break;
         }
 
@@ -33,5 +36,17 @@ export class Monster extends Entity {
 
     public get isDead(): boolean {
         return this.health <= 0;
+    }
+
+    public canAct(): boolean {
+        if (this.turnsUntilAction > 0) {
+            this.turnsUntilAction--;
+            return false;
+        }
+
+        this.turnsUntilAction =
+            this.actionInterval - 1;
+
+        return true;
     }
 }
