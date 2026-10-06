@@ -11,17 +11,22 @@ export class LootSystem {
     }
 
     private selectRarity(depth: number): ItemRarity {
+        const depthBonus = Math.min((depth - 1) * 0.01, 0.20);
         const roll = Math.random();
 
-        if (roll < 0.02) {
+        const epicChance = 0.02 + depthBonus * 0.15;
+        const rareChance = 0.08 + depthBonus * 0.35;
+        const uncommonChance = 0.20 + depthBonus * 0.50;
+
+        if (roll < epicChance) {
             return ItemRarity.Epic;
         }
 
-        if (roll < 0.10) {
+        if (roll < epicChance + rareChance) {
             return ItemRarity.Rare;
         }
 
-        if (roll < 0.30) {
+        if (roll < epicChance + rareChance + uncommonChance) {
             return ItemRarity.Uncommon;
         }
 

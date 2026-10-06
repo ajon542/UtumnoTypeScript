@@ -35,4 +35,18 @@ describe("LootSystem", () => {
 
         expect(epicPower).toBeGreaterThan(commonPower);
     });
+
+    test("deeper dungeon can improve item rarity", () => {
+        const lootSystem = new LootSystem();
+
+        jest.spyOn(Math, "random").mockReturnValue(0.04);
+
+        const shallowItem = lootSystem.generateItem(1);
+        const deepItem = lootSystem.generateItem(21);
+
+        expect(shallowItem.rarity).toBe(ItemRarity.Rare);
+        expect(deepItem.rarity).toBe(ItemRarity.Epic);
+
+        jest.restoreAllMocks();
+    });
 });
