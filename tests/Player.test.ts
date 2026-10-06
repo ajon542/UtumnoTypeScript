@@ -60,3 +60,61 @@ describe("Player", () => {
         expect(player.maxHealth).toBe(14);
     });
 });
+
+test("regenerates one health after five safe turns", () => {
+    const player = new Player(0, 0);
+
+    player.takeDamage(5);
+
+    for (let i = 0; i < 5; i++) {
+        player.completeTurn();
+    }
+
+    expect(player.health).toBe(6);
+});
+
+test("does not regenerate before five safe turns", () => {
+    const player = new Player(0, 0);
+
+    player.takeDamage(5);
+
+    for (let i = 0; i < 4; i++) {
+        player.completeTurn();
+    }
+
+    expect(player.health).toBe(5);
+});
+
+test("taking damage resets regeneration progress", () => {
+    const player = new Player(0, 0);
+
+    player.takeDamage(5);
+
+    for (let i = 0; i < 4; i++) {
+        player.completeTurn();
+    }
+
+    player.takeDamage(1);
+
+    for (let i = 0; i < 4; i++) {
+        player.completeTurn();
+    }
+
+    expect(player.health).toBe(4);
+
+    player.completeTurn();
+
+    expect(player.health).toBe(5);
+});
+
+test("does not regenerate above maximum health", () => {
+    const player = new Player(0, 0);
+
+    for (let i = 0; i < 10; i++) {
+        player.completeTurn();
+    }
+
+    expect(player.health).toBe(
+        player.maxHealth
+    );
+});

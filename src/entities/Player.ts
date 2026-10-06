@@ -7,6 +7,9 @@ export class Player extends Entity {
     public level = 1;
     public experience = 0;
 
+    private turnsSinceDamage = 0;
+    private readonly regenerationInterval = 5;
+
     constructor(
         x: number,
         y: number
@@ -21,15 +24,14 @@ export class Player extends Entity {
             0,
             this.health - amount
         );
+
+        this.turnsSinceDamage = 0;
     }
 
     public gainExperience(amount: number): void {
         this.experience += amount;
 
-        while (
-            this.experience >=
-            this.experienceToNextLevel
-        ) {
+        while (this.experience >= this.experienceToNextLevel) {
             this.levelUp();
         }
     }
@@ -40,6 +42,23 @@ export class Player extends Entity {
 
     public get isDead(): boolean {
         return this.health <= 0;
+    }
+
+    public completeTurn(): void {
+        if (this.isDead || this.health >= this.maxHealth) {
+            return;
+        }
+
+        this.turnsSinceDamage++;
+
+        if (this.turnsSinceDamage >= this.regenerationInterval) {
+            this.health = Math.min(
+                this.maxHealth,
+                this.health + 1
+            );
+
+            this.turnsSinceDamage = 0;
+        }
     }
 
     private levelUp(): void {

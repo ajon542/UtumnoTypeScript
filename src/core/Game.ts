@@ -277,10 +277,19 @@ export class Game {
     }
 
     private updateMonsters(): void {
+        const healthBeforeMonsterTurn = this.player.health;
+
         this.monsterSystem.update(
             this.monsters,
             this.player
         );
+
+        if (
+            this.player.health ===
+            healthBeforeMonsterTurn
+        ) {
+            this.player.completeTurn();
+        }
 
         for (const monster of this.monsters) {
             const renderer =
