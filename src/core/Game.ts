@@ -1,7 +1,10 @@
 import { Application, Container } from "pixi.js";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { TileType } from "../dungeon/Tile";
+import {
+    TileType,
+    VisibilityState
+} from "../dungeon/Tile";
 import { Player } from "../entities/Player";
 import { Camera } from "../rendering/Camera";
 import { DungeonRenderer } from "../rendering/DungeonRenderer";
@@ -12,6 +15,7 @@ import { Monster } from "../entities/Monster";
 import { MonsterSpawner } from "../systems/MonsterSpawner";
 import { CombatSystem } from "../systems/CombatSystem";
 import { MonsterSystem } from "../systems/MonsterSystem";
+import { VisibilitySystem } from "../systems/VisibilitySystem";
 
 export class Game {
     private readonly world = new Container();
@@ -25,6 +29,8 @@ export class Game {
     private playerRenderer!: EntityRenderer;
     private movementSystem!: MovementSystem;
     private monsterSystem!: MonsterSystem;
+    private visibilitySystem!: VisibilitySystem;
+    private dungeonRenderer!: DungeonRenderer;
     private camera!: Camera;
     private monsters: Monster[] = [];
     private readonly monsterRenderers = new Map<Monster, EntityRenderer>();
@@ -86,8 +92,11 @@ export class Game {
         this.movementSystem = new MovementSystem(this.level);
         this.monsterSystem = new MonsterSystem(this.level);
 
-        const dungeonRenderer =
-            new DungeonRenderer(this.level);
+        this.visibilitySystem = new VisibilitySystem(this.level);
+
+        this.visibilitySystem.update(this.player);
+
+        this.dungeonRenderer = new DungeonRenderer(this.level);
 
         this.playerRenderer =
             new EntityRenderer(
@@ -95,7 +104,7 @@ export class Game {
                 0xffffff
             );
 
-        this.world.addChild(dungeonRenderer);
+        this.world.addChild(this.dungeonRenderer);
         this.world.addChild(this.playerRenderer);
 
         this.monsterRenderers.clear();
@@ -113,6 +122,8 @@ export class Game {
 
             this.world.addChild(monsterRenderer);
         }
+
+        this.updateMonsterVisibility();
 
         this.camera = new Camera(
             this.world,
@@ -212,6 +223,10 @@ export class Game {
             this.app.screen.height
         );
 
+        this.visibilitySystem.update(this.player);
+        this.dungeonRenderer.updateVisibility();
+        this.updateMonsterVisibility();
+
         this.checkStairs();
         this.updateMonsters();
     }
@@ -267,5 +282,26 @@ export class Game {
             this.player.health,
             this.player.maxHealth
         );
+
+        this.updateMonsterVisibility();
+    }
+
+    private updateMonsterVisibility(): void {
+        for (const monster of this.monsters) {
+            const renderer =
+                this.monsterRenderers.get(monster);
+
+            if (!renderer) {
+                continue;
+            }
+
+            const tile = this.level.getTile(
+                monster.x,
+                monster.y
+            );
+
+            renderer.visible =
+                tile?.visibility === VisibilityState.Visible;
+        }
     }
 }

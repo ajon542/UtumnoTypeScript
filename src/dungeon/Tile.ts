@@ -5,7 +5,15 @@ export enum TileType {
     StairsDown
 }
 
+export enum VisibilityState {
+    Unexplored,
+    Explored,
+    Visible
+}
+
 export class Tile {
+    public visibility = VisibilityState.Unexplored;
+
     constructor(
         public readonly x: number,
         public readonly y: number,
