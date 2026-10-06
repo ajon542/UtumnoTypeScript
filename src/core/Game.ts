@@ -17,6 +17,9 @@ import { CombatSystem } from "../systems/CombatSystem";
 import { MonsterSystem } from "../systems/MonsterSystem";
 import { VisibilitySystem } from "../systems/VisibilitySystem";
 import { DebugSystem } from "../systems/DebugSystem";
+import { GroundItem } from "../entities/GroundItem";
+import { LootSystem } from "../systems/LootSystem";
+import { ItemType } from "../items/Item";
 
 export class Game {
     private readonly world = new Container();
@@ -25,7 +28,8 @@ export class Game {
     private readonly hud = new HudRenderer();
     private readonly combatSystem = new CombatSystem();
     private readonly debugSystem = new DebugSystem();
-
+    private readonly lootSystem = new LootSystem();
+    private groundItems: GroundItem[] = [];
     private level!: DungeonLevel;
     private player!: Player;
     private playerRenderer!: EntityRenderer;
@@ -36,6 +40,7 @@ export class Game {
     private camera!: Camera;
     private monsters: Monster[] = [];
     private readonly monsterRenderers = new Map<Monster, EntityRenderer>();
+    private readonly groundItemRenderers = new Map<GroundItem, EntityRenderer>();
     
     private playerInitialized = false;
     private depth = 1;
@@ -57,6 +62,8 @@ export class Game {
     ): void {
         this.hud.hideGameOver();
         this.world.removeChildren();
+        this.groundItems = [];
+        this.groundItemRenderers.clear();
 
         this.level = this.generator.generate(
             60,
@@ -213,9 +220,9 @@ export class Game {
 
             if (monster.isDead) {
 
-                this.player.gainExperience(
-                    monster.experienceReward
-                );
+                this.player.gainExperience(monster.experienceReward);
+
+                this.tryDropLoot(monster);
 
                 this.monsters = this.monsters.filter(
                     existingMonster =>
@@ -249,6 +256,7 @@ export class Game {
         }
 
         this.playerRenderer.updatePosition();
+        this.checkItemPickup();
 
         this.camera.update(
             this.app.screen.width,
@@ -349,6 +357,15 @@ export class Game {
         }
     }
 
+    private renderGroundItem(groundItem: GroundItem): void {
+        const color = groundItem.item.type === ItemType.Weapon ? 0xffcc00 : 0x00ccff;
+
+        const renderer = new EntityRenderer(groundItem, color);
+
+        this.groundItemRenderers.set(groundItem, renderer);
+        this.world.addChild(renderer);
+    }
+
     private gameOver(): void {
         if (this.isGameOver) {
             return;
@@ -427,6 +444,42 @@ export class Game {
 
             case MonsterType.Goblin:
                 return 0x33aa44;
+        }
+    }
+
+    private tryDropLoot(monster: Monster): void {
+        if (Math.random() >= 0.3) {
+            return;
+        }
+
+        const item = this.lootSystem.generateItem(this.depth);
+        const groundItem = new GroundItem(monster.x, monster.y, item);
+
+        this.groundItems.push(groundItem);
+        this.renderGroundItem(groundItem);
+
+        console.log(
+            `${monster.type === MonsterType.Rat ? "Rat" : "Goblin"} dropped ${item.name} (Power ${item.power})`
+        );
+    }
+
+    private checkItemPickup(): void {
+        const groundItem = this.groundItems.find(item => item.x === this.player.x && item.y === this.player.y);
+
+        if (!groundItem) {
+            return;
+        }
+
+        console.log(`Picked up ${groundItem.item.name} (Power ${groundItem.item.power})`);
+
+        this.groundItems = this.groundItems.filter(item => item !== groundItem);
+
+        const renderer = this.groundItemRenderers.get(groundItem);
+
+        if (renderer) {
+            this.world.removeChild(renderer);
+            renderer.destroy();
+            this.groundItemRenderers.delete(groundItem);
         }
     }
 }
