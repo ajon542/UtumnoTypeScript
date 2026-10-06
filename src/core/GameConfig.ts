@@ -2,7 +2,7 @@ export const TILE_SIZE = 16;
 export const PLAYER_BASE_HEALTH = 10;
 export const PLAYER_BASE_ATTACK = 1;
 export const PLAYER_HEALTH_PER_LEVEL = 2;
-export const PLAYER_REGENERATION_INTERVAL = 8;
+export const PLAYER_REGENERATION_INTERVAL = 12;
 export const PLAYER_BASE_XP_REQUIREMENT = 10;
 
 export const MONSTER_DEPTH_SCALING_INTERVAL = 5;

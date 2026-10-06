@@ -21,9 +21,11 @@ export class Monster extends Entity {
     public health: number;
     public readonly maxHealth: number;
     public readonly actionInterval: number;
-    private turnsUntilAction = 0;
     public readonly experienceReward: number;
     public readonly damage!: number;
+    public hitsTaken = 0;
+
+    private turnsUntilAction = 0;
 
     constructor(
         x: number,
@@ -56,10 +58,8 @@ export class Monster extends Entity {
     }
 
     public takeDamage(amount: number): void {
-        this.health = Math.max(
-            0,
-            this.health - amount
-        );
+        this.health = Math.max(0, this.health - amount);
+        this.hitsTaken++;
     }
 
     public get isDead(): boolean {
@@ -72,8 +72,7 @@ export class Monster extends Entity {
             return false;
         }
 
-        this.turnsUntilAction =
-            this.actionInterval - 1;
+        this.turnsUntilAction = this.actionInterval - 1;
 
         return true;
     }

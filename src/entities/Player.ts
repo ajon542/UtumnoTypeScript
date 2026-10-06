@@ -39,7 +39,7 @@ export class Player extends Entity {
         this.turnsSinceDamage = 0;
 
         console.log(
-            `[PLAYER DAMAGE] Incoming: ${amount} | Defense: ${this.defensePower} | Damage: ${damage} | HP: ${healthBefore} -> ${this.health}/${this.maxHealth}`
+            `[BALANCE][PLAYER][DAMAGE] Incoming ${amount} | Defense ${this.defensePower} | Damage ${damage} | HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
         );
     }
 
@@ -73,7 +73,7 @@ export class Player extends Entity {
             this.turnsSinceDamage = 0;
 
             console.log(
-                `[PLAYER REGEN] HP: ${healthBefore} -> ${this.health}/${this.maxHealth}`
+                `[BALANCE][PLAYER][REGEN] HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
             );
         }
     }
@@ -131,7 +131,7 @@ export class Player extends Entity {
         this.health = this.maxHealth;
 
         console.log(
-            `[PLAYER LEVEL UP] Level: ${this.level} | Max HP: ${this.maxHealth} | XP to next: ${this.experienceToNextLevel}`
+            `[BALANCE][PLAYER][LEVEL] Level ${this.level} | Max HP ${this.maxHealth} | XP to next ${this.experienceToNextLevel}`
         );
     }
 }

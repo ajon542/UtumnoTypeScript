@@ -95,6 +95,10 @@ export class Game {
 
         this.updateHud();
 
+        console.log(
+            `[BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
+        );
+
         this.monsters = this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
         
         this.movementSystem = new MovementSystem(this.level);
@@ -222,21 +226,28 @@ export class Game {
         );
 
         if (monster) {
+            const healthBefore = monster.health;
+
             this.combatSystem.attack(this.player, monster);
 
+            const damage = healthBefore - monster.health;
+
+            console.log(
+                `[BALANCE][MONSTER][DAMAGE] Depth ${this.depth} | ${MonsterType[monster.type]} | Player ATK ${this.player.attackPower} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}`
+            );
+
             if (monster.isDead) {
+                console.log(
+                    `[BALANCE][MONSTER][KILL] Depth ${this.depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP ${monster.experienceReward}`
+                );
 
                 this.player.gainExperience(monster.experienceReward);
 
                 this.tryDropLoot(monster);
 
-                this.monsters = this.monsters.filter(
-                    existingMonster =>
-                        existingMonster !== monster
-                );
+                this.monsters = this.monsters.filter(existingMonster => existingMonster !== monster);
 
-                const renderer =
-                    this.monsterRenderers.get(monster);
+                const renderer = this.monsterRenderers.get(monster);
 
                 if (renderer) {
                     this.world.removeChild(renderer);
@@ -471,12 +482,21 @@ export class Game {
             return;
         }
 
+        const attackBefore = this.player.attackPower;
+        const defenseBefore = this.player.defensePower;
+
         this.player.addItem(groundItem.item);
         this.player.equipIfBetter(groundItem.item);
 
+        const attackAfter = this.player.attackPower;
+        const defenseAfter = this.player.defensePower;
+        const equipped = attackAfter > attackBefore || defenseAfter > defenseBefore;
+
         this.updateHud();
 
-        console.log(`Picked up ${groundItem.item.name} (Power ${groundItem.item.power})`);
+        console.log(
+            `[BALANCE][LOOT][PICKUP] Depth ${this.depth} | ${groundItem.item.name} | Power ${groundItem.item.power} | Equipped ${equipped} | ATK ${attackBefore} -> ${attackAfter} | DEF ${defenseBefore} -> ${defenseAfter}`
+        );
 
         this.groundItems = this.groundItems.filter(item => item !== groundItem);
 
