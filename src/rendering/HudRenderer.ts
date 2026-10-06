@@ -1,4 +1,5 @@
 import { Container, Text } from "pixi.js";
+import { Item } from "../items/Item";
 
 export class HudRenderer extends Container {
     private readonly depthText: Text;
@@ -7,6 +8,7 @@ export class HudRenderer extends Container {
     private readonly restartText: Text;
     private readonly levelText: Text;
     private readonly experienceText: Text;
+    private readonly inventoryText: Text;
 
     constructor() {
         super();
@@ -73,13 +75,25 @@ export class HudRenderer extends Container {
 
         this.experienceText.position.set(16, 94);
 
+        this.inventoryText = new Text({
+            text: "",
+            style: {
+                fill: 0xffffff,
+                fontSize: 18
+            }
+        });
+
+        this.inventoryText.position.set(16, 130);
+        this.inventoryText.visible = false;
+
         this.addChild(
             this.depthText,
             this.healthText,
             this.levelText,
             this.experienceText,
             this.gameOverText,
-            this.restartText
+            this.restartText,
+            this.inventoryText
         );
     }
 
@@ -129,5 +143,22 @@ export class HudRenderer extends Container {
     public hideGameOver(): void {
         this.gameOverText.visible = false;
         this.restartText.visible = false;
+    }
+
+    public toggleInventory(items: Item[]): void {
+        this.inventoryText.visible = !this.inventoryText.visible;
+
+        if (!this.inventoryText.visible) {
+            return;
+        }
+
+        if (items.length === 0) {
+            this.inventoryText.text = "INVENTORY\n\nEmpty";
+            return;
+        }
+
+        const itemLines = items.map(item => `${item.name} - Power ${item.power}`);
+
+        this.inventoryText.text = `INVENTORY\n\n${itemLines.join("\n")}`;
     }
 }

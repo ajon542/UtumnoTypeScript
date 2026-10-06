@@ -165,6 +165,11 @@ export class Game {
             return;
         }
 
+        if (event.key === "i") {
+            this.hud.toggleInventory(this.player.inventory);
+            return;
+        }
+
         if (event.key === "a") {
             this.debugChangeDepth(1);
             return;
@@ -469,6 +474,8 @@ export class Game {
         if (!groundItem) {
             return;
         }
+
+        this.player.addItem(groundItem.item);
 
         console.log(`Picked up ${groundItem.item.name} (Power ${groundItem.item.power})`);
 

@@ -1,4 +1,5 @@
 import { Entity } from "./Entity";
+import { Item } from "../items/Item";
 
 export class Player extends Entity {
     public health: number;
@@ -9,6 +10,7 @@ export class Player extends Entity {
 
     private turnsSinceDamage = 0;
     private readonly regenerationInterval = 5;
+    public readonly inventory: Item[] = [];
 
     constructor(
         x: number,
@@ -59,6 +61,10 @@ export class Player extends Entity {
 
             this.turnsSinceDamage = 0;
         }
+    }
+
+    public addItem(item: Item): void {
+        this.inventory.push(item);
     }
 
     private levelUp(): void {
