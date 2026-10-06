@@ -16,6 +16,7 @@ import { MonsterSpawner } from "../systems/MonsterSpawner";
 import { CombatSystem } from "../systems/CombatSystem";
 import { MonsterSystem } from "../systems/MonsterSystem";
 import { VisibilitySystem } from "../systems/VisibilitySystem";
+import { DebugSystem } from "../systems/DebugSystem";
 
 export class Game {
     private readonly world = new Container();
@@ -23,6 +24,7 @@ export class Game {
     private readonly monsterSpawner = new MonsterSpawner();
     private readonly hud = new HudRenderer();
     private readonly combatSystem = new CombatSystem();
+    private readonly debugSystem = new DebugSystem();
 
     private level!: DungeonLevel;
     private player!: Player;
@@ -94,6 +96,10 @@ export class Game {
 
         this.visibilitySystem.update(this.player);
 
+        if (this.debugSystem.isMapRevealed) {
+            this.debugSystem.revealMap(this.level);
+        }
+
         this.dungeonRenderer = new DungeonRenderer(this.level);
 
         this.playerRenderer =
@@ -146,6 +152,21 @@ export class Game {
     private handleKeyDown(event: KeyboardEvent): void {
         let deltaX = 0;
         let deltaY = 0;
+
+        if (event.key.toLowerCase() === "m") {
+            this.toggleDebugMap();
+            return;
+        }
+
+        if (event.key === "a") {
+            this.debugChangeDepth(1);
+            return;
+        }
+
+        if (event.key === "q") {
+            this.debugChangeDepth(-1);
+            return;
+        }
 
         if (this.isGameOver) {
             if (event.key === "Enter") {
@@ -235,6 +256,11 @@ export class Game {
         );
 
         this.visibilitySystem.update(this.player);
+
+        if (this.debugSystem.isMapRevealed) {
+            this.debugSystem.revealMap(this.level);
+        }
+
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
 
@@ -284,10 +310,7 @@ export class Game {
             this.player
         );
 
-        if (
-            this.player.health ===
-            healthBeforeMonsterTurn
-        ) {
+        if (this.player.health === healthBeforeMonsterTurn) {
             this.player.completeTurn();
         }
 
@@ -367,5 +390,33 @@ export class Game {
             this.player.experience,
             this.player.experienceToNextLevel
         );
+    }
+
+    private toggleDebugMap(): void {
+        const revealed = this.debugSystem.toggleMap(this.level);
+
+        if (!revealed) {
+            for (const row of this.level.tiles) {
+                for (const tile of row) {
+                    tile.visibility = VisibilityState.Unexplored;
+                }
+            }
+
+            this.visibilitySystem.update(this.player);
+        }
+
+        this.dungeonRenderer.updateVisibility();
+        this.updateMonsterVisibility();
+    }
+
+    private debugChangeDepth(change: number): void {
+        const newDepth = this.depth + change;
+
+        if (newDepth < 1) {
+            return;
+        }
+
+        this.depth = newDepth;
+        this.loadLevel(this.depth, change > 0 ? "up" : "down");
     }
 }
