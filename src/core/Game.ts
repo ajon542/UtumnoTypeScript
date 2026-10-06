@@ -221,7 +221,7 @@ export class Game {
         );
 
         if (monster) {
-            this.combatSystem.attack(monster);
+            this.combatSystem.attack(this.player, monster);
 
             if (monster.isDead) {
 
@@ -412,6 +412,11 @@ export class Game {
             this.player.experience,
             this.player.experienceToNextLevel
         );
+
+        this.hud.setCombatStats(
+            this.player.attackPower,
+            this.player.defensePower
+        );
     }
 
     private toggleDebugMap(): void {
@@ -476,6 +481,9 @@ export class Game {
         }
 
         this.player.addItem(groundItem.item);
+        this.player.equipIfBetter(groundItem.item);
+
+        this.updateHud();
 
         console.log(`Picked up ${groundItem.item.name} (Power ${groundItem.item.power})`);
 

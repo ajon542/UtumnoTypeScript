@@ -1,9 +1,8 @@
 import { Monster } from "../entities/Monster";
+import { Player } from "../entities/Player";
 
 export class CombatSystem {
-    public attack(monster: Monster): void {
-        const damage = 1;
-
-        monster.takeDamage(damage);
+    public attack(player: Player, monster: Monster): void {
+        monster.takeDamage(player.attackPower);
     }
 }

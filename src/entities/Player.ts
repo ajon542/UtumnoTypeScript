@@ -1,5 +1,5 @@
 import { Entity } from "./Entity";
-import { Item } from "../items/Item";
+import { Item, ItemType } from "../items/Item";
 
 export class Player extends Entity {
     public health: number;
@@ -11,6 +11,8 @@ export class Player extends Entity {
     private turnsSinceDamage = 0;
     private readonly regenerationInterval = 5;
     public readonly inventory: Item[] = [];
+    public equippedWeapon?: Item;
+    public equippedArmor?: Item;
 
     constructor(
         x: number,
@@ -22,11 +24,9 @@ export class Player extends Entity {
     }
 
     public takeDamage(amount: number): void {
-        this.health = Math.max(
-            0,
-            this.health - amount
-        );
+        const damage = Math.max(1, amount - this.defensePower);
 
+        this.health = Math.max(0, this.health - damage);
         this.turnsSinceDamage = 0;
     }
 
@@ -65,6 +65,48 @@ export class Player extends Entity {
 
     public addItem(item: Item): void {
         this.inventory.push(item);
+    }
+
+    public equipItem(item: Item): void {
+        if (!this.inventory.includes(item)) {
+            return;
+        }
+
+        if (item.type === ItemType.Weapon) {
+            this.equippedWeapon = item;
+            return;
+        }
+
+        if (item.type === ItemType.Armor) {
+            this.equippedArmor = item;
+        }
+    }
+
+    public equipIfBetter(item: Item): void {
+        if (item.type === ItemType.Weapon) {
+            if (!this.equippedWeapon || item.power > this.equippedWeapon.power) {
+                this.equippedWeapon = item;
+            }
+
+            return;
+        }
+
+        if (item.type === ItemType.Armor) {
+            if (!this.equippedArmor || item.power > this.equippedArmor.power) {
+                this.equippedArmor = item;
+            }
+        }
+    }
+
+    public get attackPower(): number {
+        const baseAttack = 1;
+        const weaponPower = this.equippedWeapon?.power ?? 0;
+
+        return baseAttack + weaponPower;
+    }
+
+    public get defensePower(): number {
+        return this.equippedArmor?.power ?? 0;
     }
 
     private levelUp(): void {
