@@ -2,7 +2,10 @@ import { Entity } from "./Entity";
 
 export class Player extends Entity {
     public health: number;
-    public readonly maxHealth = 10;
+    public maxHealth = 10;
+
+    public level = 1;
+    public experience = 0;
 
     constructor(
         x: number,
@@ -20,7 +23,32 @@ export class Player extends Entity {
         );
     }
 
+    public gainExperience(amount: number): void {
+        this.experience += amount;
+
+        while (
+            this.experience >=
+            this.experienceToNextLevel
+        ) {
+            this.levelUp();
+        }
+    }
+
+    public get experienceToNextLevel(): number {
+        return this.level * 10;
+    }
+
     public get isDead(): boolean {
         return this.health <= 0;
+    }
+
+    private levelUp(): void {
+        this.experience -=
+            this.experienceToNextLevel;
+
+        this.level++;
+
+        this.maxHealth += 2;
+        this.health = this.maxHealth;
     }
 }

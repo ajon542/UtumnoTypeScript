@@ -5,6 +5,8 @@ export class HudRenderer extends Container {
     private readonly healthText: Text;
     private readonly gameOverText: Text;
     private readonly restartText: Text;
+    private readonly levelText: Text;
+    private readonly experienceText: Text;
 
     constructor() {
         super();
@@ -51,9 +53,31 @@ export class HudRenderer extends Container {
         this.restartText.anchor.set(0.5);
         this.restartText.visible = false;
 
+        this.levelText = new Text({
+            text: "",
+            style: {
+                fill: 0xffffff,
+                fontSize: 20
+            }
+        });
+
+        this.levelText.position.set(16, 68);
+
+        this.experienceText = new Text({
+            text: "",
+            style: {
+                fill: 0xffffff,
+                fontSize: 20
+            }
+        });
+
+        this.experienceText.position.set(16, 94);
+
         this.addChild(
             this.depthText,
             this.healthText,
+            this.levelText,
+            this.experienceText,
             this.gameOverText,
             this.restartText
         );
@@ -69,6 +93,19 @@ export class HudRenderer extends Container {
     ): void {
         this.healthText.text =
             `HEALTH: ${health} / ${maxHealth}`;
+    }
+
+    public setLevel(level: number): void {
+        this.levelText.text =
+            `LEVEL: ${level}`;
+    }
+
+    public setExperience(
+        experience: number,
+        experienceToNextLevel: number
+    ): void {
+        this.experienceText.text =
+            `XP: ${experience} / ${experienceToNextLevel}`;
     }
 
     public showGameOver(

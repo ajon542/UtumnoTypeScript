@@ -61,7 +61,6 @@ export class Game {
             40,
             depth
         );
-        this.hud.setDepth(depth);
 
         const spawnRoom =
             enteringFrom === "up"
@@ -84,10 +83,7 @@ export class Game {
             this.player.y = spawnRoom.centerY;
         }
 
-        this.hud.setHealth(
-            this.player.health,
-            this.player.maxHealth
-        );
+        this.updateHud();
 
         this.monsters = this.monsterSpawner.spawn(this.level);
 
@@ -195,6 +191,11 @@ export class Game {
             this.combatSystem.attack(monster);
 
             if (monster.isDead) {
+
+                this.player.gainExperience(
+                    monster.experienceReward
+                );
+
                 this.monsters = this.monsters.filter(
                     existingMonster =>
                         existingMonster !== monster
@@ -288,10 +289,7 @@ export class Game {
             renderer?.updatePosition();
         }
 
-        this.hud.setHealth(
-            this.player.health,
-            this.player.maxHealth
-        );
+        this.updateHud();
 
         this.updateMonsterVisibility();
 
@@ -342,5 +340,23 @@ export class Game {
         this.hud.hideGameOver();
 
         this.loadLevel(this.depth);
+    }
+
+    private updateHud(): void {
+        this.hud.setDepth(this.depth);
+
+        this.hud.setHealth(
+            this.player.health,
+            this.player.maxHealth
+        );
+
+        this.hud.setLevel(
+            this.player.level
+        );
+
+        this.hud.setExperience(
+            this.player.experience,
+            this.player.experienceToNextLevel
+        );
     }
 }

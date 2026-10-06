@@ -9,6 +9,7 @@ export class Monster extends Entity {
     public readonly maxHealth: number;
     public readonly actionInterval: number;
     private turnsUntilAction = 0;
+    public readonly experienceReward: number;
 
     constructor(
         x: number,
@@ -21,6 +22,7 @@ export class Monster extends Entity {
             case MonsterType.Rat:
                 this.maxHealth = 3;
                 this.actionInterval = 2;
+                this.experienceReward = 2;
                 break;
         }
 

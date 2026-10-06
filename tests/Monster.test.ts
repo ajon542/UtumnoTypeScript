@@ -17,3 +17,13 @@ describe("Monster", () => {
         expect(rat.canAct()).toBe(false);
     });
 });
+
+test("rat awards two experience", () => {
+    const rat = new Monster(
+        0,
+        0,
+        MonsterType.Rat
+    );
+
+    expect(rat.experienceReward).toBe(2);
+});
