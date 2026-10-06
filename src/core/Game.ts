@@ -37,6 +37,7 @@ export class Game {
     
     private playerInitialized = false;
     private depth = 1;
+    private isGameOver = false;
 
     constructor(
         private readonly app: Application
@@ -52,6 +53,7 @@ export class Game {
         depth: number,
         enteringFrom: "up" | "down" = "up"
     ): void {
+        this.hud.hideGameOver();
         this.world.removeChildren();
 
         this.level = this.generator.generate(
@@ -148,6 +150,14 @@ export class Game {
     private handleKeyDown(event: KeyboardEvent): void {
         let deltaX = 0;
         let deltaY = 0;
+
+        if (this.isGameOver) {
+            if (event.key === "Enter") {
+                this.restart();
+            }
+
+            return;
+        }
 
         switch (event.key) {
             case "ArrowUp":
@@ -284,6 +294,10 @@ export class Game {
         );
 
         this.updateMonsterVisibility();
+
+        if (this.player.isDead) {
+            this.gameOver();
+        }
     }
 
     private updateMonsterVisibility(): void {
@@ -303,5 +317,30 @@ export class Game {
             renderer.visible =
                 tile?.visibility === VisibilityState.Visible;
         }
+    }
+
+    private gameOver(): void {
+        if (this.isGameOver) {
+            return;
+        }
+
+        this.isGameOver = true;
+
+        this.hud.showGameOver(
+            this.app.screen.width,
+            this.app.screen.height
+        );
+    }
+
+    private restart(): void {
+        this.isGameOver = false;
+        this.depth = 1;
+
+        this.player = new Player(0, 0);
+        this.playerInitialized = true;
+
+        this.hud.hideGameOver();
+
+        this.loadLevel(this.depth);
     }
 }
