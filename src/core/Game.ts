@@ -20,7 +20,7 @@ import { DebugSystem } from "../systems/DebugSystem";
 import { GroundItem } from "../entities/GroundItem";
 import { LootSystem } from "../systems/LootSystem";
 import { ItemType } from "../items/Item";
-import { MONSTER_LOOT_DROP_CHANCE } from "../core/GameConfig";
+import { MONSTER_LOOT_DROP_CHANCE, PLAYER_REGENERATION_INTERVAL_MS } from "../core/GameConfig";
 
 export class Game {
     private readonly world = new Container();
@@ -46,6 +46,9 @@ export class Game {
     private playerInitialized = false;
     private depth = 1;
     private isGameOver = false;
+    private monsterUpdateTimer = 0;
+    private playerAttackCooldown = 0;
+    private readonly playerAttackInterval = 500;
 
     constructor(
         private readonly app: Application
@@ -54,7 +57,30 @@ export class Game {
         this.app.stage.addChild(this.hud);
 
         this.loadLevel(this.depth);
+
+        this.app.ticker.add((ticker) => {
+            this.updateRealtime(ticker.deltaMS);
+        });
+
         this.setupInput();
+    }
+
+    private updateRealtime(deltaMs: number): void {
+        if (this.isGameOver) {
+            return;
+        }
+
+        this.playerAttackCooldown = Math.max(0, this.playerAttackCooldown - deltaMs);
+        this.player.updateRegeneration(Math.min(deltaMs, 100));
+        this.monsterUpdateTimer += deltaMs;
+
+        if (this.monsterUpdateTimer < 500) {
+            return;
+        }
+
+        this.monsterUpdateTimer = 0;
+
+        this.updateMonsters();
     }
 
     private loadLevel(
@@ -226,6 +252,12 @@ export class Game {
         );
 
         if (monster) {
+            if (this.playerAttackCooldown > 0) {
+                return;
+            }
+
+            this.playerAttackCooldown = this.playerAttackInterval;
+
             const healthBefore = monster.health;
 
             this.combatSystem.attack(this.player, monster);
@@ -256,8 +288,6 @@ export class Game {
                     this.monsterRenderers.delete(monster);
                 }
             }
-
-            this.updateMonsters();
 
             return;
         }
@@ -292,7 +322,6 @@ export class Game {
         if (this.checkStairs()) {
             return;
         }
-        this.updateMonsters();
     }
 
     private checkStairs(): boolean {
@@ -324,10 +353,6 @@ export class Game {
             this.monsters,
             this.player
         );
-
-        if (this.player.health === healthBeforeMonsterTurn) {
-            this.player.completeTurn();
-        }
 
         for (const monster of this.monsters) {
             const renderer =

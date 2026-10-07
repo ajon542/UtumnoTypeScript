@@ -6,7 +6,7 @@ import {
     PLAYER_BASE_HEALTH,
     PLAYER_BASE_XP_REQUIREMENT,
     PLAYER_HEALTH_PER_LEVEL,
-    PLAYER_REGENERATION_INTERVAL
+    PLAYER_REGENERATION_INTERVAL_MS
 } from "../core/GameConfig";
 
 export class Player extends Entity {
@@ -16,7 +16,7 @@ export class Player extends Entity {
     public level = 1;
     public experience = 0;
 
-    private turnsSinceDamage = 0;
+    private regenerationTimer = 0;
     public readonly inventory: Item[] = [];
     public equippedWeapon?: Item;
     public equippedArmor?: Item;
@@ -36,7 +36,7 @@ export class Player extends Entity {
         const damage = Math.max(1, Math.round(amount * damageReduction));
 
         this.health = Math.max(0, this.health - damage);
-        this.turnsSinceDamage = 0;
+        this.regenerationTimer = 0;
 
         console.log(
             `[BALANCE][PLAYER][DAMAGE] Incoming ${amount} | Defense ${this.defensePower} | Damage ${damage} | HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
@@ -59,18 +59,19 @@ export class Player extends Entity {
         return this.health <= 0;
     }
 
-    public completeTurn(): void {
-        if (this.isDead || this.health >= this.maxHealth) {
+    public updateRegeneration(deltaMs: number): void {
+        if (this.health >= this.maxHealth) {
+            this.regenerationTimer = 0;
             return;
         }
 
-        this.turnsSinceDamage++;
+        this.regenerationTimer += deltaMs;
 
-        if (this.turnsSinceDamage >= PLAYER_REGENERATION_INTERVAL) {
+        if (this.regenerationTimer >= PLAYER_REGENERATION_INTERVAL_MS) {
             const healthBefore = this.health;
 
             this.health = Math.min(this.maxHealth, this.health + 1);
-            this.turnsSinceDamage = 0;
+            this.regenerationTimer = 0;
 
             console.log(
                 `[BALANCE][PLAYER][REGEN] HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
@@ -126,9 +127,7 @@ export class Player extends Entity {
         this.experience -= this.experienceToNextLevel;
 
         this.level++;
-
         this.maxHealth += PLAYER_HEALTH_PER_LEVEL;
-        this.health = this.maxHealth;
 
         console.log(
             `[BALANCE][PLAYER][LEVEL] Level ${this.level} | Max HP ${this.maxHealth} | XP to next ${this.experienceToNextLevel}`

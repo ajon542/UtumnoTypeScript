@@ -1,6 +1,6 @@
 import { Player } from "../src/entities/Player";
 import { Item, ItemRarity, ItemType } from "../src/items/Item";
-import { PLAYER_REGENERATION_INTERVAL } from "../src/core/GameConfig";
+import { PLAYER_REGENERATION_INTERVAL_MS } from "../src/core/GameConfig";
 
 describe("Player", () => {
     test("starts at level one with zero experience", () => {
@@ -39,7 +39,7 @@ describe("Player", () => {
         expect(player.experience).toBe(5);
     });
 
-    test("increases max health and heals on level up", () => {
+    test("increases max health without healing on level up", () => {
         const player = new Player(0, 0);
 
         player.takeDamage(5);
@@ -49,7 +49,7 @@ describe("Player", () => {
         player.gainExperience(10);
 
         expect(player.maxHealth).toBe(12);
-        expect(player.health).toBe(12);
+        expect(player.health).toBe(5);
     });
 
     test("can gain multiple levels from one experience reward", () => {
@@ -95,10 +95,7 @@ describe("Player", () => {
         const player = new Player(0, 0);
 
         player.takeDamage(5);
-
-        for (let i = 0; i < PLAYER_REGENERATION_INTERVAL; i++) {
-            player.completeTurn();
-        }
+        player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS);
 
         expect(player.health).toBe(6);
     });
@@ -107,10 +104,7 @@ describe("Player", () => {
         const player = new Player(0, 0);
 
         player.takeDamage(5);
-
-        for (let i = 0; i < PLAYER_REGENERATION_INTERVAL - 1; i++) {
-            player.completeTurn();
-        }
+        player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS - 1);
 
         expect(player.health).toBe(5);
     });
@@ -119,20 +113,14 @@ describe("Player", () => {
         const player = new Player(0, 0);
 
         player.takeDamage(5);
-
-        for (let i = 0; i < PLAYER_REGENERATION_INTERVAL - 1; i++) {
-            player.completeTurn();
-        }
+        player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS - 1);
 
         player.takeDamage(1);
-
-        for (let i = 0; i < PLAYER_REGENERATION_INTERVAL - 1; i++) {
-            player.completeTurn();
-        }
+        player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS - 1);
 
         expect(player.health).toBe(4);
 
-        player.completeTurn();
+        player.updateRegeneration(1);
 
         expect(player.health).toBe(5);
     });
@@ -140,9 +128,7 @@ describe("Player", () => {
     test("does not regenerate above maximum health", () => {
         const player = new Player(0, 0);
 
-        for (let i = 0; i < PLAYER_REGENERATION_INTERVAL * 2; i++) {
-            player.completeTurn();
-        }
+        player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS * 2);
 
         expect(player.health).toBe(player.maxHealth);
     });
