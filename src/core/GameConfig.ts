@@ -6,8 +6,6 @@ export const PLAYER_REGENERATION_INTERVAL = 12;
 export const PLAYER_BASE_XP_REQUIREMENT = 10;
 export const PLAYER_REGENERATION_INTERVAL_MS = 6000;
 
-export const MONSTER_DEPTH_SCALING_INTERVAL = 5;
-
 export const RAT_BASE_HEALTH = 3;
 export const RAT_BASE_DAMAGE = 1;
 export const RAT_BASE_EXPERIENCE = 2;
@@ -25,7 +23,8 @@ export const ORC_ACTION_INTERVAL = 1;
 export const ORC_MIN_DEPTH = 6;
 export const ORC_SPAWN_CHANCE = 0.20;
 
-export const MONSTER_DETECTION_RANGE = 5;
+export const MONSTER_DEPTH_SCALING_INTERVAL = 5;
+export const MONSTER_DETECTION_RANGE = 7;
 export const MONSTER_HEALTH_PER_DEPTH = 0.5;
 
 export const GOBLIN_MIN_DEPTH = 3;

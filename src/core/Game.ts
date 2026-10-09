@@ -8,7 +8,7 @@ import {
 import { Player } from "../entities/Player";
 import { Camera } from "../rendering/Camera";
 import { DungeonRenderer } from "../rendering/DungeonRenderer";
-import { EntityRenderer } from "../rendering/EntityRenderer";
+import { EntityRenderer, Direction } from "../rendering/EntityRenderer";
 import { MovementSystem } from "../systems/MovementSystem";
 import { HudRenderer } from "../rendering/HudRenderer";
 import { Monster, MonsterType } from "../entities/Monster";
@@ -20,7 +20,10 @@ import { DebugSystem } from "../systems/DebugSystem";
 import { GroundItem } from "../entities/GroundItem";
 import { LootSystem } from "../systems/LootSystem";
 import { ItemType } from "../items/Item";
-import { MONSTER_LOOT_DROP_CHANCE, PLAYER_REGENERATION_INTERVAL_MS } from "../core/GameConfig";
+import {
+    MONSTER_LOOT_DROP_CHANCE,
+    TILE_SIZE
+} from "../core/GameConfig";
 
 export class Game {
     private readonly world = new Container();
@@ -42,7 +45,7 @@ export class Game {
     private monsters: Monster[] = [];
     private readonly monsterRenderers = new Map<Monster, EntityRenderer>();
     private readonly groundItemRenderers = new Map<GroundItem, EntityRenderer>();
-    
+
     private playerInitialized = false;
     private depth = 1;
     private isGameOver = false;
@@ -126,7 +129,7 @@ export class Game {
         );
 
         this.monsters = this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
-        
+
         this.movementSystem = new MovementSystem(this.level);
         this.monsterSystem = new MonsterSystem(this.level);
 
@@ -140,11 +143,7 @@ export class Game {
 
         this.dungeonRenderer = new DungeonRenderer(this.level);
 
-        this.playerRenderer =
-            new EntityRenderer(
-                this.player,
-                0xffffff
-            );
+        this.playerRenderer = new EntityRenderer(this.player, 0x00ff00, "assets/sprites/player.png");
 
         this.world.addChild(this.dungeonRenderer);
         this.world.addChild(this.playerRenderer);
@@ -152,9 +151,16 @@ export class Game {
         this.monsterRenderers.clear();
 
         for (const monster of this.monsters) {
+            const spritePath = monster.type === MonsterType.Rat
+                ? "assets/sprites/rat-down.png"
+                : undefined;
+
             const monsterRenderer = new EntityRenderer(
                 monster,
-                this.getMonsterColor(monster)
+                this.getMonsterColor(monster),
+                spritePath,
+                TILE_SIZE,
+                TILE_SIZE
             );
 
             this.monsterRenderers.set(
@@ -347,29 +353,35 @@ export class Game {
     }
 
     private updateMonsters(): void {
-        const healthBeforeMonsterTurn = this.player.health;
-
-        this.monsterSystem.update(
-            this.monsters,
-            this.player
-        );
-
+        const previousPositions = new Map<Monster, { x: number; y: number }>();
         for (const monster of this.monsters) {
-            const renderer =
-                this.monsterRenderers.get(monster);
-
-            renderer?.updatePosition();
+            if (monster.type === MonsterType.Rat) {
+                previousPositions.set(monster, { x: monster.x, y: monster.y });
+            }
         }
-
+        this.monsterSystem.update(this.monsters, this.player);
+        for (const monster of this.monsters) {
+            const renderer = this.monsterRenderers.get(monster);
+            if (!renderer) continue;
+            if (monster.type === MonsterType.Rat) {
+                const previous = previousPositions.get(monster);
+                if (previous) {
+                    let direction: Direction | undefined;
+                    if (monster.x > previous.x) direction = "right";
+                    else if (monster.x < previous.x) direction = "left";
+                    else if (monster.y > previous.y) direction = "down";
+                    else if (monster.y < previous.y) direction = "up";
+                    if (direction) renderer.setDirection(direction);
+                }
+            }
+            renderer.updatePosition();
+        }
         this.updateHud();
-
         this.updateMonsterVisibility();
-
         if (this.player.isDead) {
             this.gameOver();
         }
     }
-
     private updateMonsterVisibility(): void {
         for (const monster of this.monsters) {
             const renderer =

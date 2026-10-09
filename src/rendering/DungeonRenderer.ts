@@ -1,19 +1,13 @@
-import { Container, Graphics } from "pixi.js";
+import { Assets, Container, Graphics, Sprite } from "pixi.js";
 import { TILE_SIZE } from "../core/GameConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import {
-    Tile,
-    TileType,
-    VisibilityState
-} from "../dungeon/Tile";
+import { Tile, TileType, VisibilityState } from "../dungeon/Tile";
 
 export class DungeonRenderer extends Container {
-    private readonly tileGraphics =
-        new Map<Tile, Graphics>();
 
-    constructor(
-        private readonly level: DungeonLevel
-    ) {
+    private readonly tileRenderers = new Map<Tile, Container>();
+
+    constructor(private readonly level: DungeonLevel) {
         super();
 
         this.createTiles();
@@ -21,12 +15,22 @@ export class DungeonRenderer extends Container {
     }
 
     public updateVisibility(): void {
-        for (const [tile, graphic] of this.tileGraphics) {
-            this.renderTile(graphic, tile);
+        for (const [tile, container] of this.tileRenderers) {
+            container.visible = tile.visibility !== VisibilityState.Unexplored;
+
+            if (!container.visible) {
+                continue;
+            }
+
+            container.alpha = tile.visibility === VisibilityState.Explored ? 0.45 : 1;
         }
     }
 
     private createTiles(): void {
+        const floorTexture = Assets.get("assets/tiles/floor.png");
+        const corridorTexture = Assets.get("assets/tiles/corridor.png");
+        const wallTexture = Assets.get("assets/tiles/wall.png");
+
         for (let y = 0; y < this.level.height; y++) {
             for (let x = 0; x < this.level.width; x++) {
                 const tile = this.level.getTile(x, y);
@@ -35,80 +39,62 @@ export class DungeonRenderer extends Container {
                     continue;
                 }
 
-                const graphic = new Graphics();
+                if (tile.type === TileType.Wall) {
+                    const neighbors = [
+                        this.level.getTile(x - 1, y),
+                        this.level.getTile(x + 1, y),
+                        this.level.getTile(x, y - 1),
+                        this.level.getTile(x, y + 1)
+                    ];
 
-                graphic.position.set(
-                    x * TILE_SIZE,
-                    y * TILE_SIZE
+                    const bordersFloor = neighbors.some(
+                        neighbor => neighbor && neighbor.type !== TileType.Wall
+                    );
+
+                    if (!bordersFloor) {
+                        continue;
+                    }
+                }
+
+                const container = new Container();
+                container.position.set(x * TILE_SIZE, y * TILE_SIZE);
+
+                const isRoom = this.level.rooms.some(room =>
+                    x >= room.x &&
+                    x < room.x + room.width &&
+                    y >= room.y &&
+                    y < room.y + room.height
                 );
+                let texture = wallTexture;
 
-                this.tileGraphics.set(tile, graphic);
+                switch (tile.type) {
+                    case TileType.Floor:
+                    case TileType.StairsUp:
+                    case TileType.StairsDown:
+                        texture = isRoom ? floorTexture : corridorTexture;
+                        break;
 
-                this.addChild(graphic);
+                    case TileType.Wall:
+                        texture = wallTexture;
+                        break;
+                }
+
+                const sprite = new Sprite(texture);
+                sprite.width = TILE_SIZE;
+                sprite.height = TILE_SIZE;
+
+                container.addChild(sprite);
+
+                if (tile.type === TileType.StairsUp || tile.type === TileType.StairsDown) {
+                    const marker = new Graphics();
+                    marker.rect(3, 3, TILE_SIZE - 6, TILE_SIZE - 6);
+                    marker.fill(tile.type === TileType.StairsUp ? 0x4488ff : 0xffaa00);
+                    container.addChild(marker);
+                }
+
+                this.tileRenderers.set(tile, container);
+                this.addChild(container);
             }
-        }
-    }
-
-    private renderTile(
-        graphic: Graphics,
-        tile: Tile
-    ): void {
-        graphic.clear();
-
-        if (
-            tile.visibility ===
-            VisibilityState.Unexplored
-        ) {
-            return;
-        }
-
-        graphic.rect(
-            0,
-            0,
-            TILE_SIZE,
-            TILE_SIZE
-        );
-
-        if (
-            tile.visibility ===
-            VisibilityState.Explored
-        ) {
-            graphic.fill(this.getExploredColor(tile));
-            return;
-        }
-
-        graphic.fill(this.getVisibleColor(tile));
-    }
-
-    private getVisibleColor(tile: Tile): number {
-        switch (tile.type) {
-            case TileType.Floor:
-                return 0x555555;
-
-            case TileType.StairsUp:
-                return 0x4488ff;
-
-            case TileType.StairsDown:
-                return 0xffaa00;
-
-            default:
-                return 0x181818;
-        }
-    }
-
-    private getExploredColor(tile: Tile): number {
-        switch (tile.type) {
-            case TileType.Floor:
-                return 0x282828;
-
-            case TileType.StairsUp:
-                return 0x224477;
-
-            case TileType.StairsDown:
-                return 0x775500;
-
-            default:
-                return 0x101010;
         }
     }
 }
