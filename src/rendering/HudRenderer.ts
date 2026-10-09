@@ -1,5 +1,6 @@
 import { Container, Text } from "pixi.js";
 import { Item } from "../items/Item";
+import { Shop } from "../shops/Shop";
 
 export class HudRenderer extends Container {
     private readonly depthText: Text;
@@ -12,6 +13,7 @@ export class HudRenderer extends Container {
     private readonly attackText: Text;
     private readonly defenseText: Text;
     private readonly goldText: Text;
+    private readonly shopText: Text;
 
     constructor() {
         super();
@@ -119,6 +121,18 @@ export class HudRenderer extends Container {
         this.inventoryText.position.set(16, 206);
         this.inventoryText.visible = false;
 
+        this.shopText = new Text({
+            text: "",
+            style: {
+                fill: 0xffffff,
+                fontSize: 20,
+                lineHeight: 30
+            }
+        });
+
+        this.shopText.position.set(300, 100);
+        this.shopText.visible = false;
+
         this.addChild(
             this.depthText,
             this.healthText,
@@ -129,7 +143,8 @@ export class HudRenderer extends Container {
             this.goldText,
             this.gameOverText,
             this.restartText,
-            this.inventoryText
+            this.inventoryText,
+            this.shopText
         );
     }
 
@@ -233,5 +248,65 @@ export class HudRenderer extends Container {
 
     public setGold(gold: number): void {
         this.goldText.text = `GOLD: ${gold}`;
+    }
+
+    public get isShopOpen(): boolean {
+        return this.shopText.visible;
+    }
+
+    public showShop(
+        shop: Shop,
+        gold: number,
+        playerItems: Item[],
+        mode: "buy" | "sell"
+    ): void {
+        this.inventoryText.visible = false;
+        this.shopText.visible = true;
+
+        this.updateShop(shop, gold, playerItems, mode);
+    }
+
+    public updateShop(
+        shop: Shop,
+        gold: number,
+        playerItems: Item[],
+        mode: "buy" | "sell",
+        equippedWeapon?: Item,
+        equippedArmor?: Item
+    ): void {
+        const items = mode === "buy"
+            ? shop.inventory
+            : playerItems.filter(item =>
+                shop.acceptedTypes.includes(item.type)
+            );
+
+        const lines = items.map((item, index) => {
+            const price = mode === "buy"
+                ? item.value
+                : item.sellValue;
+
+            const equipped =
+                mode === "sell" &&
+                (item === equippedWeapon || item === equippedArmor)
+                    ? " [EQUIPPED - CANNOT SELL]"
+                    : "";
+
+            const number = index < 9 ? `${index + 1}. ` : "   ";
+
+            return `${number}${item.name} - ${price} gold${equipped}`;
+        });
+
+        this.shopText.text =
+            `${shop.name.toUpperCase()}\n` +
+            `Mode: ${mode.toUpperCase()}\n\n` +
+            `Your Gold: ${gold}\n\n` +
+            (lines.length > 0 ? lines.join("\n") : "No items available") +
+            `\n\nB - Buy | S - Sell\n` +
+            `1-9 - Select item\n` +
+            `ESC - Leave`;
+    }
+
+    public hideShop(): void {
+        this.shopText.visible = false;
     }
 }

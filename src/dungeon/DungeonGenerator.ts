@@ -170,7 +170,7 @@ export class DungeonGenerator {
         const firstRoom = level.rooms[0];
         const lastRoom = level.rooms[level.rooms.length - 1];
 
-        if (level.depth > 1) {
+        if (level.depth >= 1) {
             level.setTileType(
                 firstRoom.centerX,
                 firstRoom.centerY,

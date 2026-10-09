@@ -1,5 +1,6 @@
 import { Application, Container } from "pixi.js";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
+import { TownGenerator, TownShopType } from "../dungeon/TownGenerator";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import {
     TileType,
@@ -20,9 +21,12 @@ import { DebugSystem } from "../systems/DebugSystem";
 import { GroundItem } from "../entities/GroundItem";
 import { LootSystem } from "../systems/LootSystem";
 import { TILE_SIZE } from "../core/GameConfig";
+import { Shop } from "../shops/Shop";
+import { Item, ItemType, ItemRarity } from "../items/Item";
 export class Game {
     private readonly world = new Container();
     private readonly generator = new DungeonGenerator();
+    private readonly townGenerator = new TownGenerator();
     private readonly monsterSpawner = new MonsterSpawner();
     private readonly hud = new HudRenderer();
     private readonly combatSystem = new CombatSystem();
@@ -46,6 +50,56 @@ export class Game {
     private monsterUpdateTimer = 0;
     private playerAttackCooldown = 0;
     private readonly playerAttackInterval = 500;
+
+    private activeShop: Shop | null = null;
+    private shopMode: "buy" | "sell" = "buy";
+
+    private readonly shops = new Map<TownShopType, Shop>([
+        [
+            TownShopType.Weaponsmith,
+            new Shop(
+                "Weaponsmith",
+                [ItemType.Weapon],
+                [
+                    new Item("Iron Sword", ItemType.Weapon, ItemRarity.Common, 3),
+                    new Item("Steel Sword", ItemType.Weapon, ItemRarity.Uncommon, 5),
+                    new Item("Knight's Blade", ItemType.Weapon, ItemRarity.Rare, 8)
+                ]
+            )
+        ],
+        [
+            TownShopType.Armoury,
+            new Shop(
+                "Armoury",
+                [ItemType.Armor],
+                [
+                    new Item("Leather Armour", ItemType.Armor, ItemRarity.Common, 2),
+                    new Item("Chainmail", ItemType.Armor, ItemRarity.Uncommon, 4),
+                    new Item("Plate Armour", ItemType.Armor, ItemRarity.Rare, 7)
+                ]
+            )
+        ],
+        [
+            TownShopType.GeneralStore,
+            new Shop(
+                "General Store",
+                [ItemType.Weapon, ItemType.Armor],
+                [
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Padded Armour", ItemType.Armor, ItemRarity.Common, 1)
+                ]
+            )
+        ],
+        [
+            TownShopType.Alchemist,
+            new Shop(
+                "Alchemist",
+                [],
+                []
+            )
+        ]
+    ]);
+
     constructor(
         private readonly app: Application
     ) {
@@ -74,15 +128,15 @@ export class Game {
         depth: number,
         enteringFrom: "up" | "down" = "up"
     ): void {
+        this.activeShop = null;
+        this.hud.hideShop();
         this.hud.hideGameOver();
         this.world.removeChildren();
         this.groundItems = [];
         this.groundItemRenderers.clear();
-        this.level = this.generator.generate(
-            60,
-            40,
-            depth
-        );
+        this.level = depth === 0
+            ? this.townGenerator.generate()
+            : this.generator.generate(60, 40, depth)
         const spawnRoom =
             enteringFrom === "up"
                 ? this.level.rooms[0]
@@ -95,6 +149,7 @@ export class Game {
                 spawnRoom.centerX,
                 spawnRoom.centerY
             );
+            this.player.addGold(1000);
             this.playerInitialized = true;
         } else {
             this.player.x = spawnRoom.centerX;
@@ -104,11 +159,20 @@ export class Game {
         console.log(
             `[BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
         );
-        this.monsters = this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
+        this.monsters = depth === 0
+            ? []
+            : this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
         this.movementSystem = new MovementSystem(this.level);
         this.monsterSystem = new MonsterSystem(this.level);
         this.visibilitySystem = new VisibilitySystem(this.level);
         this.visibilitySystem.update(this.player);
+        if (depth === 0) {
+            for (const row of this.level.tiles) {
+                for (const tile of row) {
+                    tile.visibility = VisibilityState.Visible;
+                }
+            }
+        }
         if (this.debugSystem.isMapRevealed) {
             this.debugSystem.revealMap(this.level);
         }
@@ -162,6 +226,82 @@ export class Game {
     private handleKeyDown(event: KeyboardEvent): void {
         let deltaX = 0;
         let deltaY = 0;
+
+        if (this.isGameOver) {
+            if (event.key === "Enter") {
+                this.restart();
+            }
+            return;
+        }
+        if (this.activeShop) {
+            if (event.key === "Escape") {
+                this.hud.hideShop();
+                this.activeShop = null;
+                return;
+            }
+
+            if (event.key.toLowerCase() === "b") {
+                this.shopMode = "buy";
+                this.refreshShop();
+                return;
+            }
+
+            if (event.key.toLowerCase() === "s") {
+                this.shopMode = "sell";
+                this.refreshShop();
+                return;
+            }
+
+            if (/^[1-9]$/.test(event.key)) {
+                const index = Number(event.key) - 1;
+
+                if (this.shopMode === "buy") {
+                    const item = this.activeShop.inventory[index];
+
+                    if (item) {
+                        const purchased = this.activeShop.buy(
+                            this.player,
+                            item
+                        );
+
+                        if (purchased) {
+                            console.log(`[SHOP] Purchased ${item.name}`);
+                        } else {
+                            console.log("[SHOP] Not enough gold");
+                        }
+                    }
+                } else {
+                    const sellableItems = this.player.inventory.filter(
+                        item => this.activeShop!.acceptedTypes.includes(item.type)
+                    );
+
+                    const item = sellableItems[index];
+
+                    if (item) {
+                        const sold = this.activeShop.sell(
+                            this.player,
+                            item
+                        );
+
+                        if (sold) {
+                            console.log(
+                                `[SHOP] Sold ${item.name} for ${item.sellValue} gold`
+                            );
+                        } else {
+                            console.log("[SHOP] Unable to sell item");
+                        }
+                    }
+                }
+
+                this.updateHud();
+                this.refreshShop();
+
+                return;
+            }
+
+            // Block movement and other controls while shopping.
+            return;
+        }
         if (event.key === "m") {
             this.toggleDebugMap();
             return;
@@ -182,10 +322,8 @@ export class Game {
             this.debugChangeDepth(-1);
             return;
         }
-        if (this.isGameOver) {
-            if (event.key === "Enter") {
-                this.restart();
-            }
+        if (event.key === "e" && this.depth === 0) {
+            this.interactWithShop();
             return;
         }
         if (this.hud.isInventoryOpen && /^[1-9]$/.test(event.key)) {
@@ -279,10 +417,15 @@ export class Game {
             this.app.screen.width,
             this.app.screen.height
         );
-        this.visibilitySystem.update(this.player);
-        if (this.debugSystem.isMapRevealed) {
-            this.debugSystem.revealMap(this.level);
+
+        if (this.depth > 0) {
+            this.visibilitySystem.update(this.player);
+
+            if (this.debugSystem.isMapRevealed) {
+                this.debugSystem.revealMap(this.level);
+            }
         }
+
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
         if (this.checkStairs()) {
@@ -299,7 +442,7 @@ export class Game {
             this.loadLevel(this.depth, "up");
             return true;
         }
-        if (tile.type === TileType.StairsUp && this.depth > 1) {
+        if (tile.type === TileType.StairsUp && this.depth > 0) {
             this.depth--;
             this.loadLevel(this.depth, "down");
             return true;
@@ -476,5 +619,52 @@ export class Game {
             this.player.equippedArmor
         );
         if (bags.length > 0) this.updateHud();
+    }
+
+    private interactWithShop(): void {
+        const townShop = this.townGenerator.shops.find(shop => {
+            const distance =
+                Math.abs(this.player.x - shop.doorX) +
+                Math.abs(this.player.y - shop.doorY);
+
+            return distance <= 1;
+        });
+
+        if (!townShop) {
+            return;
+        }
+
+        const shop = this.shops.get(townShop.type);
+
+        if (!shop) {
+            return;
+        }
+
+        this.activeShop = shop;
+        this.shopMode = "buy";
+
+        this.hud.showShop(
+            shop,
+            this.player.gold,
+            this.player.inventory,
+            this.shopMode
+        );
+
+        console.log(`[SHOP] Opened ${shop.name}`);
+    }
+
+    private refreshShop(): void {
+        if (!this.activeShop) {
+            return;
+        }
+
+        this.hud.updateShop(
+            this.activeShop,
+            this.player.gold,
+            this.player.inventory,
+            this.shopMode,
+            this.player.equippedWeapon,
+            this.player.equippedArmor
+        );
     }
 }

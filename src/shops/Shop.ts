@@ -26,6 +26,10 @@ export class Shop {
     }
 
     public sell(player: Player, item: Item): boolean {
+
+        if (player.equippedWeapon === item || player.equippedArmor === item) {
+            return false;
+        }
         if (!this.acceptedTypes.includes(item.type)) {
             return false;
         }
