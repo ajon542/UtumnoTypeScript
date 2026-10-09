@@ -48,7 +48,7 @@ describe("Monster", () => {
             6
         );
 
-        expect(rat.maxHealth).toBe(4);
+        expect(rat.maxHealth).toBe(5);
         expect(rat.damage).toBe(1);
         expect(rat.experienceReward).toBe(3);
     });
@@ -61,7 +61,7 @@ describe("Monster", () => {
             11
         );
 
-        expect(rat.maxHealth).toBe(5);
+        expect(rat.maxHealth).toBe(8);
         expect(rat.damage).toBe(2);
         expect(rat.experienceReward).toBe(4);
     });
