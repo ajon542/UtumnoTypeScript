@@ -24,7 +24,10 @@ export class EntityRenderer extends Container {
             sprite.width = spriteWidth;
             sprite.height = spriteHeight;
             sprite.anchor.set(0.5, 1);
-            sprite.position.set(TILE_SIZE / 2, TILE_SIZE);
+            sprite.position.set(
+                TILE_SIZE / 2,
+                TILE_SIZE + (spritePath === "assets/sprites/player.png" ? 4 : 0)
+            );
 
             this.addChild(sprite);
         } else {
