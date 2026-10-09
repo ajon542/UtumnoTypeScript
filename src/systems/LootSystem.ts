@@ -11,6 +11,8 @@ import {
     LOOT_RARE_DEPTH_MULTIPLIER,
     LOOT_UNCOMMON_DEPTH_MULTIPLIER
 } from "../core/GameConfig";
+import { MonsterType } from "../entities/Monster";
+import { LootDrop } from "../items/LootDrop";
 
 export class LootSystem {
     public generateItem(depth: number): Item {
@@ -58,5 +60,54 @@ export class LootSystem {
         }
 
         return `${rarityName} Armor`;
+    }
+
+    public generateLoot(depth: number, monsterType: MonsterType): LootDrop {
+        const loot: LootDrop = {
+            gold: 0,
+            items: []
+        };
+
+        let goldChance: number;
+        let minGold: number;
+        let maxGold: number;
+
+        switch (monsterType) {
+            case MonsterType.Rat:
+                goldChance = 0.20;
+                minGold = 1;
+                maxGold = 3;
+                break;
+
+            case MonsterType.Goblin:
+                goldChance = 0.40;
+                minGold = 3;
+                maxGold = 12;
+                break;
+
+            case MonsterType.Orc:
+                goldChance = 0.60;
+                minGold = 10;
+                maxGold = 25;
+                break;
+
+            default:
+                goldChance = 0;
+                minGold = 0;
+                maxGold = 0;
+        }
+
+        // Gold is rolled independently.
+        if (Math.random() < goldChance) {
+            loot.gold = minGold +
+                Math.floor(Math.random() * (maxGold - minGold + 1));
+        }
+
+        // Equipment is rolled independently.
+        if (Math.random() < 0.15) {
+            loot.items.push(this.generateItem(depth));
+        }
+
+        return loot;
     }
 }

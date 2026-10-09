@@ -11,6 +11,7 @@ export class HudRenderer extends Container {
     private readonly inventoryText: Text;
     private readonly attackText: Text;
     private readonly defenseText: Text;
+    private readonly goldText: Text;
 
     constructor() {
         super();
@@ -97,6 +98,16 @@ export class HudRenderer extends Container {
 
         this.defenseText.position.set(16, 146);
 
+        this.goldText = new Text({
+            text: "GOLD: 0",
+            style: {
+                fill: 0xffd700,
+                fontSize: 20
+            }
+        });
+
+        this.goldText.position.set(16, 172);
+
         this.inventoryText = new Text({
             text: "",
             style: {
@@ -105,7 +116,7 @@ export class HudRenderer extends Container {
             }
         });
 
-        this.inventoryText.position.set(16, 180);
+        this.inventoryText.position.set(16, 206);
         this.inventoryText.visible = false;
 
         this.addChild(
@@ -115,6 +126,7 @@ export class HudRenderer extends Container {
             this.experienceText,
             this.attackText,
             this.defenseText,
+            this.goldText,
             this.gameOverText,
             this.restartText,
             this.inventoryText
@@ -189,5 +201,9 @@ export class HudRenderer extends Container {
         const itemLines = items.map(item => `${item.name} - Power ${item.power}`);
 
         this.inventoryText.text = `INVENTORY\n\n${itemLines.join("\n")}`;
+    }
+
+    public setGold(gold: number): void {
+        this.goldText.text = `GOLD: ${gold}`;
     }
 }

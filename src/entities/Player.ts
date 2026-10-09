@@ -15,6 +15,7 @@ export class Player extends Entity {
 
     public level = 1;
     public experience = 0;
+    public gold = 0;
 
     private regenerationTimer = 0;
     public readonly inventory: Item[] = [];
@@ -132,5 +133,26 @@ export class Player extends Entity {
         console.log(
             `[BALANCE][PLAYER][LEVEL] Level ${this.level} | Max HP ${this.maxHealth} | XP to next ${this.experienceToNextLevel}`
         );
+    }
+
+    public addGold(amount: number): void {
+        if (!Number.isSafeInteger(amount) || amount <= 0) {
+            return;
+        }
+
+        this.gold += amount;
+    }
+
+    public spendGold(amount: number): boolean {
+        if (!Number.isSafeInteger(amount) || amount <= 0) {
+            return false;
+        }
+
+        if (this.gold < amount) {
+            return false;
+        }
+
+        this.gold -= amount;
+        return true;
     }
 }
