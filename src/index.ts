@@ -25,6 +25,14 @@ async function main(): Promise<void> {
         "assets/sprites/rat-right.png",
         "assets/sprites/rat-left.png",
         "assets/sprites/rat-up.png",
+        "assets/sprites/goblin-down.png",
+        "assets/sprites/goblin-right.png",
+        "assets/sprites/goblin-left.png",
+        "assets/sprites/goblin-up.png",
+        "assets/sprites/orc-down.png",
+        "assets/sprites/orc-right.png",
+        "assets/sprites/orc-left.png",
+        "assets/sprites/orc-up.png",
     ]);
     new Game(app);
 }

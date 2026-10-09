@@ -7,6 +7,7 @@ export class EntityRenderer extends Container {
 
     private sprite?: Sprite;
     private direction: Direction = "down";
+    private spritePath?: string;
 
     constructor(
         private readonly entity: Entity,
@@ -18,6 +19,7 @@ export class EntityRenderer extends Container {
         super();
 
         if (spritePath) {
+            this.spritePath = spritePath;
             this.sprite = new Sprite(Assets.get(spritePath));
             const sprite = this.sprite;
 
@@ -50,13 +52,23 @@ export class EntityRenderer extends Container {
     }
 
     public setDirection(direction: Direction): void {
-        if (!this.sprite || this.direction === direction) {
+        if (!this.sprite || !this.spritePath) {
+            return;
+        }
+
+        if (this.direction === direction) {
+            return;
+        }
+
+        const monsterType = this.spritePath.split("/").pop()?.split("-")[0];
+
+        if (!monsterType || !["rat", "goblin", "orc"].includes(monsterType)) {
             return;
         }
 
         this.direction = direction;
-
-        const spritePath = `assets/sprites/rat-${direction}.png`;
-        this.sprite.texture = Assets.get(spritePath);
+        this.sprite.texture = Assets.get(
+            `assets/sprites/${monsterType}-${direction}.png`
+        );
     }
 }

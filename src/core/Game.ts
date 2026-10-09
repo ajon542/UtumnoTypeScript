@@ -154,16 +154,20 @@ export class Game {
         this.monsterRenderers.clear();
 
         for (const monster of this.monsters) {
-            const spritePath = monster.type === MonsterType.Rat
-                ? "assets/sprites/rat-down.png"
-                : undefined;
+            const spritePath = `assets/sprites/${MonsterType[monster.type].toLowerCase()}-down.png`;
+
+            const monsterSize = monster.type === MonsterType.Rat
+                ? TILE_SIZE
+                : monster.type === MonsterType.Goblin
+                    ? TILE_SIZE * 1.5
+                    : TILE_SIZE * 2;
 
             const monsterRenderer = new EntityRenderer(
                 monster,
                 this.getMonsterColor(monster),
                 spritePath,
-                TILE_SIZE,
-                TILE_SIZE
+                monsterSize,
+                monsterSize
             );
             monsterRenderer.zIndex = monster.y;
 
@@ -360,9 +364,7 @@ export class Game {
         const previousPositions = new Map<Monster, { x: number; y: number }>();
 
         for (const monster of this.monsters) {
-            if (monster.type === MonsterType.Rat) {
-                previousPositions.set(monster, { x: monster.x, y: monster.y });
-            }
+            previousPositions.set(monster, { x: monster.x, y: monster.y });
         }
 
         this.monsterSystem.update(this.monsters, this.player);
@@ -373,19 +375,17 @@ export class Game {
             const renderer = this.monsterRenderers.get(monster);
             if (!renderer) continue;
 
-            if (monster.type === MonsterType.Rat) {
-                const previous = previousPositions.get(monster);
+            const previous = previousPositions.get(monster);
 
-                if (previous) {
-                    let direction: Direction | undefined;
+            if (previous) {
+                let direction: Direction | undefined;
 
-                    if (monster.x > previous.x) direction = "right";
-                    else if (monster.x < previous.x) direction = "left";
-                    else if (monster.y > previous.y) direction = "down";
-                    else if (monster.y < previous.y) direction = "up";
+                if (monster.x > previous.x) direction = "right";
+                else if (monster.x < previous.x) direction = "left";
+                else if (monster.y > previous.y) direction = "down";
+                else if (monster.y < previous.y) direction = "up";
 
-                    if (direction) renderer.setDirection(direction);
-                }
+                if (direction) renderer.setDirection(direction);
             }
 
             renderer.updatePosition();
