@@ -17,4 +17,13 @@ export class Item {
         public readonly rarity: ItemRarity,
         public readonly power: number
     ) {}
+
+    public get value(): number {
+        const rarityMultiplier = this.rarity + 1;
+        return Math.max(1, this.power * 10 * rarityMultiplier);
+    }
+
+    public get sellValue(): number {
+        return Math.max(1, Math.floor(this.value / 2));
+    }
 }

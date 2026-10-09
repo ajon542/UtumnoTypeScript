@@ -84,6 +84,26 @@ export class Player extends Entity {
         this.inventory.push(item);
     }
 
+    public removeItem(item: Item): boolean {
+        const index = this.inventory.indexOf(item);
+
+        if (index === -1) {
+            return false;
+        }
+
+        this.inventory.splice(index, 1);
+
+        if (this.equippedWeapon === item) {
+            this.equippedWeapon = undefined;
+        }
+
+        if (this.equippedArmor === item) {
+            this.equippedArmor = undefined;
+        }
+
+        return true;
+    }
+
     public equipItem(item: Item): void {
         if (!this.inventory.includes(item)) {
             return;
@@ -96,6 +116,16 @@ export class Player extends Entity {
 
         if (item.type === ItemType.Armor) {
             this.equippedArmor = item;
+        }
+    }
+
+    public unequipItem(item: Item): void {
+        if (this.equippedWeapon === item) {
+            this.equippedWeapon = undefined;
+        }
+
+        if (this.equippedArmor === item) {
+            this.equippedArmor = undefined;
         }
     }
 

@@ -186,9 +186,27 @@ export class HudRenderer extends Container {
         this.restartText.visible = false;
     }
 
-    public toggleInventory(items: Item[]): void {
+    public get isInventoryOpen(): boolean {
+        return this.inventoryText.visible;
+    }
+
+    public toggleInventory(
+        items: Item[],
+        equippedWeapon?: Item,
+        equippedArmor?: Item
+    ): void {
         this.inventoryText.visible = !this.inventoryText.visible;
 
+        if (this.inventoryText.visible) {
+            this.updateInventory(items, equippedWeapon, equippedArmor);
+        }
+    }
+
+    public updateInventory(
+        items: Item[],
+        equippedWeapon?: Item,
+        equippedArmor?: Item
+    ): void {
         if (!this.inventoryText.visible) {
             return;
         }
@@ -198,9 +216,19 @@ export class HudRenderer extends Container {
             return;
         }
 
-        const itemLines = items.map(item => `${item.name} - Power ${item.power}`);
+        const itemLines = items.map((item, index) => {
+            const equipped =
+                item === equippedWeapon || item === equippedArmor
+                    ? " [EQUIPPED]"
+                    : "";
 
-        this.inventoryText.text = `INVENTORY\n\n${itemLines.join("\n")}`;
+            const number = index < 9 ? `${index + 1}. ` : "   ";
+
+            return `${number}${item.name} - Power ${item.power}${equipped}`;
+        });
+
+        this.inventoryText.text =
+            `INVENTORY (1-9 to equip)\n\n${itemLines.join("\n")}`;
     }
 
     public setGold(gold: number): void {

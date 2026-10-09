@@ -162,12 +162,16 @@ export class Game {
     private handleKeyDown(event: KeyboardEvent): void {
         let deltaX = 0;
         let deltaY = 0;
-        if (event.key.toLowerCase() === "m") {
+        if (event.key === "m") {
             this.toggleDebugMap();
             return;
         }
         if (event.key === "i") {
-            this.hud.toggleInventory(this.player.inventory);
+            this.hud.toggleInventory(
+                this.player.inventory,
+                this.player.equippedWeapon,
+                this.player.equippedArmor
+            );
             return;
         }
         if (event.key === "a") {
@@ -184,6 +188,32 @@ export class Game {
             }
             return;
         }
+        if (this.hud.isInventoryOpen && /^[1-9]$/.test(event.key)) {
+            const index = Number(event.key) - 1;
+            const item = this.player.inventory[index];
+
+            if (item) {
+                if (
+                    this.player.equippedWeapon === item ||
+                    this.player.equippedArmor === item
+                ) {
+                    this.player.unequipItem(item);
+                } else {
+                    this.player.equipItem(item);
+                }
+
+                this.updateHud();
+
+                this.hud.updateInventory(
+                    this.player.inventory,
+                    this.player.equippedWeapon,
+                    this.player.equippedArmor
+                );
+            }
+
+            return;
+        }
+
         switch (event.key) {
             case "ArrowUp":
                 deltaY = -1;
@@ -425,7 +455,6 @@ export class Game {
 
             for (const item of groundItem.loot.items) {
                 this.player.addItem(item);
-                this.player.equipIfBetter(item);
             }
 
             console.log(
@@ -441,6 +470,11 @@ export class Game {
             }
         }
 
+        this.hud.updateInventory(
+            this.player.inventory,
+            this.player.equippedWeapon,
+            this.player.equippedArmor
+        );
         if (bags.length > 0) this.updateHud();
     }
 }
