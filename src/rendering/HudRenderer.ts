@@ -239,11 +239,12 @@ export class HudRenderer extends Container {
 
             const number = index < 9 ? `${index + 1}. ` : "   ";
 
-            return `${number}${item.name} - Power ${item.power}${equipped}`;
+            const quantity = item.quantity > 1 ? ` x${item.quantity}` : "";
+            return `${number}${item.name}${quantity} - Power ${item.power}${equipped}`;
         });
 
         this.inventoryText.text =
-            `INVENTORY (1-9 to equip)\n\n${itemLines.join("\n")}`;
+            `INVENTORY (1-9 to use/equip)\n\n${itemLines.join("\n")}`;
     }
 
     public setGold(gold: number): void {
@@ -293,7 +294,11 @@ export class HudRenderer extends Container {
 
             const number = index < 9 ? `${index + 1}. ` : "   ";
 
-            return `${number}${item.name} - ${price} gold${equipped}`;
+            const quantity = mode === "sell" && item.quantity > 1
+                ? ` x${item.quantity}`
+                : "";
+
+            return `${number}${item.name}${quantity} - ${price} gold${equipped}`;
         });
 
         this.shopText.text =

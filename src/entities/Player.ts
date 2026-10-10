@@ -96,6 +96,20 @@ export class Player extends Entity {
     }
 
     public addItem(item: Item): void {
+        if (item.type === ItemType.Consumable) {
+            const existing = this.inventory.find(existing =>
+                existing.type === ItemType.Consumable &&
+                existing.name === item.name &&
+                existing.rarity === item.rarity &&
+                existing.power === item.power
+            );
+
+            if (existing) {
+                existing.quantity += item.quantity;
+                return;
+            }
+        }
+
         this.inventory.push(item);
     }
 
@@ -104,6 +118,11 @@ export class Player extends Entity {
 
         if (index === -1) {
             return false;
+        }
+
+        if (item.type === ItemType.Consumable && item.quantity > 1) {
+            item.quantity--;
+            return true;
         }
 
         this.inventory.splice(index, 1);

@@ -99,6 +99,9 @@ export class Game {
                 "Alchemist",
                 [ItemType.Consumable],
                 [
+                    new Item("Health Potion", ItemType.Consumable, ItemRarity.Common, 25),
+                    new Item("Health Potion", ItemType.Consumable, ItemRarity.Common, 25),
+                    new Item("Health Potion", ItemType.Consumable, ItemRarity.Common, 25),
                     new Item("Health Potion", ItemType.Consumable, ItemRarity.Common, 25)
                 ]
             )

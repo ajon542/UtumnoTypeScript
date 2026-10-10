@@ -13,6 +13,8 @@ export enum ItemRarity {
 }
 
 export class Item {
+    public quantity = 1;
+
     constructor(
         public readonly name: string,
         public readonly type: ItemType,

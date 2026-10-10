@@ -26,10 +26,10 @@ export class Shop {
     }
 
     public sell(player: Player, item: Item): boolean {
-
         if (player.equippedWeapon === item || player.equippedArmor === item) {
             return false;
         }
+
         if (!this.acceptedTypes.includes(item.type)) {
             return false;
         }
@@ -39,7 +39,17 @@ export class Shop {
         }
 
         player.addGold(item.sellValue);
-        this.inventory.push(item);
+
+        if (item.type === ItemType.Consumable) {
+            this.inventory.push(new Item(
+                item.name,
+                item.type,
+                item.rarity,
+                item.power
+            ));
+        } else {
+            this.inventory.push(item);
+        }
 
         return true;
     }
