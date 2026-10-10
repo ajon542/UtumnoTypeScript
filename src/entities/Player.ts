@@ -102,7 +102,8 @@ export class Player extends Entity {
                 existing.name === item.name &&
                 existing.rarity === item.rarity &&
                 existing.power === item.power &&
-                existing.effect === item.effect
+                existing.effect === item.effect &&
+                existing.baseValue === item.baseValue
             );
 
             if (existing) {

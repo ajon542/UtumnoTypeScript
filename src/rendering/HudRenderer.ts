@@ -1,5 +1,5 @@
 import { Container, Text } from "pixi.js";
-import { Item } from "../items/Item";
+import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
 
 export class HudRenderer extends Container {
@@ -217,6 +217,10 @@ export class HudRenderer extends Container {
         }
     }
 
+    public hideInventory(): void {
+        this.inventoryText.visible = false;
+    }
+
     public updateInventory(
         items: Item[],
         equippedWeapon?: Item,
@@ -240,7 +244,11 @@ export class HudRenderer extends Container {
             const number = index < 9 ? `${index + 1}. ` : "   ";
 
             const quantity = item.quantity > 1 ? ` x${item.quantity}` : "";
-            return `${number}${item.name}${quantity} - Power ${item.power}${equipped}`;
+            const details = item.type === ItemType.Consumable
+                ? item.effect === ConsumableEffect.Heal ? ` - Heals ${item.power} HP` : ""
+                : ` - Power ${item.power}`;
+
+            return `${number}${item.name}${quantity}${details}${equipped}`;
         });
 
         this.inventoryText.text =

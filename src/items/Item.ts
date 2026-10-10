@@ -25,10 +25,15 @@ export class Item {
         public readonly type: ItemType,
         public readonly rarity: ItemRarity,
         public readonly power: number,
-        public readonly effect?: ConsumableEffect
+        public readonly effect?: ConsumableEffect,
+        public readonly baseValue?: number
     ) {}
 
     public get value(): number {
+        if (this.baseValue !== undefined) {
+            return this.baseValue;
+        }
+
         const rarityMultiplier = this.rarity + 1;
         return Math.max(1, this.power * 10 * rarityMultiplier);
     }

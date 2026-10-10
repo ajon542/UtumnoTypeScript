@@ -48,7 +48,10 @@ export function createTownShops(): Map<TownShopType, Shop> {
                     new Item("Health Potion", ItemType.Consumable, ItemRarity.Common, 25, ConsumableEffect.Heal),
                     new Item("Health Potion", ItemType.Consumable, ItemRarity.Common, 25, ConsumableEffect.Heal),
                     new Item("Health Potion", ItemType.Consumable, ItemRarity.Common, 25, ConsumableEffect.Heal),
-                    new Item("Health Potion", ItemType.Consumable, ItemRarity.Common, 25, ConsumableEffect.Heal)
+                    new Item("Health Potion", ItemType.Consumable, ItemRarity.Common, 25, ConsumableEffect.Heal),
+                    new Item("Town Portal Scroll", ItemType.Consumable, ItemRarity.Common, 0, ConsumableEffect.TownPortal, 100),
+                    new Item("Town Portal Scroll", ItemType.Consumable, ItemRarity.Common, 0, ConsumableEffect.TownPortal, 100),
+                    new Item("Town Portal Scroll", ItemType.Consumable, ItemRarity.Common, 0, ConsumableEffect.TownPortal, 100)
                 ]
             )
         ]

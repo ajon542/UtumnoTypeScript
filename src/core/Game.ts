@@ -8,6 +8,7 @@ import { Player } from "../entities/Player";
 import { Camera } from "../rendering/Camera";
 import { DungeonRenderer } from "../rendering/DungeonRenderer";
 import { EntityRenderer, Direction } from "../rendering/EntityRenderer";
+import { PortalRenderer } from "../rendering/PortalRenderer";
 import { MovementSystem } from "../systems/MovementSystem";
 import { HudRenderer } from "../rendering/HudRenderer";
 import { Monster, MonsterType } from "../entities/Monster";
@@ -20,7 +21,7 @@ import { GroundItem } from "../entities/GroundItem";
 import { LootSystem } from "../systems/LootSystem";
 import { TILE_SIZE } from "../core/GameConfig";
 import { Shop } from "../shops/Shop";
-import { Item, ItemType } from "../items/Item";
+import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { PathfindingSystem } from "../systems/PathfindingSystem";
 import { ConsumableSystem } from "../systems/ConsumableSystem";
 
@@ -43,6 +44,7 @@ export class Game {
     private monsterSystem!: MonsterSystem;
     private visibilitySystem!: VisibilitySystem;
     private dungeonRenderer!: DungeonRenderer;
+    private portalRenderer: PortalRenderer | null = null;
     private camera!: Camera;
     private monsters: Monster[] = [];
     private readonly monsterRenderers = new Map<Monster, EntityRenderer>();
@@ -62,6 +64,7 @@ export class Game {
     private activeShop: Shop | null = null;
     private shopMode: "buy" | "sell" = "buy";
     private readonly shops = createTownShops();
+    private returnPortalDepth: number | null = null;
 
     constructor(
         private readonly app: Application
@@ -112,6 +115,7 @@ export class Game {
         this.hud.hideShop();
         this.hud.hideGameOver();
         this.world.removeChildren();
+        this.portalRenderer = null;
         this.groundItems = [];
         this.groundItemRenderers.clear();
         this.level = depth === 0
@@ -168,6 +172,10 @@ export class Game {
         this.playerRenderer.zIndex = this.player.y;
         this.world.addChild(this.dungeonRenderer);
         this.world.addChild(this.playerRenderer);
+        if (depth === 0 && this.returnPortalDepth !== null) {
+            this.portalRenderer = new PortalRenderer(21, 19);
+            this.world.addChild(this.portalRenderer);
+        }
         this.monsterRenderers.clear();
         for (const monster of this.monsters) {
             const spritePath = `assets/sprites/${MonsterType[monster.type].toLowerCase()}-down.png`;
@@ -380,12 +388,18 @@ export class Game {
             const index = Number(event.key) - 1;
             const item = this.player.inventory[index];
             if (item) {
-                if (item.type === ItemType.Consumable) {
-                    const consumed = this.consumableSystem.use(item, this.player);
+            if (item.type === ItemType.Consumable) {
+                let consumed = false;
 
-                    if (consumed) {
-                        this.player.removeItem(item);
-                    }
+                if (item.effect === ConsumableEffect.TownPortal) {
+                    consumed = this.teleportToTown();
+                } else {
+                    consumed = this.consumableSystem.use(item, this.player);
+                }
+
+                if (consumed) {
+                    this.player.removeItem(item);
+                }
                 } else if (
                     this.player.equippedWeapon === item ||
                     this.player.equippedArmor === item
@@ -404,6 +418,19 @@ export class Game {
             }
             return;
         }
+    }
+
+    private teleportToTown(): boolean {
+        if (this.depth === 0) {
+            return false;
+        }
+
+        this.returnPortalDepth = this.depth;
+        this.depth = 0;
+        this.hud.hideInventory();
+        this.loadLevel(0);
+
+        return true;
     }
 
     private movePlayer(deltaX: number, deltaY: number): void {
@@ -463,7 +490,7 @@ export class Game {
         }
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
-        if (this.checkStairs()) {
+        if (this.checkReturnPortal() || this.checkStairs()) {
             return;
         }
     }
@@ -474,6 +501,7 @@ export class Game {
             return false;
         }
         if (tile.type === TileType.StairsDown) {
+            this.returnPortalDepth = null;
             this.depth++;
             this.loadLevel(this.depth, "up");
             return true;
@@ -484,6 +512,23 @@ export class Game {
             return true;
         }
         return false;
+    }
+
+    private checkReturnPortal(): boolean {
+        if (this.depth !== 0 || this.returnPortalDepth === null) {
+            return false;
+        }
+
+        if (this.player.x !== 21 || this.player.y !== 19) {
+            return false;
+        }
+
+        const returnDepth = this.returnPortalDepth;
+        this.returnPortalDepth = null;
+        this.depth = returnDepth;
+        this.loadLevel(returnDepth);
+
+        return true;
     }
 
     private updateMonsters(): void {
@@ -563,6 +608,7 @@ export class Game {
         this.depth = 1;
         this.player = new Player(0, 0);
         this.playerInitialized = true;
+        this.returnPortalDepth = null;
         this.hud.hideGameOver();
         this.loadLevel(this.depth);
     }
