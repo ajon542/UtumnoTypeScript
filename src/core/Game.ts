@@ -7,7 +7,8 @@ import { TileType, VisibilityState } from "../dungeon/Tile";
 import { Player } from "../entities/Player";
 import { Camera } from "../rendering/Camera";
 import { DungeonRenderer } from "../rendering/DungeonRenderer";
-import { EntityRenderer, Direction } from "../rendering/EntityRenderer";
+import { EntityRenderer } from "../rendering/EntityRenderer";
+import { MonsterRendererSystem } from "../rendering/MonsterRendererSystem";
 import { PortalRenderer } from "../rendering/PortalRenderer";
 import { MovementSystem } from "../systems/MovementSystem";
 import { HudRenderer } from "../rendering/HudRenderer";
@@ -45,7 +46,7 @@ export class Game {
     private portalRenderer: PortalRenderer | null = null;
     private camera!: Camera;
     private monsters: Monster[] = [];
-    private readonly monsterRenderers = new Map<Monster, EntityRenderer>();
+    private readonly monsterRenderers = new MonsterRendererSystem(this.world);
     private readonly groundItemRenderers = new Map<GroundItem, EntityRenderer>();
     private playerInitialized = false;
     private depth = 1;
@@ -74,6 +75,7 @@ export class Game {
             this.updateRealtime(ticker.deltaMS);
         });
     }
+
     private updateRealtime(deltaMs: number): void {
         if (this.isGameOver) {
             return;
@@ -93,6 +95,7 @@ export class Game {
         this.monsterUpdateTimer = 0;
         this.updateMonsters();
     }
+
     private loadLevel(
         depth: number,
         enteringFrom: "up" | "down" = "up"
@@ -162,29 +165,7 @@ export class Game {
             this.portalRenderer = new PortalRenderer(21, 19);
             this.world.addChild(this.portalRenderer);
         }
-        this.monsterRenderers.clear();
-        for (const monster of this.monsters) {
-            const spritePath = `assets/sprites/${MonsterType[monster.type].toLowerCase()}-down.png`;
-            const monsterSize = monster.type === MonsterType.Rat
-                ? TILE_SIZE
-                : monster.type === MonsterType.Goblin
-                    ? TILE_SIZE * 1.5
-                    : TILE_SIZE * 2;
-            const monsterRenderer = new EntityRenderer(
-                monster,
-                this.getMonsterColor(monster),
-                spritePath,
-                monsterSize,
-                monsterSize
-            );
-            monsterRenderer.zIndex = monster.y;
-            this.monsterRenderers.set(
-                monster,
-                monsterRenderer
-            );
-            this.world.addChild(monsterRenderer);
-        }
-        this.updateMonsterVisibility();
+        this.monsterRenderers.initialize(this.monsters, this.level);
         this.camera = new Camera(
             this.world,
             this.player
@@ -194,6 +175,7 @@ export class Game {
             this.app.screen.height
         );
     }
+
     private handleMovementKey(key: string): void {
         const directions: Record<string, [number, number]> = {
             arrowup: [0, -1], w: [0, -1],
@@ -206,6 +188,7 @@ export class Game {
             this.movePlayer(direction[0], direction[1]);
         }
     }
+
     private followMouseDestination(): void {
         const destination = this.input.mouseDestination;
         if (!destination) return;
@@ -218,6 +201,7 @@ export class Game {
         );
         if (arrivedOrBlocked) this.input.mouseDestination = null;
     }
+
     private handleKeyDown(event: KeyboardEvent): void {
         if (this.isGameOver) {
             if (event.key === "Enter") {
@@ -282,6 +266,7 @@ export class Game {
             return;
         }
     }
+
     private teleportToTown(): boolean {
         if (this.depth === 0) {
             return false;
@@ -292,6 +277,7 @@ export class Game {
         this.loadLevel(0);
         return true;
     }
+
     private movePlayer(deltaX: number, deltaY: number): void {
         const targetX = this.player.x + deltaX;
         const targetY = this.player.y + deltaY;
@@ -318,12 +304,7 @@ export class Game {
                 this.player.gainExperience(monster.experienceReward);
                 this.tryDropLoot(monster);
                 this.monsters = this.monsters.filter(existingMonster => existingMonster !== monster);
-                const renderer = this.monsterRenderers.get(monster);
-                if (renderer) {
-                    this.world.removeChild(renderer);
-                    renderer.destroy();
-                    this.monsterRenderers.delete(monster);
-                }
+                this.monsterRenderers.remove(monster);
             }
             return;
         }
@@ -353,6 +334,7 @@ export class Game {
             return;
         }
     }
+
     private checkStairs(): boolean {
         const tile = this.level.getTile(this.player.x, this.player.y);
         if (!tile) {
@@ -371,6 +353,7 @@ export class Game {
         }
         return false;
     }
+
     private checkReturnPortal(): boolean {
         if (this.depth !== 0 || this.returnPortalDepth === null) {
             return false;
@@ -384,49 +367,23 @@ export class Game {
         this.loadLevel(returnDepth);
         return true;
     }
+
     private updateMonsters(): void {
-        const previousPositions = new Map<Monster, { x: number; y: number }>();
-        for (const monster of this.monsters) {
-            previousPositions.set(monster, { x: monster.x, y: monster.y });
-        }
+        const previousPositions = new Map(this.monsters.map(monster => [monster, { x: monster.x, y: monster.y }] as const));
         this.monsterSystem.update(this.monsters, this.player);
         this.playerRenderer.zIndex = this.player.y;
-        for (const monster of this.monsters) {
-            const renderer = this.monsterRenderers.get(monster);
-            if (!renderer) continue;
-            const previous = previousPositions.get(monster);
-            if (previous) {
-                let direction: Direction | undefined;
-                if (monster.x > previous.x) direction = "right";
-                else if (monster.x < previous.x) direction = "left";
-                else if (monster.y > previous.y) direction = "down";
-                else if (monster.y < previous.y) direction = "up";
-                if (direction) renderer.setDirection(direction);
-            }
-            renderer.updatePosition();
-            renderer.zIndex = monster.y;
-        }
+        this.monsterRenderers.update(this.monsters, previousPositions, this.level);
         this.updateHud();
         this.updateMonsterVisibility();
         if (this.player.isDead) {
             this.gameOver();
         }
     }
+
     private updateMonsterVisibility(): void {
-        for (const monster of this.monsters) {
-            const renderer =
-                this.monsterRenderers.get(monster);
-            if (!renderer) {
-                continue;
-            }
-            const tile = this.level.getTile(
-                monster.x,
-                monster.y
-            );
-            renderer.visible =
-                tile?.visibility === VisibilityState.Visible;
-        }
+        this.monsterRenderers.updateVisibility(this.monsters, this.level);
     }
+
     private renderGroundItem(groundItem: GroundItem): void {
         const renderer = new EntityRenderer(
             groundItem,
@@ -439,6 +396,7 @@ export class Game {
         this.groundItemRenderers.set(groundItem, renderer);
         this.world.addChild(renderer);
     }
+
     private gameOver(): void {
         if (this.isGameOver) {
             return;
@@ -450,6 +408,7 @@ export class Game {
             this.app.screen.height
         );
     }
+
     private restart(): void {
         this.isGameOver = false;
         this.depth = 1;
@@ -459,6 +418,7 @@ export class Game {
         this.hud.hideGameOver();
         this.loadLevel(this.depth);
     }
+
     private updateHud(): void {
         this.hud.setDepth(this.depth);
         this.hud.setHealth(
@@ -478,6 +438,7 @@ export class Game {
         );
         this.hud.setGold(this.player.gold);
     }
+
     private toggleDebugMap(): void {
         const revealed = this.debugSystem.toggleMap(this.level);
         if (!revealed) {
@@ -491,6 +452,7 @@ export class Game {
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
     }
+
     private debugChangeDepth(change: number): void {
         const newDepth = this.depth + change;
         if (newDepth < 1) {
@@ -499,16 +461,7 @@ export class Game {
         this.depth = newDepth;
         this.loadLevel(this.depth, change > 0 ? "up" : "down");
     }
-    private getMonsterColor(monster: Monster): number {
-        switch (monster.type) {
-            case MonsterType.Rat:
-                return 0xcc3333;
-            case MonsterType.Goblin:
-                return 0x33aa44;
-            case MonsterType.Orc:
-                return 0x8b4513;
-        }
-    }
+
     private tryDropLoot(monster: Monster): void {
         const loot = this.lootSystem.generateLoot(this.depth, monster.type);
         const groundItem = new GroundItem(monster.x, monster.y, loot);
@@ -519,6 +472,7 @@ export class Game {
             `[BALANCE][LOOT][DROP] ${MonsterType[monster.type]} | Gold ${loot.gold} | Items ${loot.items.map(item => item.name).join(", ") || "none"}`
         );
     }
+
     private checkItemPickup(): void {
         // Multiple monsters may leave loot on the same tile.
         const bags = this.groundItems.filter(
