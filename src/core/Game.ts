@@ -23,6 +23,7 @@ import { TILE_SIZE } from "../core/GameConfig";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { PathfindingSystem } from "../systems/PathfindingSystem";
 import { ConsumableSystem } from "../systems/ConsumableSystem";
+import { InputSystem } from "../systems/InputSystem";
 export class Game {
     private readonly world = new Container();
     private readonly generator = new DungeonGenerator();
@@ -52,11 +53,7 @@ export class Game {
     private monsterUpdateTimer = 0;
     private playerAttackCooldown = 0;
     private readonly playerAttackInterval = 500;
-    private readonly heldMovementKeys = new Set<string>();
-    private playerMovementTimer = 0;
-    private readonly playerMovementInterval = 150; // Temporary value for testing
-    private pendingMovementKey: string | null = null;
-    private mouseDestination: { x: number; y: number } | null = null;
+    private input!: InputSystem;
     private pathfinding!: PathfindingSystem;
     private readonly shopSystem = new ShopSystem(this.townGenerator, this.hud);
     private returnPortalDepth: number | null = null;
@@ -65,31 +62,29 @@ export class Game {
     ) {
         this.app.stage.addChild(this.world);
         this.app.stage.addChild(this.hud);
+        this.input = new InputSystem(
+            this.app,
+            this.world,
+            () => this.level,
+            () => !this.isGameOver && !this.shopSystem.isOpen && !this.hud.isInventoryOpen,
+            event => this.handleKeyDown(event)
+        );
         this.loadLevel(this.depth);
         this.app.ticker.add((ticker) => {
             this.updateRealtime(ticker.deltaMS);
         });
-        this.setupInput();
     }
     private updateRealtime(deltaMs: number): void {
         if (this.isGameOver) {
             return;
         }
         this.playerAttackCooldown = Math.max(0, this.playerAttackCooldown - deltaMs);
-        this.playerMovementTimer = Math.max(0, this.playerMovementTimer - deltaMs);
-        if (!this.shopSystem.isOpen && !this.hud.isInventoryOpen && this.playerMovementTimer <= 0) {
-            const heldKeys = Array.from(this.heldMovementKeys);
-            const key = this.pendingMovementKey
-                ?? heldKeys[heldKeys.length - 1];
-            this.pendingMovementKey = null;
-            if (key) {
-                this.handleMovementKey(key);
-                this.playerMovementTimer = this.playerMovementInterval;
-            } else if (this.mouseDestination) {
-                this.followMouseDestination();
-                this.playerMovementTimer = this.playerMovementInterval;
-            }
-        }
+        this.input.update(
+            deltaMs,
+            !this.shopSystem.isOpen && !this.hud.isInventoryOpen,
+            key => this.handleMovementKey(key),
+            () => this.followMouseDestination()
+        );
         this.player.updateRegeneration(Math.min(deltaMs, 100));
         this.monsterUpdateTimer += deltaMs;
         if (this.monsterUpdateTimer < 500) {
@@ -103,7 +98,7 @@ export class Game {
         enteringFrom: "up" | "down" = "up"
     ): void {
         this.shopSystem.close();
-        this.mouseDestination = null;
+        this.input.mouseDestination = null;
         this.hud.hideGameOver();
         this.world.removeChildren();
         this.portalRenderer = null;
@@ -199,50 +194,6 @@ export class Game {
             this.app.screen.height
         );
     }
-    private setupInput(): void {
-        window.addEventListener("keydown", (event: KeyboardEvent) => {
-            const key = event.key.toLowerCase();
-            if (this.isGameOver) {
-                this.handleKeyDown(event);
-                return;
-            }
-            if (!this.shopSystem.isOpen && !this.hud.isInventoryOpen && this.isMovementKey(key)) {
-                event.preventDefault();
-                this.mouseDestination = null;
-                if (!this.heldMovementKeys.has(key)) {
-                    this.pendingMovementKey = key;
-                }
-                this.heldMovementKeys.add(key);
-                return;
-            }
-            this.handleKeyDown(event);
-        });
-        window.addEventListener("keyup", (event: KeyboardEvent) => {
-            this.heldMovementKeys.delete(event.key.toLowerCase());
-        });
-        window.addEventListener("blur", () => {
-            this.heldMovementKeys.clear();
-            this.pendingMovementKey = null;
-        });
-        this.app.canvas.addEventListener("pointerdown", (event: PointerEvent) => {
-            if (event.button !== 0 || this.isGameOver || this.shopSystem.isOpen || this.hud.isInventoryOpen) return;
-            const rect = this.app.canvas.getBoundingClientRect();
-            const screenX = (event.clientX - rect.left) * this.app.screen.width / rect.width;
-            const screenY = (event.clientY - rect.top) * this.app.screen.height / rect.height;
-            const local = this.world.toLocal({ x: screenX, y: screenY });
-            const x = Math.floor(local.x / TILE_SIZE);
-            const y = Math.floor(local.y / TILE_SIZE);
-            const tile = this.level.getTile(x, y);
-            if (!tile?.isWalkable || tile.visibility === VisibilityState.Unexplored) return;
-            this.mouseDestination = { x, y };
-            this.pendingMovementKey = null;
-            this.heldMovementKeys.clear();
-        });
-    }
-    private isMovementKey(key: string): boolean {
-        return ["arrowup", "arrowdown", "arrowleft", "arrowright",
-                "w", "a", "s", "d"].includes(key);
-    }
     private handleMovementKey(key: string): void {
         const directions: Record<string, [number, number]> = {
             arrowup: [0, -1], w: [0, -1],
@@ -256,22 +207,22 @@ export class Game {
         }
     }
     private followMouseDestination(): void {
-        const destination = this.mouseDestination;
+        const destination = this.input.mouseDestination;
         if (!destination) return;
         if (this.player.x === destination.x && this.player.y === destination.y) {
-            this.mouseDestination = null;
+            this.input.mouseDestination = null;
             return;
         }
         const step = this.pathfinding.findNextStep(
             { x: this.player.x, y: this.player.y }, destination
         );
         if (!step) {
-            this.mouseDestination = null;
+            this.input.mouseDestination = null;
             return;
         }
         const tile = this.level.getTile(step.x, step.y);
         if (!tile || tile.visibility === VisibilityState.Unexplored) {
-            this.mouseDestination = null;
+            this.input.mouseDestination = null;
             return;
         }
         const oldX = this.player.x;
@@ -281,9 +232,9 @@ export class Game {
         if (this.level !== oldLevel) return;
         const monsterOnStep = this.monsters.some(monster => monster.x === step.x && monster.y === step.y);
         if (this.player.x === oldX && this.player.y === oldY && !monsterOnStep) {
-            this.mouseDestination = null;
+            this.input.mouseDestination = null;
         } else if (this.player.x === destination.x && this.player.y === destination.y) {
-            this.mouseDestination = null;
+            this.input.mouseDestination = null;
         }
     }
     private handleKeyDown(event: KeyboardEvent): void {
@@ -512,9 +463,7 @@ export class Game {
             return;
         }
         this.isGameOver = true;
-        this.mouseDestination = null;
-        this.heldMovementKeys.clear();
-        this.pendingMovementKey = null;
+        this.input.clear();
         this.hud.showGameOver(
             this.app.screen.width,
             this.app.screen.height
