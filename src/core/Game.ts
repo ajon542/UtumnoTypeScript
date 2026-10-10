@@ -21,7 +21,7 @@ import { GroundItem } from "../entities/GroundItem";
 import { LootSystem } from "../systems/LootSystem";
 import { TILE_SIZE } from "../core/GameConfig";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
-import { PathfindingSystem } from "../systems/PathfindingSystem";
+import { PlayerNavigationSystem } from "../systems/PlayerNavigationSystem";
 import { ConsumableSystem } from "../systems/ConsumableSystem";
 import { InputSystem } from "../systems/InputSystem";
 export class Game {
@@ -54,7 +54,7 @@ export class Game {
     private playerAttackCooldown = 0;
     private readonly playerAttackInterval = 500;
     private input!: InputSystem;
-    private pathfinding!: PathfindingSystem;
+    private navigation!: PlayerNavigationSystem;
     private readonly shopSystem = new ShopSystem(this.townGenerator, this.hud);
     private returnPortalDepth: number | null = null;
     constructor(
@@ -137,7 +137,7 @@ export class Game {
             ? []
             : this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
         this.movementSystem = new MovementSystem(this.level);
-        this.pathfinding = new PathfindingSystem(this.level);
+        this.navigation = new PlayerNavigationSystem(this.level);
         this.monsterSystem = new MonsterSystem(this.level);
         this.visibilitySystem = new VisibilitySystem(this.level);
         this.visibilitySystem.update(this.player);
@@ -209,33 +209,14 @@ export class Game {
     private followMouseDestination(): void {
         const destination = this.input.mouseDestination;
         if (!destination) return;
-        if (this.player.x === destination.x && this.player.y === destination.y) {
-            this.input.mouseDestination = null;
-            return;
-        }
-        const step = this.pathfinding.findNextStep(
-            { x: this.player.x, y: this.player.y }, destination
+        const arrivedOrBlocked = this.navigation.followDestination(
+            this.player,
+            this.monsters,
+            destination,
+            (dx, dy) => this.movePlayer(dx, dy),
+            () => this.level
         );
-        if (!step) {
-            this.input.mouseDestination = null;
-            return;
-        }
-        const tile = this.level.getTile(step.x, step.y);
-        if (!tile || tile.visibility === VisibilityState.Unexplored) {
-            this.input.mouseDestination = null;
-            return;
-        }
-        const oldX = this.player.x;
-        const oldY = this.player.y;
-        const oldLevel = this.level;
-        this.movePlayer(step.x - oldX, step.y - oldY);
-        if (this.level !== oldLevel) return;
-        const monsterOnStep = this.monsters.some(monster => monster.x === step.x && monster.y === step.y);
-        if (this.player.x === oldX && this.player.y === oldY && !monsterOnStep) {
-            this.input.mouseDestination = null;
-        } else if (this.player.x === destination.x && this.player.y === destination.y) {
-            this.input.mouseDestination = null;
-        }
+        if (arrivedOrBlocked) this.input.mouseDestination = null;
     }
     private handleKeyDown(event: KeyboardEvent): void {
         if (this.isGameOver) {
