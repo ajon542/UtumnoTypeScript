@@ -8,7 +8,7 @@ import { Player } from "../entities/Player";
 import { Camera } from "../rendering/Camera";
 import { DungeonRenderer } from "../rendering/DungeonRenderer";
 import { EntityRenderer } from "../rendering/EntityRenderer";
-import { MonsterRendererSystem } from "../rendering/MonsterRendererSystem";
+import { MonsterRendererManager } from "../rendering/MonsterRendererManager";
 import { PortalRenderer } from "../rendering/PortalRenderer";
 import { MovementSystem } from "../systems/MovementSystem";
 import { HudRenderer } from "../rendering/HudRenderer";
@@ -18,13 +18,13 @@ import { CombatSystem } from "../systems/CombatSystem";
 import { MonsterSystem } from "../systems/MonsterSystem";
 import { VisibilitySystem } from "../systems/VisibilitySystem";
 import { DebugSystem } from "../systems/DebugSystem";
-import { GroundItem } from "../entities/GroundItem";
-import { LootSystem } from "../systems/LootSystem";
-import { TILE_SIZE } from "../core/GameConfig";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { PlayerNavigationSystem } from "../systems/PlayerNavigationSystem";
 import { ConsumableSystem } from "../systems/ConsumableSystem";
 import { InputSystem } from "../systems/InputSystem";
+import { GroundItemSystem } from "../systems/GroundItemSystem";
+import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
+
 export class Game {
     private readonly world = new Container();
     private readonly generator = new DungeonGenerator();
@@ -33,9 +33,7 @@ export class Game {
     private readonly hud = new HudRenderer();
     private readonly combatSystem = new CombatSystem();
     private readonly debugSystem = new DebugSystem();
-    private readonly lootSystem = new LootSystem();
     private readonly consumableSystem = new ConsumableSystem();
-    private groundItems: GroundItem[] = [];
     private level!: DungeonLevel;
     private player!: Player;
     private playerRenderer!: EntityRenderer;
@@ -46,8 +44,8 @@ export class Game {
     private portalRenderer: PortalRenderer | null = null;
     private camera!: Camera;
     private monsters: Monster[] = [];
-    private readonly monsterRenderers = new MonsterRendererSystem(this.world);
-    private readonly groundItemRenderers = new Map<GroundItem, EntityRenderer>();
+    private readonly monsterRenderers = new MonsterRendererManager(this.world);
+    private readonly groundItemSystem = new GroundItemSystem(new GroundItemRendererManager(this.world));
     private playerInitialized = false;
     private depth = 1;
     private isGameOver = false;
@@ -58,6 +56,7 @@ export class Game {
     private navigation!: PlayerNavigationSystem;
     private readonly shopSystem = new ShopSystem(this.townGenerator, this.hud);
     private returnPortalDepth: number | null = null;
+
     constructor(
         private readonly app: Application
     ) {
@@ -105,8 +104,7 @@ export class Game {
         this.hud.hideGameOver();
         this.world.removeChildren();
         this.portalRenderer = null;
-        this.groundItems = [];
-        this.groundItemRenderers.clear();
+        this.groundItemSystem.clear();
         this.level = depth === 0
             ? this.townGenerator.generate()
             : this.generator.generate(60, 40, depth)
@@ -302,7 +300,7 @@ export class Game {
                     `[BALANCE][MONSTER][KILL] Depth ${this.depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP ${monster.experienceReward}`
                 );
                 this.player.gainExperience(monster.experienceReward);
-                this.tryDropLoot(monster);
+                this.groundItemSystem.drop(monster, this.depth);
                 this.monsters = this.monsters.filter(existingMonster => existingMonster !== monster);
                 this.monsterRenderers.remove(monster);
             }
@@ -317,7 +315,10 @@ export class Game {
             return;
         }
         this.playerRenderer.updatePosition();
-        this.checkItemPickup();
+        if (this.groundItemSystem.pickup(this.player, this.depth)) {
+            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
+            this.updateHud();
+        }
         this.camera.update(
             this.app.screen.width,
             this.app.screen.height
@@ -384,19 +385,6 @@ export class Game {
         this.monsterRenderers.updateVisibility(this.monsters, this.level);
     }
 
-    private renderGroundItem(groundItem: GroundItem): void {
-        const renderer = new EntityRenderer(
-            groundItem,
-            0xc49a55,
-            "assets/sprites/loot-bag.png",
-            TILE_SIZE,
-            TILE_SIZE
-        );
-        renderer.zIndex = groundItem.y;
-        this.groundItemRenderers.set(groundItem, renderer);
-        this.world.addChild(renderer);
-    }
-
     private gameOver(): void {
         if (this.isGameOver) {
             return;
@@ -460,47 +448,5 @@ export class Game {
         }
         this.depth = newDepth;
         this.loadLevel(this.depth, change > 0 ? "up" : "down");
-    }
-
-    private tryDropLoot(monster: Monster): void {
-        const loot = this.lootSystem.generateLoot(this.depth, monster.type);
-        const groundItem = new GroundItem(monster.x, monster.y, loot);
-        if (groundItem.isEmpty) return;
-        this.groundItems.push(groundItem);
-        this.renderGroundItem(groundItem);
-        console.log(
-            `[BALANCE][LOOT][DROP] ${MonsterType[monster.type]} | Gold ${loot.gold} | Items ${loot.items.map(item => item.name).join(", ") || "none"}`
-        );
-    }
-
-    private checkItemPickup(): void {
-        // Multiple monsters may leave loot on the same tile.
-        const bags = this.groundItems.filter(
-            groundItem => groundItem.x === this.player.x && groundItem.y === this.player.y
-        );
-        for (const groundItem of bags) {
-            const attackBefore = this.player.attackPower;
-            const defenseBefore = this.player.defensePower;
-            this.player.addGold(groundItem.loot.gold);
-            for (const item of groundItem.loot.items) {
-                this.player.addItem(item);
-            }
-            console.log(
-                `[BALANCE][LOOT][PICKUP] Depth ${this.depth} | Gold ${groundItem.loot.gold} | Items ${groundItem.loot.items.map(item => item.name).join(", ") || "none"} | ATK ${attackBefore} -> ${this.player.attackPower} | DEF ${defenseBefore} -> ${this.player.defensePower}`
-            );
-            this.groundItems = this.groundItems.filter(item => item !== groundItem);
-            const renderer = this.groundItemRenderers.get(groundItem);
-            if (renderer) {
-                this.world.removeChild(renderer);
-                renderer.destroy();
-                this.groundItemRenderers.delete(groundItem);
-            }
-        }
-        this.hud.updateInventory(
-            this.player.inventory,
-            this.player.equippedWeapon,
-            this.player.equippedArmor
-        );
-        if (bags.length > 0) this.updateHud();
     }
 }

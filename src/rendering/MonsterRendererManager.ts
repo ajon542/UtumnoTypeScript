@@ -5,7 +5,7 @@ import { Monster, MonsterType } from "../entities/Monster";
 import { TILE_SIZE } from "../core/GameConfig";
 import { Direction, EntityRenderer } from "./EntityRenderer";
 
-export class MonsterRendererSystem {
+export class MonsterRendererManager {
     private readonly renderers = new Map<Monster, EntityRenderer>();
 
     constructor(private readonly world: Container) {}
