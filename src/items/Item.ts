@@ -5,6 +5,11 @@ export enum ItemType {
     Consumable
 }
 
+export enum ConsumableEffect {
+    Heal,
+    TownPortal
+}
+
 export enum ItemRarity {
     Common,
     Uncommon,
@@ -19,7 +24,8 @@ export class Item {
         public readonly name: string,
         public readonly type: ItemType,
         public readonly rarity: ItemRarity,
-        public readonly power: number
+        public readonly power: number,
+        public readonly effect?: ConsumableEffect
     ) {}
 
     public get value(): number {
