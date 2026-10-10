@@ -2,10 +2,7 @@ import { Application, Container } from "pixi.js";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { TownGenerator, TownShopType } from "../dungeon/TownGenerator";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import {
-    TileType,
-    VisibilityState
-} from "../dungeon/Tile";
+import { TileType, VisibilityState } from "../dungeon/Tile";
 import { Player } from "../entities/Player";
 import { Camera } from "../rendering/Camera";
 import { DungeonRenderer } from "../rendering/DungeonRenderer";
@@ -23,6 +20,7 @@ import { LootSystem } from "../systems/LootSystem";
 import { TILE_SIZE } from "../core/GameConfig";
 import { Shop } from "../shops/Shop";
 import { Item, ItemType, ItemRarity } from "../items/Item";
+
 export class Game {
     private readonly world = new Container();
     private readonly generator = new DungeonGenerator();
@@ -50,10 +48,12 @@ export class Game {
     private monsterUpdateTimer = 0;
     private playerAttackCooldown = 0;
     private readonly playerAttackInterval = 500;
-
+    private readonly heldMovementKeys = new Set<string>();
+    private playerMovementTimer = 0;
+    private readonly playerMovementInterval = 150; // Temporary value for testing
+    private pendingMovementKey: string | null = null;
     private activeShop: Shop | null = null;
     private shopMode: "buy" | "sell" = "buy";
-
     private readonly shops = new Map<TownShopType, Shop>([
         [
             TownShopType.Weaponsmith,
@@ -111,11 +111,23 @@ export class Game {
         });
         this.setupInput();
     }
+
     private updateRealtime(deltaMs: number): void {
         if (this.isGameOver) {
             return;
         }
         this.playerAttackCooldown = Math.max(0, this.playerAttackCooldown - deltaMs);
+        this.playerMovementTimer = Math.max(0, this.playerMovementTimer - deltaMs);
+        if (!this.activeShop && !this.hud.isInventoryOpen && this.playerMovementTimer <= 0) {
+            const heldKeys = Array.from(this.heldMovementKeys);
+            const key = this.pendingMovementKey
+                ?? heldKeys[heldKeys.length - 1];
+            this.pendingMovementKey = null;
+            if (key) {
+                this.handleMovementKey(key);
+                this.playerMovementTimer = this.playerMovementInterval;
+            }
+        }
         this.player.updateRegeneration(Math.min(deltaMs, 100));
         this.monsterUpdateTimer += deltaMs;
         if (this.monsterUpdateTimer < 500) {
@@ -124,6 +136,7 @@ export class Game {
         this.monsterUpdateTimer = 0;
         this.updateMonsters();
     }
+
     private loadLevel(
         depth: number,
         enteringFrom: "up" | "down" = "up"
@@ -215,18 +228,52 @@ export class Game {
             this.app.screen.height
         );
     }
-    private setupInput(): void {
-        window.addEventListener(
-            "keydown",
-            (event: KeyboardEvent) => {
-                this.handleKeyDown(event);
-            }
-        );
-    }
-    private handleKeyDown(event: KeyboardEvent): void {
-        let deltaX = 0;
-        let deltaY = 0;
 
+    private setupInput(): void {
+        window.addEventListener("keydown", (event: KeyboardEvent) => {
+            const key = event.key.toLowerCase();
+            if (this.isGameOver) {
+                this.handleKeyDown(event);
+                return;
+            }
+            if (!this.activeShop && !this.hud.isInventoryOpen && this.isMovementKey(key)) {
+                event.preventDefault();
+                if (!this.heldMovementKeys.has(key)) {
+                    this.pendingMovementKey = key;
+                }
+                this.heldMovementKeys.add(key);
+                return;
+            }
+            this.handleKeyDown(event);
+        });
+        window.addEventListener("keyup", (event: KeyboardEvent) => {
+            this.heldMovementKeys.delete(event.key.toLowerCase());
+        });
+        window.addEventListener("blur", () => {
+            this.heldMovementKeys.clear();
+            this.pendingMovementKey = null;
+        });
+    }
+
+    private isMovementKey(key: string): boolean {
+        return ["arrowup", "arrowdown", "arrowleft", "arrowright",
+                "w", "a", "s", "d"].includes(key);
+    }
+
+    private handleMovementKey(key: string): void {
+        const directions: Record<string, [number, number]> = {
+            arrowup: [0, -1], w: [0, -1],
+            arrowdown: [0, 1], s: [0, 1],
+            arrowleft: [-1, 0], a: [-1, 0],
+            arrowright: [1, 0], d: [1, 0]
+        };
+        const direction = directions[key];
+        if (direction) {
+            this.movePlayer(direction[0], direction[1]);
+        }
+    }
+
+    private handleKeyDown(event: KeyboardEvent): void {
         if (this.isGameOver) {
             if (event.key === "Enter") {
                 this.restart();
@@ -239,66 +286,54 @@ export class Game {
                 this.activeShop = null;
                 return;
             }
-
             if (event.key.toLowerCase() === "b") {
                 this.shopMode = "buy";
                 this.refreshShop();
                 return;
             }
-
             if (event.key.toLowerCase() === "s") {
                 this.shopMode = "sell";
                 this.refreshShop();
                 return;
             }
-
             if (/^[1-9]$/.test(event.key)) {
                 const index = Number(event.key) - 1;
-
                 if (this.shopMode === "buy") {
                     const item = this.activeShop.inventory[index];
-
                     if (item) {
                         const purchased = this.activeShop.buy(
                             this.player,
                             item
                         );
-
                         if (purchased) {
-                            console.log(`[SHOP] Purchased ${item.name}`);
+                            console.log(`[BALANCE][SHOP] Purchased ${item.name}`);
                         } else {
-                            console.log("[SHOP] Not enough gold");
+                            console.log("[BALANCE][SHOP] Not enough gold");
                         }
                     }
                 } else {
                     const sellableItems = this.player.inventory.filter(
                         item => this.activeShop!.acceptedTypes.includes(item.type)
                     );
-
                     const item = sellableItems[index];
-
                     if (item) {
                         const sold = this.activeShop.sell(
                             this.player,
                             item
                         );
-
                         if (sold) {
                             console.log(
-                                `[SHOP] Sold ${item.name} for ${item.sellValue} gold`
+                                `[BALANCE][SHOP] Sold ${item.name} for ${item.sellValue} gold`
                             );
                         } else {
-                            console.log("[SHOP] Unable to sell item");
+                            console.log("[BALANCE][SHOP] Unable to sell item");
                         }
                     }
                 }
-
                 this.updateHud();
                 this.refreshShop();
-
                 return;
             }
-
             // Block movement and other controls while shopping.
             return;
         }
@@ -314,10 +349,6 @@ export class Game {
             );
             return;
         }
-        if (event.key === "a") {
-            this.debugChangeDepth(1);
-            return;
-        }
         if (event.key === "q") {
             this.debugChangeDepth(-1);
             return;
@@ -329,7 +360,6 @@ export class Game {
         if (this.hud.isInventoryOpen && /^[1-9]$/.test(event.key)) {
             const index = Number(event.key) - 1;
             const item = this.player.inventory[index];
-
             if (item) {
                 if (
                     this.player.equippedWeapon === item ||
@@ -339,36 +369,18 @@ export class Game {
                 } else {
                     this.player.equipItem(item);
                 }
-
                 this.updateHud();
-
                 this.hud.updateInventory(
                     this.player.inventory,
                     this.player.equippedWeapon,
                     this.player.equippedArmor
                 );
             }
-
             return;
         }
+    }
 
-        switch (event.key) {
-            case "ArrowUp":
-                deltaY = -1;
-                break;
-            case "ArrowDown":
-                deltaY = 1;
-                break;
-            case "ArrowLeft":
-                deltaX = -1;
-                break;
-            case "ArrowRight":
-                deltaX = 1;
-                break;
-            default:
-                return;
-        }
-        event.preventDefault();
+    private movePlayer(deltaX: number, deltaY: number): void {
         const targetX = this.player.x + deltaX;
         const targetY = this.player.y + deltaY;
         const monster = this.monsters.find(
@@ -417,21 +429,19 @@ export class Game {
             this.app.screen.width,
             this.app.screen.height
         );
-
         if (this.depth > 0) {
             this.visibilitySystem.update(this.player);
-
             if (this.debugSystem.isMapRevealed) {
                 this.debugSystem.revealMap(this.level);
             }
         }
-
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
         if (this.checkStairs()) {
             return;
         }
     }
+
     private checkStairs(): boolean {
         const tile = this.level.getTile(this.player.x, this.player.y);
         if (!tile) {
@@ -449,6 +459,7 @@ export class Game {
         }
         return false;
     }
+
     private updateMonsters(): void {
         const previousPositions = new Map<Monster, { x: number; y: number }>();
         for (const monster of this.monsters) {
@@ -477,6 +488,7 @@ export class Game {
             this.gameOver();
         }
     }
+
     private updateMonsterVisibility(): void {
         for (const monster of this.monsters) {
             const renderer =
@@ -492,6 +504,7 @@ export class Game {
                 tile?.visibility === VisibilityState.Visible;
         }
     }
+
     private renderGroundItem(groundItem: GroundItem): void {
         const renderer = new EntityRenderer(
             groundItem,
@@ -504,16 +517,20 @@ export class Game {
         this.groundItemRenderers.set(groundItem, renderer);
         this.world.addChild(renderer);
     }
+
     private gameOver(): void {
         if (this.isGameOver) {
             return;
         }
         this.isGameOver = true;
+        this.heldMovementKeys.clear();
+        this.pendingMovementKey = null;
         this.hud.showGameOver(
             this.app.screen.width,
             this.app.screen.height
         );
     }
+
     private restart(): void {
         this.isGameOver = false;
         this.depth = 1;
@@ -522,6 +539,7 @@ export class Game {
         this.hud.hideGameOver();
         this.loadLevel(this.depth);
     }
+
     private updateHud(): void {
         this.hud.setDepth(this.depth);
         this.hud.setHealth(
@@ -541,6 +559,7 @@ export class Game {
         );
         this.hud.setGold(this.player.gold);
     }
+
     private toggleDebugMap(): void {
         const revealed = this.debugSystem.toggleMap(this.level);
         if (!revealed) {
@@ -554,6 +573,7 @@ export class Game {
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
     }
+
     private debugChangeDepth(change: number): void {
         const newDepth = this.depth + change;
         if (newDepth < 1) {
@@ -562,6 +582,7 @@ export class Game {
         this.depth = newDepth;
         this.loadLevel(this.depth, change > 0 ? "up" : "down");
     }
+
     private getMonsterColor(monster: Monster): number {
         switch (monster.type) {
             case MonsterType.Rat:
@@ -572,38 +593,33 @@ export class Game {
                 return 0x8b4513;
         }
     }
+
     private tryDropLoot(monster: Monster): void {
         const loot = this.lootSystem.generateLoot(this.depth, monster.type);
         const groundItem = new GroundItem(monster.x, monster.y, loot);
         if (groundItem.isEmpty) return;
-
         this.groundItems.push(groundItem);
         this.renderGroundItem(groundItem);
-
         console.log(
             `[BALANCE][LOOT][DROP] ${MonsterType[monster.type]} | Gold ${loot.gold} | Items ${loot.items.map(item => item.name).join(", ") || "none"}`
         );
     }
+
     private checkItemPickup(): void {
         // Multiple monsters may leave loot on the same tile.
         const bags = this.groundItems.filter(
             groundItem => groundItem.x === this.player.x && groundItem.y === this.player.y
         );
-
         for (const groundItem of bags) {
             const attackBefore = this.player.attackPower;
             const defenseBefore = this.player.defensePower;
-
             this.player.addGold(groundItem.loot.gold);
-
             for (const item of groundItem.loot.items) {
                 this.player.addItem(item);
             }
-
             console.log(
                 `[BALANCE][LOOT][PICKUP] Depth ${this.depth} | Gold ${groundItem.loot.gold} | Items ${groundItem.loot.items.map(item => item.name).join(", ") || "none"} | ATK ${attackBefore} -> ${this.player.attackPower} | DEF ${defenseBefore} -> ${this.player.defensePower}`
             );
-
             this.groundItems = this.groundItems.filter(item => item !== groundItem);
             const renderer = this.groundItemRenderers.get(groundItem);
             if (renderer) {
@@ -612,7 +628,6 @@ export class Game {
                 this.groundItemRenderers.delete(groundItem);
             }
         }
-
         this.hud.updateInventory(
             this.player.inventory,
             this.player.equippedWeapon,
@@ -626,38 +641,30 @@ export class Game {
             const distance =
                 Math.abs(this.player.x - shop.doorX) +
                 Math.abs(this.player.y - shop.doorY);
-
             return distance <= 1;
         });
-
         if (!townShop) {
             return;
         }
-
         const shop = this.shops.get(townShop.type);
-
         if (!shop) {
             return;
         }
-
         this.activeShop = shop;
         this.shopMode = "buy";
-
         this.hud.showShop(
             shop,
             this.player.gold,
             this.player.inventory,
             this.shopMode
         );
-
-        console.log(`[SHOP] Opened ${shop.name}`);
+        console.log(`[BALANCE][SHOP] Opened ${shop.name}`);
     }
 
     private refreshShop(): void {
         if (!this.activeShop) {
             return;
         }
-
         this.hud.updateShop(
             this.activeShop,
             this.player.gold,
