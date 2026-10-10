@@ -1,0 +1,87 @@
+import { TownGenerator } from "../dungeon/TownGenerator";
+import { Player } from "../entities/Player";
+import { HudRenderer } from "../rendering/HudRenderer";
+import { Shop } from "../shops/Shop";
+import { createTownShops } from "../shops/ShopConfig";
+
+export class ShopSystem {
+    private activeShop: Shop | null = null;
+    private mode: "buy" | "sell" = "buy";
+    private readonly shops = createTownShops();
+
+    constructor(
+        private readonly townGenerator: TownGenerator,
+        private readonly hud: HudRenderer
+    ) {}
+
+    public get isOpen(): boolean {
+        return this.activeShop !== null;
+    }
+
+    public close(): void {
+        this.activeShop = null;
+        this.hud.hideShop();
+    }
+
+    public tryOpen(player: Player): void {
+        const townShop = this.townGenerator.shops.find(shop => {
+            const distance = Math.abs(player.x - shop.doorX) + Math.abs(player.y - shop.doorY);
+            return distance <= 1;
+        });
+        if (!townShop) return;
+        const shop = this.shops.get(townShop.type);
+        if (!shop) return;
+        this.activeShop = shop;
+        this.mode = "buy";
+        this.hud.showShop(shop, player.gold, player.inventory, this.mode);
+        console.log(`[BALANCE][SHOP] Opened ${shop.name}`);
+    }
+
+    public handleKey(key: string, player: Player): void {
+        const shop = this.activeShop;
+        if (!shop) return;
+        if (key === "Escape") {
+            this.close();
+            return;
+        }
+        if (key.toLowerCase() === "b") {
+            this.mode = "buy";
+            this.refresh(player);
+            return;
+        }
+        if (key.toLowerCase() === "s") {
+            this.mode = "sell";
+            this.refresh(player);
+            return;
+        }
+        if (!/^[1-9]$/.test(key)) return;
+        const index = Number(key) - 1;
+        if (this.mode === "buy") {
+            const item = shop.inventory[index];
+            if (item) {
+                const purchased = shop.buy(player, item);
+                console.log(purchased
+                    ? `[BALANCE][SHOP] Purchased ${item.name}`
+                    : "[BALANCE][SHOP] Not enough gold");
+            }
+        } else {
+            const sellableItems = player.inventory.filter(item => shop.acceptedTypes.includes(item.type));
+            const item = sellableItems[index];
+            if (item) {
+                const sold = shop.sell(player, item);
+                console.log(sold
+                    ? `[BALANCE][SHOP] Sold ${item.name} for ${item.sellValue} gold`
+                    : "[BALANCE][SHOP] Unable to sell item");
+            }
+        }
+        this.refresh(player);
+    }
+
+    private refresh(player: Player): void {
+        if (!this.activeShop) return;
+        this.hud.updateShop(
+            this.activeShop, player.gold, player.inventory, this.mode,
+            player.equippedWeapon, player.equippedArmor
+        );
+    }
+}

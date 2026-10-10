@@ -1,7 +1,7 @@
 import { Application, Container } from "pixi.js";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { TownGenerator } from "../dungeon/TownGenerator";
-import { createTownShops } from "../shops/ShopConfig";
+import { ShopSystem } from "../systems/ShopSystem";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType, VisibilityState } from "../dungeon/Tile";
 import { Player } from "../entities/Player";
@@ -20,11 +20,9 @@ import { DebugSystem } from "../systems/DebugSystem";
 import { GroundItem } from "../entities/GroundItem";
 import { LootSystem } from "../systems/LootSystem";
 import { TILE_SIZE } from "../core/GameConfig";
-import { Shop } from "../shops/Shop";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { PathfindingSystem } from "../systems/PathfindingSystem";
 import { ConsumableSystem } from "../systems/ConsumableSystem";
-
 export class Game {
     private readonly world = new Container();
     private readonly generator = new DungeonGenerator();
@@ -35,7 +33,6 @@ export class Game {
     private readonly debugSystem = new DebugSystem();
     private readonly lootSystem = new LootSystem();
     private readonly consumableSystem = new ConsumableSystem();
-    
     private groundItems: GroundItem[] = [];
     private level!: DungeonLevel;
     private player!: Player;
@@ -61,11 +58,8 @@ export class Game {
     private pendingMovementKey: string | null = null;
     private mouseDestination: { x: number; y: number } | null = null;
     private pathfinding!: PathfindingSystem;
-    private activeShop: Shop | null = null;
-    private shopMode: "buy" | "sell" = "buy";
-    private readonly shops = createTownShops();
+    private readonly shopSystem = new ShopSystem(this.townGenerator, this.hud);
     private returnPortalDepth: number | null = null;
-
     constructor(
         private readonly app: Application
     ) {
@@ -77,14 +71,13 @@ export class Game {
         });
         this.setupInput();
     }
-
     private updateRealtime(deltaMs: number): void {
         if (this.isGameOver) {
             return;
         }
         this.playerAttackCooldown = Math.max(0, this.playerAttackCooldown - deltaMs);
         this.playerMovementTimer = Math.max(0, this.playerMovementTimer - deltaMs);
-        if (!this.activeShop && !this.hud.isInventoryOpen && this.playerMovementTimer <= 0) {
+        if (!this.shopSystem.isOpen && !this.hud.isInventoryOpen && this.playerMovementTimer <= 0) {
             const heldKeys = Array.from(this.heldMovementKeys);
             const key = this.pendingMovementKey
                 ?? heldKeys[heldKeys.length - 1];
@@ -105,14 +98,12 @@ export class Game {
         this.monsterUpdateTimer = 0;
         this.updateMonsters();
     }
-
     private loadLevel(
         depth: number,
         enteringFrom: "up" | "down" = "up"
     ): void {
-        this.activeShop = null;
+        this.shopSystem.close();
         this.mouseDestination = null;
-        this.hud.hideShop();
         this.hud.hideGameOver();
         this.world.removeChildren();
         this.portalRenderer = null;
@@ -208,7 +199,6 @@ export class Game {
             this.app.screen.height
         );
     }
-
     private setupInput(): void {
         window.addEventListener("keydown", (event: KeyboardEvent) => {
             const key = event.key.toLowerCase();
@@ -216,7 +206,7 @@ export class Game {
                 this.handleKeyDown(event);
                 return;
             }
-            if (!this.activeShop && !this.hud.isInventoryOpen && this.isMovementKey(key)) {
+            if (!this.shopSystem.isOpen && !this.hud.isInventoryOpen && this.isMovementKey(key)) {
                 event.preventDefault();
                 this.mouseDestination = null;
                 if (!this.heldMovementKeys.has(key)) {
@@ -235,7 +225,7 @@ export class Game {
             this.pendingMovementKey = null;
         });
         this.app.canvas.addEventListener("pointerdown", (event: PointerEvent) => {
-            if (event.button !== 0 || this.isGameOver || this.activeShop || this.hud.isInventoryOpen) return;
+            if (event.button !== 0 || this.isGameOver || this.shopSystem.isOpen || this.hud.isInventoryOpen) return;
             const rect = this.app.canvas.getBoundingClientRect();
             const screenX = (event.clientX - rect.left) * this.app.screen.width / rect.width;
             const screenY = (event.clientY - rect.top) * this.app.screen.height / rect.height;
@@ -249,12 +239,10 @@ export class Game {
             this.heldMovementKeys.clear();
         });
     }
-
     private isMovementKey(key: string): boolean {
         return ["arrowup", "arrowdown", "arrowleft", "arrowright",
                 "w", "a", "s", "d"].includes(key);
     }
-
     private handleMovementKey(key: string): void {
         const directions: Record<string, [number, number]> = {
             arrowup: [0, -1], w: [0, -1],
@@ -267,7 +255,6 @@ export class Game {
             this.movePlayer(direction[0], direction[1]);
         }
     }
-
     private followMouseDestination(): void {
         const destination = this.mouseDestination;
         if (!destination) return;
@@ -299,7 +286,6 @@ export class Game {
             this.mouseDestination = null;
         }
     }
-
     private handleKeyDown(event: KeyboardEvent): void {
         if (this.isGameOver) {
             if (event.key === "Enter") {
@@ -307,61 +293,9 @@ export class Game {
             }
             return;
         }
-        if (this.activeShop) {
-            if (event.key === "Escape") {
-                this.hud.hideShop();
-                this.activeShop = null;
-                return;
-            }
-            if (event.key.toLowerCase() === "b") {
-                this.shopMode = "buy";
-                this.refreshShop();
-                return;
-            }
-            if (event.key.toLowerCase() === "s") {
-                this.shopMode = "sell";
-                this.refreshShop();
-                return;
-            }
-            if (/^[1-9]$/.test(event.key)) {
-                const index = Number(event.key) - 1;
-                if (this.shopMode === "buy") {
-                    const item = this.activeShop.inventory[index];
-                    if (item) {
-                        const purchased = this.activeShop.buy(
-                            this.player,
-                            item
-                        );
-                        if (purchased) {
-                            console.log(`[BALANCE][SHOP] Purchased ${item.name}`);
-                        } else {
-                            console.log("[BALANCE][SHOP] Not enough gold");
-                        }
-                    }
-                } else {
-                    const sellableItems = this.player.inventory.filter(
-                        item => this.activeShop!.acceptedTypes.includes(item.type)
-                    );
-                    const item = sellableItems[index];
-                    if (item) {
-                        const sold = this.activeShop.sell(
-                            this.player,
-                            item
-                        );
-                        if (sold) {
-                            console.log(
-                                `[BALANCE][SHOP] Sold ${item.name} for ${item.sellValue} gold`
-                            );
-                        } else {
-                            console.log("[BALANCE][SHOP] Unable to sell item");
-                        }
-                    }
-                }
-                this.updateHud();
-                this.refreshShop();
-                return;
-            }
-            // Block movement and other controls while shopping.
+        if (this.shopSystem.isOpen) {
+            this.shopSystem.handleKey(event.key, this.player);
+            this.updateHud();
             return;
         }
         if (event.key === "m") {
@@ -381,7 +315,7 @@ export class Game {
             return;
         }
         if (event.key === "e" && this.depth === 0) {
-            this.interactWithShop();
+            this.shopSystem.tryOpen(this.player);
             return;
         }
         if (this.hud.isInventoryOpen && /^[1-9]$/.test(event.key)) {
@@ -390,13 +324,11 @@ export class Game {
             if (item) {
             if (item.type === ItemType.Consumable) {
                 let consumed = false;
-
                 if (item.effect === ConsumableEffect.TownPortal) {
                     consumed = this.teleportToTown();
                 } else {
                     consumed = this.consumableSystem.use(item, this.player);
                 }
-
                 if (consumed) {
                     this.player.removeItem(item);
                 }
@@ -408,7 +340,6 @@ export class Game {
                 } else {
                     this.player.equipItem(item);
                 }
-
                 this.updateHud();
                 this.hud.updateInventory(
                     this.player.inventory,
@@ -419,20 +350,16 @@ export class Game {
             return;
         }
     }
-
     private teleportToTown(): boolean {
         if (this.depth === 0) {
             return false;
         }
-
         this.returnPortalDepth = this.depth;
         this.depth = 0;
         this.hud.hideInventory();
         this.loadLevel(0);
-
         return true;
     }
-
     private movePlayer(deltaX: number, deltaY: number): void {
         const targetX = this.player.x + deltaX;
         const targetY = this.player.y + deltaY;
@@ -494,7 +421,6 @@ export class Game {
             return;
         }
     }
-
     private checkStairs(): boolean {
         const tile = this.level.getTile(this.player.x, this.player.y);
         if (!tile) {
@@ -513,24 +439,19 @@ export class Game {
         }
         return false;
     }
-
     private checkReturnPortal(): boolean {
         if (this.depth !== 0 || this.returnPortalDepth === null) {
             return false;
         }
-
         if (this.player.x !== 21 || this.player.y !== 19) {
             return false;
         }
-
         const returnDepth = this.returnPortalDepth;
         this.returnPortalDepth = null;
         this.depth = returnDepth;
         this.loadLevel(returnDepth);
-
         return true;
     }
-
     private updateMonsters(): void {
         const previousPositions = new Map<Monster, { x: number; y: number }>();
         for (const monster of this.monsters) {
@@ -559,7 +480,6 @@ export class Game {
             this.gameOver();
         }
     }
-
     private updateMonsterVisibility(): void {
         for (const monster of this.monsters) {
             const renderer =
@@ -575,7 +495,6 @@ export class Game {
                 tile?.visibility === VisibilityState.Visible;
         }
     }
-
     private renderGroundItem(groundItem: GroundItem): void {
         const renderer = new EntityRenderer(
             groundItem,
@@ -588,7 +507,6 @@ export class Game {
         this.groundItemRenderers.set(groundItem, renderer);
         this.world.addChild(renderer);
     }
-
     private gameOver(): void {
         if (this.isGameOver) {
             return;
@@ -602,7 +520,6 @@ export class Game {
             this.app.screen.height
         );
     }
-
     private restart(): void {
         this.isGameOver = false;
         this.depth = 1;
@@ -612,7 +529,6 @@ export class Game {
         this.hud.hideGameOver();
         this.loadLevel(this.depth);
     }
-
     private updateHud(): void {
         this.hud.setDepth(this.depth);
         this.hud.setHealth(
@@ -632,7 +548,6 @@ export class Game {
         );
         this.hud.setGold(this.player.gold);
     }
-
     private toggleDebugMap(): void {
         const revealed = this.debugSystem.toggleMap(this.level);
         if (!revealed) {
@@ -646,7 +561,6 @@ export class Game {
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
     }
-
     private debugChangeDepth(change: number): void {
         const newDepth = this.depth + change;
         if (newDepth < 1) {
@@ -655,7 +569,6 @@ export class Game {
         this.depth = newDepth;
         this.loadLevel(this.depth, change > 0 ? "up" : "down");
     }
-
     private getMonsterColor(monster: Monster): number {
         switch (monster.type) {
             case MonsterType.Rat:
@@ -666,7 +579,6 @@ export class Game {
                 return 0x8b4513;
         }
     }
-
     private tryDropLoot(monster: Monster): void {
         const loot = this.lootSystem.generateLoot(this.depth, monster.type);
         const groundItem = new GroundItem(monster.x, monster.y, loot);
@@ -677,7 +589,6 @@ export class Game {
             `[BALANCE][LOOT][DROP] ${MonsterType[monster.type]} | Gold ${loot.gold} | Items ${loot.items.map(item => item.name).join(", ") || "none"}`
         );
     }
-
     private checkItemPickup(): void {
         // Multiple monsters may leave loot on the same tile.
         const bags = this.groundItems.filter(
@@ -707,44 +618,5 @@ export class Game {
             this.player.equippedArmor
         );
         if (bags.length > 0) this.updateHud();
-    }
-
-    private interactWithShop(): void {
-        const townShop = this.townGenerator.shops.find(shop => {
-            const distance =
-                Math.abs(this.player.x - shop.doorX) +
-                Math.abs(this.player.y - shop.doorY);
-            return distance <= 1;
-        });
-        if (!townShop) {
-            return;
-        }
-        const shop = this.shops.get(townShop.type);
-        if (!shop) {
-            return;
-        }
-        this.activeShop = shop;
-        this.shopMode = "buy";
-        this.hud.showShop(
-            shop,
-            this.player.gold,
-            this.player.inventory,
-            this.shopMode
-        );
-        console.log(`[BALANCE][SHOP] Opened ${shop.name}`);
-    }
-
-    private refreshShop(): void {
-        if (!this.activeShop) {
-            return;
-        }
-        this.hud.updateShop(
-            this.activeShop,
-            this.player.gold,
-            this.player.inventory,
-            this.shopMode,
-            this.player.equippedWeapon,
-            this.player.equippedArmor
-        );
     }
 }
