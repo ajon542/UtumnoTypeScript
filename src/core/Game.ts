@@ -22,6 +22,7 @@ import { TILE_SIZE } from "../core/GameConfig";
 import { Shop } from "../shops/Shop";
 import { Item, ItemType } from "../items/Item";
 import { PathfindingSystem } from "../systems/PathfindingSystem";
+import { ConsumableSystem } from "../systems/ConsumableSystem";
 
 export class Game {
     private readonly world = new Container();
@@ -32,6 +33,8 @@ export class Game {
     private readonly combatSystem = new CombatSystem();
     private readonly debugSystem = new DebugSystem();
     private readonly lootSystem = new LootSystem();
+    private readonly consumableSystem = new ConsumableSystem();
+    
     private groundItems: GroundItem[] = [];
     private level!: DungeonLevel;
     private player!: Player;
@@ -378,9 +381,9 @@ export class Game {
             const item = this.player.inventory[index];
             if (item) {
                 if (item.type === ItemType.Consumable) {
-                    const healed = this.player.heal(item.power);
+                    const consumed = this.consumableSystem.use(item, this.player);
 
-                    if (healed > 0) {
+                    if (consumed) {
                         this.player.removeItem(item);
                     }
                 } else if (
