@@ -44,6 +44,21 @@ export class Player extends Entity {
         );
     }
 
+    public heal(amount: number): number {
+        if (this.isDead || this.health >= this.maxHealth || amount <= 0) {
+            return 0;
+        }
+
+        const healthBefore = this.health;
+        this.health = Math.min(this.maxHealth, this.health + amount);
+
+        console.log(
+            `[BALANCE][PLAYER][HEAL] HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
+        );
+
+        return this.health - healthBefore;
+    }
+
     public gainExperience(amount: number): void {
         this.experience += amount;
 

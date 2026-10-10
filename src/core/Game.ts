@@ -97,8 +97,10 @@ export class Game {
             TownShopType.Alchemist,
             new Shop(
                 "Alchemist",
-                [],
-                []
+                [ItemType.Consumable],
+                [
+                    new Item("Health Potion", ItemType.Consumable, ItemRarity.Common, 25)
+                ]
             )
         ]
     ]);
@@ -420,7 +422,13 @@ export class Game {
             const index = Number(event.key) - 1;
             const item = this.player.inventory[index];
             if (item) {
-                if (
+                if (item.type === ItemType.Consumable) {
+                    const healed = this.player.heal(item.power);
+
+                    if (healed > 0) {
+                        this.player.removeItem(item);
+                    }
+                } else if (
                     this.player.equippedWeapon === item ||
                     this.player.equippedArmor === item
                 ) {
@@ -428,6 +436,7 @@ export class Game {
                 } else {
                     this.player.equipItem(item);
                 }
+
                 this.updateHud();
                 this.hud.updateInventory(
                     this.player.inventory,

@@ -1,6 +1,8 @@
+
 export enum ItemType {
     Weapon,
-    Armor
+    Armor,
+    Consumable
 }
 
 export enum ItemRarity {
