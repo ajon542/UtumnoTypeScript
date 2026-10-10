@@ -20,6 +20,7 @@ import { LootSystem } from "../systems/LootSystem";
 import { TILE_SIZE } from "../core/GameConfig";
 import { Shop } from "../shops/Shop";
 import { Item, ItemType, ItemRarity } from "../items/Item";
+import { PathfindingSystem } from "../systems/PathfindingSystem";
 
 export class Game {
     private readonly world = new Container();
@@ -52,6 +53,8 @@ export class Game {
     private playerMovementTimer = 0;
     private readonly playerMovementInterval = 150; // Temporary value for testing
     private pendingMovementKey: string | null = null;
+    private mouseDestination: { x: number; y: number } | null = null;
+    private pathfinding!: PathfindingSystem;
     private activeShop: Shop | null = null;
     private shopMode: "buy" | "sell" = "buy";
     private readonly shops = new Map<TownShopType, Shop>([
@@ -126,6 +129,9 @@ export class Game {
             if (key) {
                 this.handleMovementKey(key);
                 this.playerMovementTimer = this.playerMovementInterval;
+            } else if (this.mouseDestination) {
+                this.followMouseDestination();
+                this.playerMovementTimer = this.playerMovementInterval;
             }
         }
         this.player.updateRegeneration(Math.min(deltaMs, 100));
@@ -142,6 +148,7 @@ export class Game {
         enteringFrom: "up" | "down" = "up"
     ): void {
         this.activeShop = null;
+        this.mouseDestination = null;
         this.hud.hideShop();
         this.hud.hideGameOver();
         this.world.removeChildren();
@@ -168,6 +175,10 @@ export class Game {
             this.player.x = spawnRoom.centerX;
             this.player.y = spawnRoom.centerY;
         }
+        if (depth === 0) {
+            this.player.x = 20;
+            this.player.y = 19;
+        }
         this.updateHud();
         console.log(
             `[BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
@@ -176,6 +187,7 @@ export class Game {
             ? []
             : this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
         this.movementSystem = new MovementSystem(this.level);
+        this.pathfinding = new PathfindingSystem(this.level);
         this.monsterSystem = new MonsterSystem(this.level);
         this.visibilitySystem = new VisibilitySystem(this.level);
         this.visibilitySystem.update(this.player);
@@ -238,6 +250,7 @@ export class Game {
             }
             if (!this.activeShop && !this.hud.isInventoryOpen && this.isMovementKey(key)) {
                 event.preventDefault();
+                this.mouseDestination = null;
                 if (!this.heldMovementKeys.has(key)) {
                     this.pendingMovementKey = key;
                 }
@@ -252,6 +265,20 @@ export class Game {
         window.addEventListener("blur", () => {
             this.heldMovementKeys.clear();
             this.pendingMovementKey = null;
+        });
+        this.app.canvas.addEventListener("pointerdown", (event: PointerEvent) => {
+            if (event.button !== 0 || this.isGameOver || this.activeShop || this.hud.isInventoryOpen) return;
+            const rect = this.app.canvas.getBoundingClientRect();
+            const screenX = (event.clientX - rect.left) * this.app.screen.width / rect.width;
+            const screenY = (event.clientY - rect.top) * this.app.screen.height / rect.height;
+            const local = this.world.toLocal({ x: screenX, y: screenY });
+            const x = Math.floor(local.x / TILE_SIZE);
+            const y = Math.floor(local.y / TILE_SIZE);
+            const tile = this.level.getTile(x, y);
+            if (!tile?.isWalkable || tile.visibility === VisibilityState.Unexplored) return;
+            this.mouseDestination = { x, y };
+            this.pendingMovementKey = null;
+            this.heldMovementKeys.clear();
         });
     }
 
@@ -270,6 +297,38 @@ export class Game {
         const direction = directions[key];
         if (direction) {
             this.movePlayer(direction[0], direction[1]);
+        }
+    }
+
+    private followMouseDestination(): void {
+        const destination = this.mouseDestination;
+        if (!destination) return;
+        if (this.player.x === destination.x && this.player.y === destination.y) {
+            this.mouseDestination = null;
+            return;
+        }
+        const step = this.pathfinding.findNextStep(
+            { x: this.player.x, y: this.player.y }, destination
+        );
+        if (!step) {
+            this.mouseDestination = null;
+            return;
+        }
+        const tile = this.level.getTile(step.x, step.y);
+        if (!tile || tile.visibility === VisibilityState.Unexplored) {
+            this.mouseDestination = null;
+            return;
+        }
+        const oldX = this.player.x;
+        const oldY = this.player.y;
+        const oldLevel = this.level;
+        this.movePlayer(step.x - oldX, step.y - oldY);
+        if (this.level !== oldLevel) return;
+        const monsterOnStep = this.monsters.some(monster => monster.x === step.x && monster.y === step.y);
+        if (this.player.x === oldX && this.player.y === oldY && !monsterOnStep) {
+            this.mouseDestination = null;
+        } else if (this.player.x === destination.x && this.player.y === destination.y) {
+            this.mouseDestination = null;
         }
     }
 
@@ -523,6 +582,7 @@ export class Game {
             return;
         }
         this.isGameOver = true;
+        this.mouseDestination = null;
         this.heldMovementKeys.clear();
         this.pendingMovementKey = null;
         this.hud.showGameOver(

@@ -38,20 +38,37 @@ export class MonsterSystem {
 
             const healthPercentage = monster.health / monster.maxHealth;
 
-            const fleeThreshold = monster.type === MonsterType.Rat
-                ? 0.25
-                : this.fleeHealthThreshold;
-
-            if (!monster.isFleeing && healthPercentage < fleeThreshold) {
+            if (monster.type === MonsterType.Rat) {
+                if (healthPercentage < 0.25) {
+                    monster.isFleeing = true;
+                }
+            } else if (monster.type === MonsterType.Goblin) {
+                if (!monster.hasDecidedToFlee && healthPercentage < 0.4) {
+                    monster.hasDecidedToFlee = true;
+                    monster.isFleeing = Math.random() < 0.3;
+                }
+            } else if (healthPercentage < this.fleeHealthThreshold) {
                 monster.isFleeing = true;
             }
 
             if (monster.isFleeing) {
-                if (monster.type !== MonsterType.Rat) {
+                if (monster.type === MonsterType.Goblin) {
+                    monster.regenerationCounter++;
+
+                    if (monster.regenerationCounter >= 3) {
+                        monster.regenerate();
+                        monster.regenerationCounter = 0;
+                    }
+                } else if (monster.type !== MonsterType.Rat) {
                     monster.regenerate();
                 }
 
-                if (monster.health / monster.maxHealth >= 0.9) {
+                const recoveryThreshold = monster.type === MonsterType.Goblin
+                    ? 0.7
+                    : 0.9;
+
+                if (monster.type !== MonsterType.Rat &&
+                    monster.health / monster.maxHealth >= recoveryThreshold) {
                     monster.isFleeing = false;
                 } else {
                     const distance = this.getDistance(

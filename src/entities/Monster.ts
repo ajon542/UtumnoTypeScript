@@ -31,6 +31,8 @@ export class Monster extends Entity {
     public hitsTaken = 0;
     private turnsUntilAction = 0;
     public isFleeing = false;
+    public hasDecidedToFlee = false;
+    public regenerationCounter = 0;
     public readonly regenerationAmount = 1;
 
     constructor(
