@@ -1,11 +1,16 @@
+
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { Monster } from "../entities/Monster";
+import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { PathfindingSystem } from "./PathfindingSystem";
 import { MONSTER_DETECTION_RANGE } from "../core/GameConfig";
 
 export class MonsterSystem {
     private readonly pathfinding: PathfindingSystem;
+    private readonly spawnPositions = new Map<Monster, { x: number; y: number }>();
+    private readonly wanderChance = 0.3;
+    private readonly wanderRange = 4;
+    private readonly fleeHealthThreshold = 0.7;
 
     constructor(
         private readonly level: DungeonLevel
@@ -13,15 +18,57 @@ export class MonsterSystem {
         this.pathfinding = new PathfindingSystem(level);
     }
 
-    public update(
-        monsters: Monster[],
-        player: Player
-    ): void {
+
+    public update(monsters: Monster[], player: Player): void {
         for (const monster of monsters) {
+            if (monster.isDead) {
+                continue;
+            }
+
+            if (!this.spawnPositions.has(monster)) {
+                this.spawnPositions.set(monster, {
+                    x: monster.x,
+                    y: monster.y
+                });
+            }
 
             if (!monster.canAct()) {
                 continue;
             }
+
+            const healthPercentage = monster.health / monster.maxHealth;
+
+            const fleeThreshold = monster.type === MonsterType.Rat
+                ? 0.25
+                : this.fleeHealthThreshold;
+
+            if (!monster.isFleeing && healthPercentage < fleeThreshold) {
+                monster.isFleeing = true;
+            }
+
+            if (monster.isFleeing) {
+                if (monster.type !== MonsterType.Rat) {
+                    monster.regenerate();
+                }
+
+                if (monster.health / monster.maxHealth >= 0.9) {
+                    monster.isFleeing = false;
+                } else {
+                    const distance = this.getDistance(
+                        monster.x,
+                        monster.y,
+                        player.x,
+                        player.y
+                    );
+
+                    if (distance <= MONSTER_DETECTION_RANGE) {
+                        this.flee(monster, monsters, player);
+                    }
+
+                    continue;
+                }
+            }
+
             const distance = this.getDistance(
                 monster.x,
                 monster.y,
@@ -30,23 +77,137 @@ export class MonsterSystem {
             );
 
             if (distance > MONSTER_DETECTION_RANGE) {
+                this.wander(monster, monsters, player);
                 continue;
             }
 
             if (distance === 1) {
-                player.takeDamage(
-                    monster.damage
-                );
-
+                player.takeDamage(monster.damage);
                 continue;
             }
 
-            this.moveTowardPlayer(
-                monster,
-                player,
-                monsters
-            );
+            this.moveTowardPlayer(monster, player, monsters);
         }
+    }
+
+
+    private flee(
+        monster: Monster,
+        monsters: Monster[],
+        player: Player
+    ): void {
+        const directions = [
+            { x: 0, y: -1 },
+            { x: 0, y: 1 },
+            { x: -1, y: 0 },
+            { x: 1, y: 0 }
+        ];
+
+        const currentDistance = this.getDistance(
+            monster.x,
+            monster.y,
+            player.x,
+            player.y
+        );
+
+        const possibleMoves = directions
+            .map(direction => ({
+                x: monster.x + direction.x,
+                y: monster.y + direction.y
+            }))
+            .filter(position => {
+                const tile = this.level.getTile(position.x, position.y);
+
+                if (!tile?.isWalkable) {
+                    return false;
+                }
+
+                if (position.x === player.x && position.y === player.y) {
+                    return false;
+                }
+
+                return !monsters.some(
+                    other =>
+                        other !== monster &&
+                        other.x === position.x &&
+                        other.y === position.y
+                );
+            })
+            .filter(position =>
+                this.getDistance(
+                    position.x,
+                    position.y,
+                    player.x,
+                    player.y
+                ) > currentDistance
+            );
+
+        if (possibleMoves.length === 0) {
+            return;
+        }
+
+        const nextPosition = possibleMoves[
+            Math.floor(Math.random() * possibleMoves.length)
+        ];
+
+        monster.x = nextPosition.x;
+        monster.y = nextPosition.y;
+    }
+
+    private wander(
+        monster: Monster,
+        monsters: Monster[],
+        player: Player
+    ): void {
+        if (Math.random() >= this.wanderChance) {
+            return;
+        }
+
+        const spawn = this.spawnPositions.get(monster);
+        if (!spawn) {
+            return;
+        }
+
+        const directions = [
+            { x: 0, y: -1 },
+            { x: 0, y: 1 },
+            { x: -1, y: 0 },
+            { x: 1, y: 0 }
+        ];
+
+        const direction = directions[
+            Math.floor(Math.random() * directions.length)
+        ];
+
+        const nextX = monster.x + direction.x;
+        const nextY = monster.y + direction.y;
+
+        if (this.getDistance(nextX, nextY, spawn.x, spawn.y) > this.wanderRange) {
+            return;
+        }
+
+        const tile = this.level.getTile(nextX, nextY);
+        if (!tile?.isWalkable) {
+            return;
+        }
+
+        if (nextX === player.x && nextY === player.y) {
+            return;
+        }
+
+        const occupied = monsters.some(
+            other =>
+                other !== monster &&
+                other.x === nextX &&
+                other.y === nextY
+        );
+
+        if (occupied) {
+            return;
+        }
+
+        monster.x = nextX;
+        monster.y = nextY;
     }
 
     private moveTowardPlayer(
@@ -54,17 +215,10 @@ export class MonsterSystem {
         player: Player,
         monsters: Monster[]
     ): void {
-        const nextStep =
-            this.pathfinding.findNextStep(
-                {
-                    x: monster.x,
-                    y: monster.y
-                },
-                {
-                    x: player.x,
-                    y: player.y
-                }
-            );
+        const nextStep = this.pathfinding.findNextStep(
+            { x: monster.x, y: monster.y },
+            { x: player.x, y: player.y }
+        );
 
         if (!nextStep) {
             return;
@@ -98,9 +252,6 @@ export class MonsterSystem {
         x2: number,
         y2: number
     ): number {
-        return (
-            Math.abs(x1 - x2) +
-            Math.abs(y1 - y2)
-        );
+        return Math.abs(x1 - x2) + Math.abs(y1 - y2);
     }
 }
