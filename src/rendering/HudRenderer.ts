@@ -14,6 +14,8 @@ export class HudRenderer extends Container {
     private readonly defenseText: Text;
     private readonly goldText: Text;
     private readonly shopText: Text;
+    private readonly lootNotificationText: Text;
+    private lootNotificationRemaining = 0;
     public inventoryPage = 0;
     public shopPage = 0;
     private droppingItem = false;
@@ -46,7 +48,31 @@ export class HudRenderer extends Container {
         this.shopText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20, lineHeight: 30 } });
         this.shopText.position.set(300, 100);
         this.shopText.visible = false;
-        this.addChild(this.depthText, this.healthText, this.levelText, this.experienceText, this.attackText, this.defenseText, this.goldText, this.gameOverText, this.restartText, this.inventoryText, this.shopText);
+        this.lootNotificationText = new Text({
+            text: "",
+            style: {
+                fill: 0xffd700,
+                fontSize: 18,
+                align: "right",
+                stroke: { color: 0x000000, width: 3 }
+            }
+        });
+        this.lootNotificationText.anchor.set(1, 0);
+        this.lootNotificationText.visible = false;
+        this.addChild(
+            this.depthText,
+            this.healthText,
+            this.levelText,
+            this.experienceText,
+            this.attackText,
+            this.defenseText,
+            this.goldText,
+            this.gameOverText,
+            this.restartText,
+            this.inventoryText,
+            this.shopText,
+            this.lootNotificationText
+        );   
     }
 
     public setDepth(depth: number): void {
@@ -195,5 +221,44 @@ export class HudRenderer extends Container {
 
     public cancelDropMode(): void {
         this.droppingItem = false;
+    }
+
+    public showLootNotification(gold: number, items: Item[]): void {
+        const lines: string[] = [];
+
+        if (gold > 0) {
+            lines.push(`+${gold} Gold`);
+        }
+
+        for (const item of items) {
+            lines.push(`+${item.quantity} ${item.name}`);
+        }
+
+        if (lines.length === 0) return;
+
+        this.lootNotificationText.text = `LOOT COLLECTED\n${lines.join("\n")}`;
+        this.lootNotificationText.visible = true;
+        this.lootNotificationRemaining = 3000;
+    }
+
+    public updateLootNotification(deltaMs: number): void {
+        if (!this.lootNotificationText.visible) return;
+
+        this.lootNotificationRemaining -= deltaMs;
+
+        if (this.lootNotificationRemaining <= 0) {
+            this.lootNotificationText.visible = false;
+            this.lootNotificationRemaining = 0;
+        }
+    }
+
+public resizeLootNotification(screenWidth: number): void {
+    this.lootNotificationText.anchor.set(1, 0);
+    this.lootNotificationText.position.set(screenWidth - 100, 50);
+}
+
+    public hideLootNotification(): void {
+        this.lootNotificationText.visible = false;
+        this.lootNotificationRemaining = 0;
     }
 }

@@ -4,6 +4,7 @@ import { Player } from "../entities/Player";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
 import { LootSystem } from "./LootSystem";
 import { Item, ItemType } from "../items/Item";
+import { LootDrop } from "../items/LootDrop";
 
 export class GroundItemSystem {
     private readonly lootSystem = new LootSystem();
@@ -25,19 +26,26 @@ export class GroundItemSystem {
         console.log(`[BALANCE][LOOT][DROP] ${MonsterType[monster.type]} | Gold ${loot.gold} | Items ${loot.items.map(item => item.name).join(", ") || "none"}`);
     }
 
-    public pickup(player: Player, depth: number): boolean {
-        // Multiple monsters may leave loot on the same tile.
+    public pickup(player: Player, depth: number): LootDrop | null {
         const bags = this.groundItems.filter(item => item.x === player.x && item.y === player.y);
+        if (bags.length === 0) return null;
+
+        const collected: LootDrop = { gold: 0, items: [] };
+
         for (const groundItem of bags) {
-            const attackBefore = player.attackPower;
-            const defenseBefore = player.defensePower;
             player.addGold(groundItem.loot.gold);
-            for (const item of groundItem.loot.items) player.addItem(item);
-            console.log(`[BALANCE][LOOT][PICKUP] Depth ${depth} | Gold ${groundItem.loot.gold} | Items ${groundItem.loot.items.map(item => item.name).join(", ") || "none"} | ATK ${attackBefore} -> ${player.attackPower} | DEF ${defenseBefore} -> ${player.defensePower}`);
+            collected.gold += groundItem.loot.gold;
+
+            for (const item of groundItem.loot.items) {
+                player.addItem(item);
+                collected.items.push(item);
+            }
+
             this.groundItems = this.groundItems.filter(item => item !== groundItem);
             this.renderers.remove(groundItem);
         }
-        return bags.length > 0;
+
+        return collected;
     }
 
     public dropItem(player: Player, item: Item): boolean {

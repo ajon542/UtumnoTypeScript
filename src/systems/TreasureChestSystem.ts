@@ -5,6 +5,7 @@ import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { TreasureChest } from "../entities/TreasureChest";
 import { TreasureChestRendererManager } from "../rendering/TreasureChestRendererManager";
+import { LootDrop } from "../items/LootDrop";
 import {
     CHEST_MIN_GOLD,
     CHEST_MAX_GOLD,
@@ -52,23 +53,24 @@ export class TreasureChestSystem {
         }
     }
 
-    public open(chest: TreasureChest, player: Player, depth: number): void {
+    public open(chest: TreasureChest, player: Player, depth: number): LootDrop {
         const minGold = CHEST_MIN_GOLD + depth * CHEST_GOLD_PER_DEPTH;
         const maxGold = CHEST_MAX_GOLD + depth * CHEST_GOLD_PER_DEPTH;
         const gold = minGold + Math.floor(Math.random() * (maxGold - minGold + 1));
+        const items = [];
 
         player.addGold(gold);
-
-        console.log(`Opened treasure chest: ${gold} gold`);
 
         if (Math.random() < CHEST_EQUIPMENT_CHANCE) {
             const item = this.lootSystem.generateItem(depth);
             player.addItem(item);
-            console.log(`Found ${item.name}`);
+            items.push(item);
         }
 
         this.chests = this.chests.filter(existing => existing !== chest);
         this.renderers.remove(chest);
+
+        return { gold, items };
     }
 
     public getChestAt(x: number, y: number): TreasureChest | undefined {

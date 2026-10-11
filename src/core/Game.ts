@@ -71,8 +71,10 @@ export class Game {
             event => this.handleKeyDown(event)
         );
         this.loadLevel(this.depth);
+        this.hud.resizeLootNotification(this.app.screen.width);
         this.app.ticker.add((ticker) => {
             this.updateRealtime(ticker.deltaMS);
+            this.hud.updateLootNotification(ticker.deltaMS);
         });
     }
 
@@ -309,7 +311,8 @@ export class Game {
         }
         const chest = this.treasureChestSystem.getChestAt(targetX, targetY);
         if (chest) {
-            this.treasureChestSystem.open(chest, this.player, this.depth);
+            const loot = this.treasureChestSystem.open(chest, this.player, this.depth);
+            this.hud.showLootNotification(loot.gold, loot.items);
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
             this.updateHud();
             return;
@@ -323,7 +326,9 @@ export class Game {
             return;
         }
         this.playerRenderer.updatePosition();
-        if (this.groundItemSystem.pickup(this.player, this.depth)) {
+        const loot = this.groundItemSystem.pickup(this.player, this.depth);
+        if (loot) {
+            this.hud.showLootNotification(loot.gold, loot.items);
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
             this.updateHud();
         }
