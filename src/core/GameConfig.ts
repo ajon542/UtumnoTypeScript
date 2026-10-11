@@ -51,3 +51,9 @@ export const LOOT_RARE_DEPTH_MULTIPLIER = 0.35;
 export const LOOT_UNCOMMON_DEPTH_MULTIPLIER = 0.50;
 
 export const ARMOR_DAMAGE_REDUCTION_SCALE = 10;
+
+export const ROOM_CHEST_SPAWN_CHANCE = 0.20;
+export const CHEST_MIN_GOLD = 10;
+export const CHEST_MAX_GOLD = 30;
+export const CHEST_GOLD_PER_DEPTH = 5;
+export const CHEST_EQUIPMENT_CHANCE = 0.50;

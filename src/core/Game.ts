@@ -25,6 +25,9 @@ import { GroundItemSystem } from "../systems/GroundItemSystem";
 import { PlayerCombatSystem } from "../systems/PlayerCombatSystem";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
 import { LevelGenerationSystem } from "../systems/LevelGenerationSystem";
+import { TreasureChestSystem } from "../systems/TreasureChestSystem";
+import { TreasureChestRendererManager } from "../rendering/TreasureChestRendererManager";
+
 export class Game {
     private readonly world = new Container();
     private readonly generator = new DungeonGenerator();
@@ -34,6 +37,7 @@ export class Game {
     private readonly hud = new HudRenderer();
     private readonly debugSystem = new DebugSystem();
     private readonly consumableSystem = new ConsumableSystem();
+    private readonly treasureChestSystem = new TreasureChestSystem(new TreasureChestRendererManager(this.world));
     private level!: DungeonLevel;
     private player!: Player;
     private playerRenderer!: EntityRenderer;
@@ -102,6 +106,7 @@ export class Game {
         this.world.removeChildren();
         this.portalRenderer = null;
         this.groundItemSystem.clear();
+        this.treasureChestSystem.clear();
         const generated = this.levelGeneration.generate(depth, enteringFrom, this.player);
         this.level = generated.level;
         this.player = generated.player;
@@ -139,6 +144,7 @@ export class Game {
             this.world.addChild(this.portalRenderer);
         }
         this.monsterRenderers.initialize(this.monsters, this.level);
+        this.treasureChestSystem.spawn(this.level, this.player, this.monsters);
         this.camera = new Camera(
             this.world,
             this.player
@@ -301,6 +307,13 @@ export class Game {
             }
             return;
         }
+        const chest = this.treasureChestSystem.getChestAt(targetX, targetY);
+        if (chest) {
+            this.treasureChestSystem.open(chest, this.player, this.depth);
+            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
+            this.updateHud();
+            return;
+        }
         const moved = this.movementSystem.move(
             this.player,
             deltaX,
@@ -378,6 +391,7 @@ export class Game {
 
     private updateMonsterVisibility(): void {
         this.monsterRenderers.updateVisibility(this.monsters, this.level);
+        this.treasureChestSystem.updateVisibility(this.level);
     }
 
     private gameOver(): void {

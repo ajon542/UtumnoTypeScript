@@ -34,6 +34,7 @@ async function main(): Promise<void> {
         "assets/sprites/orc-left.png",
         "assets/sprites/orc-up.png",
         "assets/sprites/loot-bag.png",
+        "assets/sprites/treasure-chest.png",
     ]);
     new Game(app);
 }
