@@ -15,6 +15,7 @@ export class HudRenderer extends Container {
     private readonly goldText: Text;
     private readonly shopText: Text;
     public inventoryPage = 0;
+    public shopPage = 0;
 
     constructor() {
         super();
@@ -135,28 +136,41 @@ export class HudRenderer extends Container {
     public showShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell"): void {
         this.inventoryText.visible = false;
         this.shopText.visible = true;
+        this.shopPage = 0;
         this.updateShop(shop, gold, playerItems, mode);
+    }
+
+    public changeShopPage(change: number, shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item): void {
+        const items = mode === "buy" ? shop.inventory : playerItems.filter(item => shop.acceptedTypes.includes(item.type));
+        const maxPage = Math.max(0, Math.ceil(items.length / 9) - 1);
+        this.shopPage = Math.max(0, Math.min(maxPage, this.shopPage + change));
+        this.updateShop(shop, gold, playerItems, mode, equippedWeapon, equippedArmor);
     }
 
     public updateShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item): void {
         const items = mode === "buy" ? shop.inventory : playerItems.filter(item => shop.acceptedTypes.includes(item.type));
-        const lines = items.map((item, index) => {
+        const pageCount = Math.max(1, Math.ceil(items.length / 9));
+        this.shopPage = Math.min(this.shopPage, pageCount - 1);
+        const pageItems = items.slice(this.shopPage * 9, (this.shopPage + 1) * 9);
+        const lines = pageItems.map((item, index) => {
             const price = mode === "buy" ? item.value : item.sellValue;
             const equipped = mode === "sell" && (item === equippedWeapon || item === equippedArmor) ? " [EQUIPPED - CANNOT SELL]" : "";
-            const number = index < 9 ? `${index + 1}. ` : "   ";
             const quantity = mode === "sell" && item.quantity > 1 ? ` x${item.quantity}` : "";
-            return `${number}${item.name}${quantity} - ${price} gold${equipped}`;
+            return `${index + 1}. ${item.name}${quantity} - ${price} gold${equipped}`;
         });
         this.shopText.text = `${shop.name.toUpperCase()}\n` +
-            `Mode: ${mode.toUpperCase()}\n\n` +
+            `Mode: ${mode.toUpperCase()}\n` +
+            `Page ${this.shopPage + 1}/${pageCount} ([ / ] to change)\n\n` +
             `Your Gold: ${gold}\n\n` +
             (lines.length > 0 ? lines.join("\n") : "No items available") +
             `\n\nB - Buy | S - Sell\n` +
             `1-9 - Select item\n` +
+            `[ / ] - Change page\n` +
             `ESC - Leave`;
     }
 
     public hideShop(): void {
         this.shopText.visible = false;
+        this.shopPage = 0;
     }
 }

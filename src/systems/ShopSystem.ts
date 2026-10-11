@@ -46,16 +46,22 @@ export class ShopSystem {
         }
         if (key.toLowerCase() === "b") {
             this.mode = "buy";
+            this.hud.shopPage = 0;
             this.refresh(player);
             return;
         }
         if (key.toLowerCase() === "s") {
             this.mode = "sell";
+            this.hud.shopPage = 0;
             this.refresh(player);
             return;
         }
+        if (key === "[" || key === "]") {
+            this.hud.changeShopPage(key === "]" ? 1 : -1, shop, player.gold, player.inventory, this.mode, player.equippedWeapon, player.equippedArmor);
+            return;
+        }
         if (!/^[1-9]$/.test(key)) return;
-        const index = Number(key) - 1;
+        const index = this.hud.shopPage * 9 + Number(key) - 1;
         if (this.mode === "buy") {
             const item = shop.inventory[index];
             if (item) {
