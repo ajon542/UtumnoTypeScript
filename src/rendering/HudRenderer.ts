@@ -14,163 +14,53 @@ export class HudRenderer extends Container {
     private readonly defenseText: Text;
     private readonly goldText: Text;
     private readonly shopText: Text;
+    public inventoryPage = 0;
 
     constructor() {
         super();
-
-        this.depthText = new Text({
-            text: "",
-            style: {
-                fill: 0xffffff,
-                fontSize: 20
-            }
-        });
-
+        this.depthText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
         this.depthText.position.set(16, 16);
-
-        this.healthText = new Text({
-            text: "",
-            style: {
-                fill: 0xffffff,
-                fontSize: 20
-            }
-        });
-
+        this.healthText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
         this.healthText.position.set(16, 42);
-
-        this.gameOverText = new Text({
-            text: "YOU DIED",
-            style: {
-                fill: 0xffffff,
-                fontSize: 40
-            }
-        });
-
+        this.gameOverText = new Text({ text: "YOU DIED", style: { fill: 0xffffff, fontSize: 40 } });
         this.gameOverText.anchor.set(0.5);
         this.gameOverText.visible = false;
-
-        this.restartText = new Text({
-            text: "PRESS ENTER TO RESTART",
-            style: {
-                fill: 0xffffff,
-                fontSize: 20
-            }
-        });
-
+        this.restartText = new Text({ text: "PRESS ENTER TO RESTART", style: { fill: 0xffffff, fontSize: 20 } });
         this.restartText.anchor.set(0.5);
         this.restartText.visible = false;
-
-        this.levelText = new Text({
-            text: "",
-            style: {
-                fill: 0xffffff,
-                fontSize: 20
-            }
-        });
-
+        this.levelText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
         this.levelText.position.set(16, 68);
-
-        this.experienceText = new Text({
-            text: "",
-            style: {
-                fill: 0xffffff,
-                fontSize: 20
-            }
-        });
-
+        this.experienceText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
         this.experienceText.position.set(16, 94);
-
-        this.attackText = new Text({
-            text: "ATTACK: 1",
-            style: {
-                fill: 0xffffff,
-                fontSize: 20
-            }
-        });
-
+        this.attackText = new Text({ text: "ATTACK: 1", style: { fill: 0xffffff, fontSize: 20 } });
         this.attackText.position.set(16, 120);
-
-        this.defenseText = new Text({
-            text: "DEFENSE: 0",
-            style: {
-                fill: 0xffffff,
-                fontSize: 20
-            }
-        });
-
+        this.defenseText = new Text({ text: "DEFENSE: 0", style: { fill: 0xffffff, fontSize: 20 } });
         this.defenseText.position.set(16, 146);
-
-        this.goldText = new Text({
-            text: "GOLD: 0",
-            style: {
-                fill: 0xffd700,
-                fontSize: 20
-            }
-        });
-
+        this.goldText = new Text({ text: "GOLD: 0", style: { fill: 0xffd700, fontSize: 20 } });
         this.goldText.position.set(16, 172);
-
-        this.inventoryText = new Text({
-            text: "",
-            style: {
-                fill: 0xffffff,
-                fontSize: 18
-            }
-        });
-
+        this.inventoryText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 18 } });
         this.inventoryText.position.set(16, 206);
         this.inventoryText.visible = false;
-
-        this.shopText = new Text({
-            text: "",
-            style: {
-                fill: 0xffffff,
-                fontSize: 20,
-                lineHeight: 30
-            }
-        });
-
+        this.shopText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20, lineHeight: 30 } });
         this.shopText.position.set(300, 100);
         this.shopText.visible = false;
-
-        this.addChild(
-            this.depthText,
-            this.healthText,
-            this.levelText,
-            this.experienceText,
-            this.attackText,
-            this.defenseText,
-            this.goldText,
-            this.gameOverText,
-            this.restartText,
-            this.inventoryText,
-            this.shopText
-        );
+        this.addChild(this.depthText, this.healthText, this.levelText, this.experienceText, this.attackText, this.defenseText, this.goldText, this.gameOverText, this.restartText, this.inventoryText, this.shopText);
     }
 
     public setDepth(depth: number): void {
         this.depthText.text = `DEPTH: ${depth}`;
     }
 
-    public setHealth(
-        health: number,
-        maxHealth: number
-    ): void {
-        this.healthText.text =
-            `HEALTH: ${health} / ${maxHealth}`;
+    public setHealth(health: number, maxHealth: number): void {
+        this.healthText.text = `HEALTH: ${health} / ${maxHealth}`;
     }
 
     public setLevel(level: number): void {
-        this.levelText.text =
-            `LEVEL: ${level}`;
+        this.levelText.text = `LEVEL: ${level}`;
     }
 
-    public setExperience(
-        experience: number,
-        experienceToNextLevel: number
-    ): void {
-        this.experienceText.text =
-            `XP: ${experience} / ${experienceToNextLevel}`;
+    public setExperience(experience: number, experienceToNextLevel: number): void {
+        this.experienceText.text = `XP: ${experience} / ${experienceToNextLevel}`;
     }
 
     public setCombatStats(attack: number, defense: number): void {
@@ -178,20 +68,9 @@ export class HudRenderer extends Container {
         this.defenseText.text = `DEFENSE: ${defense}`;
     }
 
-    public showGameOver(
-        screenWidth: number,
-        screenHeight: number
-    ): void {
-        this.gameOverText.position.set(
-            screenWidth / 2,
-            screenHeight / 2 - 20
-        );
-
-        this.restartText.position.set(
-            screenWidth / 2,
-            screenHeight / 2 + 30
-        );
-
+    public showGameOver(screenWidth: number, screenHeight: number): void {
+        this.gameOverText.position.set(screenWidth / 2, screenHeight / 2 - 20);
+        this.restartText.position.set(screenWidth / 2, screenHeight / 2 + 30);
         this.gameOverText.visible = true;
         this.restartText.visible = true;
     }
@@ -205,54 +84,44 @@ export class HudRenderer extends Container {
         return this.inventoryText.visible;
     }
 
-    public toggleInventory(
-        items: Item[],
-        equippedWeapon?: Item,
-        equippedArmor?: Item
-    ): void {
+    public toggleInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
         this.inventoryText.visible = !this.inventoryText.visible;
-
         if (this.inventoryText.visible) {
+            this.inventoryPage = 0;
             this.updateInventory(items, equippedWeapon, equippedArmor);
         }
     }
 
     public hideInventory(): void {
         this.inventoryText.visible = false;
+        this.inventoryPage = 0;
     }
 
-    public updateInventory(
-        items: Item[],
-        equippedWeapon?: Item,
-        equippedArmor?: Item
-    ): void {
-        if (!this.inventoryText.visible) {
-            return;
-        }
+    public changeInventoryPage(change: number, items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
+        if (!this.isInventoryOpen) return;
+        const maxPage = Math.max(0, Math.ceil(items.length / 9) - 1);
+        this.inventoryPage = Math.max(0, Math.min(maxPage, this.inventoryPage + change));
+        this.updateInventory(items, equippedWeapon, equippedArmor);
+    }
 
+    public updateInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
+        if (!this.inventoryText.visible) return;
+        const pageCount = Math.max(1, Math.ceil(items.length / 9));
+        this.inventoryPage = Math.min(this.inventoryPage, pageCount - 1);
         if (items.length === 0) {
             this.inventoryText.text = "INVENTORY\n\nEmpty";
             return;
         }
-
-        const itemLines = items.map((item, index) => {
-            const equipped =
-                item === equippedWeapon || item === equippedArmor
-                    ? " [EQUIPPED]"
-                    : "";
-
-            const number = index < 9 ? `${index + 1}. ` : "   ";
-
+        const pageItems = items.slice(this.inventoryPage * 9, (this.inventoryPage + 1) * 9);
+        const itemLines = pageItems.map((item, index) => {
+            const equipped = item === equippedWeapon || item === equippedArmor ? " [EQUIPPED]" : "";
             const quantity = item.quantity > 1 ? ` x${item.quantity}` : "";
             const details = item.type === ItemType.Consumable
                 ? item.effect === ConsumableEffect.Heal ? ` - Heals ${item.power} HP` : ""
                 : ` - Power ${item.power}`;
-
-            return `${number}${item.name}${quantity}${details}${equipped}`;
+            return `${index + 1}. ${item.name}${quantity}${details}${equipped}`;
         });
-
-        this.inventoryText.text =
-            `INVENTORY (1-9 to use/equip)\n\n${itemLines.join("\n")}`;
+        this.inventoryText.text = `INVENTORY (1-9 to use/equip)\nPage ${this.inventoryPage + 1}/${pageCount} ([ / ] to change)\n\n${itemLines.join("\n")}`;
     }
 
     public setGold(gold: number): void {
@@ -263,54 +132,22 @@ export class HudRenderer extends Container {
         return this.shopText.visible;
     }
 
-    public showShop(
-        shop: Shop,
-        gold: number,
-        playerItems: Item[],
-        mode: "buy" | "sell"
-    ): void {
+    public showShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell"): void {
         this.inventoryText.visible = false;
         this.shopText.visible = true;
-
         this.updateShop(shop, gold, playerItems, mode);
     }
 
-    public updateShop(
-        shop: Shop,
-        gold: number,
-        playerItems: Item[],
-        mode: "buy" | "sell",
-        equippedWeapon?: Item,
-        equippedArmor?: Item
-    ): void {
-        const items = mode === "buy"
-            ? shop.inventory
-            : playerItems.filter(item =>
-                shop.acceptedTypes.includes(item.type)
-            );
-
+    public updateShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item): void {
+        const items = mode === "buy" ? shop.inventory : playerItems.filter(item => shop.acceptedTypes.includes(item.type));
         const lines = items.map((item, index) => {
-            const price = mode === "buy"
-                ? item.value
-                : item.sellValue;
-
-            const equipped =
-                mode === "sell" &&
-                (item === equippedWeapon || item === equippedArmor)
-                    ? " [EQUIPPED - CANNOT SELL]"
-                    : "";
-
+            const price = mode === "buy" ? item.value : item.sellValue;
+            const equipped = mode === "sell" && (item === equippedWeapon || item === equippedArmor) ? " [EQUIPPED - CANNOT SELL]" : "";
             const number = index < 9 ? `${index + 1}. ` : "   ";
-
-            const quantity = mode === "sell" && item.quantity > 1
-                ? ` x${item.quantity}`
-                : "";
-
+            const quantity = mode === "sell" && item.quantity > 1 ? ` x${item.quantity}` : "";
             return `${number}${item.name}${quantity} - ${price} gold${equipped}`;
         });
-
-        this.shopText.text =
-            `${shop.name.toUpperCase()}\n` +
+        this.shopText.text = `${shop.name.toUpperCase()}\n` +
             `Mode: ${mode.toUpperCase()}\n\n` +
             `Your Gold: ${gold}\n\n` +
             (lines.length > 0 ? lines.join("\n") : "No items available") +

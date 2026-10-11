@@ -71,6 +71,7 @@ export class Game {
             this.updateRealtime(ticker.deltaMS);
         });
     }
+
     private updateRealtime(deltaMs: number): void {
         if (this.isGameOver) {
             return;
@@ -90,6 +91,7 @@ export class Game {
         this.monsterUpdateTimer = 0;
         this.updateMonsters();
     }
+
     private loadLevel(
         depth: number,
         enteringFrom: "up" | "down" = "up"
@@ -146,6 +148,7 @@ export class Game {
             this.app.screen.height
         );
     }
+
     private handleMovementKey(key: string): void {
         const directions: Record<string, [number, number]> = {
             arrowup: [0, -1], w: [0, -1],
@@ -158,6 +161,7 @@ export class Game {
             this.movePlayer(direction[0], direction[1]);
         }
     }
+
     private followMouseDestination(): void {
         const destination = this.input.mouseDestination;
         if (!destination) return;
@@ -170,6 +174,7 @@ export class Game {
         );
         if (arrivedOrBlocked) this.input.mouseDestination = null;
     }
+
     private handleKeyDown(event: KeyboardEvent): void {
         if (this.isGameOver) {
             if (event.key === "Enter") {
@@ -202,8 +207,12 @@ export class Game {
             this.shopSystem.tryOpen(this.player);
             return;
         }
+        if (this.hud.isInventoryOpen && (event.key === "[" || event.key === "]")) {
+            this.hud.changeInventoryPage(event.key === "]" ? 1 : -1, this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
+            return;
+        }
         if (this.hud.isInventoryOpen && /^[1-9]$/.test(event.key)) {
-            const index = Number(event.key) - 1;
+            const index = this.hud.inventoryPage * 9 + Number(event.key) - 1;
             const item = this.player.inventory[index];
             if (item) {
             if (item.type === ItemType.Consumable) {
@@ -234,6 +243,7 @@ export class Game {
             return;
         }
     }
+
     private teleportToTown(): boolean {
         if (this.depth === 0) {
             return false;
@@ -244,6 +254,7 @@ export class Game {
         this.loadLevel(0);
         return true;
     }
+
     private movePlayer(deltaX: number, deltaY: number): void {
         const targetX = this.player.x + deltaX;
         const targetY = this.player.y + deltaY;
@@ -288,6 +299,7 @@ export class Game {
             return;
         }
     }
+
     private checkStairs(): boolean {
         const tile = this.level.getTile(this.player.x, this.player.y);
         if (!tile) {
@@ -306,6 +318,7 @@ export class Game {
         }
         return false;
     }
+
     private checkReturnPortal(): boolean {
         if (this.depth !== 0 || this.returnPortalDepth === null) {
             return false;
@@ -319,6 +332,7 @@ export class Game {
         this.loadLevel(returnDepth);
         return true;
     }
+
     private updateMonsters(): void {
         const previousPositions = new Map(this.monsters.map(monster => [monster, { x: monster.x, y: monster.y }] as const));
         this.monsterSystem.update(this.monsters, this.player);
@@ -330,9 +344,11 @@ export class Game {
             this.gameOver();
         }
     }
+
     private updateMonsterVisibility(): void {
         this.monsterRenderers.updateVisibility(this.monsters, this.level);
     }
+
     private gameOver(): void {
         if (this.isGameOver) {
             return;
@@ -344,6 +360,7 @@ export class Game {
             this.app.screen.height
         );
     }
+
     private restart(): void {
         this.isGameOver = false;
         this.depth = 1;
@@ -352,6 +369,7 @@ export class Game {
         this.hud.hideGameOver();
         this.loadLevel(this.depth);
     }
+
     private updateHud(): void {
         this.hud.setDepth(this.depth);
         this.hud.setHealth(
@@ -371,6 +389,7 @@ export class Game {
         );
         this.hud.setGold(this.player.gold);
     }
+
     private toggleDebugMap(): void {
         const revealed = this.debugSystem.toggleMap(this.level);
         if (!revealed) {
@@ -384,6 +403,7 @@ export class Game {
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
     }
+
     private debugChangeDepth(change: number): void {
         const newDepth = this.depth + change;
         if (newDepth < 1) {

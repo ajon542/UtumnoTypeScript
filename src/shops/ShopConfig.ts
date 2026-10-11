@@ -35,6 +35,20 @@ export function createTownShops(): Map<TownShopType, Shop> {
                 [ItemType.Weapon, ItemType.Armor],
                 [
                     new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
+                    new Item("Wooden Club", ItemType.Weapon, ItemRarity.Common, 1),
                     new Item("Padded Armour", ItemType.Armor, ItemRarity.Common, 1)
                 ]
             )
