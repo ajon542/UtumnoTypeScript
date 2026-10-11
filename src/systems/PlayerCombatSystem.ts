@@ -1,0 +1,30 @@
+import { Monster, MonsterType } from "../entities/Monster";
+import { Player } from "../entities/Player";
+import { CombatSystem } from "./CombatSystem";
+import { GroundItemSystem } from "./GroundItemSystem";
+
+export class PlayerCombatSystem {
+    private readonly combatSystem = new CombatSystem();
+    private attackCooldown = 0;
+    private readonly attackInterval = 500;
+
+    constructor(private readonly groundItems: GroundItemSystem) {}
+
+    public update(deltaMs: number): void {
+        this.attackCooldown = Math.max(0, this.attackCooldown - deltaMs);
+    }
+
+    public attack(player: Player, monster: Monster, depth: number): boolean {
+        if (this.attackCooldown > 0) return false;
+        this.attackCooldown = this.attackInterval;
+        const healthBefore = monster.health;
+        this.combatSystem.attack(player, monster);
+        const damage = healthBefore - monster.health;
+        console.log(`[BALANCE][MONSTER][DAMAGE] Depth ${depth} | ${MonsterType[monster.type]} | Player ATK ${player.attackPower} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}`);
+        if (!monster.isDead) return false;
+        console.log(`[BALANCE][MONSTER][KILL] Depth ${depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP ${monster.experienceReward}`);
+        player.gainExperience(monster.experienceReward);
+        this.groundItems.drop(monster, depth);
+        return true;
+    }
+}

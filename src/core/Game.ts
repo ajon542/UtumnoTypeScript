@@ -14,7 +14,6 @@ import { MovementSystem } from "../systems/MovementSystem";
 import { HudRenderer } from "../rendering/HudRenderer";
 import { Monster, MonsterType } from "../entities/Monster";
 import { MonsterSpawner } from "../systems/MonsterSpawner";
-import { CombatSystem } from "../systems/CombatSystem";
 import { MonsterSystem } from "../systems/MonsterSystem";
 import { VisibilitySystem } from "../systems/VisibilitySystem";
 import { DebugSystem } from "../systems/DebugSystem";
@@ -23,15 +22,16 @@ import { PlayerNavigationSystem } from "../systems/PlayerNavigationSystem";
 import { ConsumableSystem } from "../systems/ConsumableSystem";
 import { InputSystem } from "../systems/InputSystem";
 import { GroundItemSystem } from "../systems/GroundItemSystem";
+import { PlayerCombatSystem } from "../systems/PlayerCombatSystem";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
-
+import { LevelGenerationSystem } from "../systems/LevelGenerationSystem";
 export class Game {
     private readonly world = new Container();
     private readonly generator = new DungeonGenerator();
     private readonly townGenerator = new TownGenerator();
     private readonly monsterSpawner = new MonsterSpawner();
+    private readonly levelGeneration = new LevelGenerationSystem(this.generator, this.townGenerator);
     private readonly hud = new HudRenderer();
-    private readonly combatSystem = new CombatSystem();
     private readonly debugSystem = new DebugSystem();
     private readonly consumableSystem = new ConsumableSystem();
     private level!: DungeonLevel;
@@ -46,17 +46,14 @@ export class Game {
     private monsters: Monster[] = [];
     private readonly monsterRenderers = new MonsterRendererManager(this.world);
     private readonly groundItemSystem = new GroundItemSystem(new GroundItemRendererManager(this.world));
-    private playerInitialized = false;
+    private readonly playerCombatSystem = new PlayerCombatSystem(this.groundItemSystem);
     private depth = 1;
     private isGameOver = false;
     private monsterUpdateTimer = 0;
-    private playerAttackCooldown = 0;
-    private readonly playerAttackInterval = 500;
     private input!: InputSystem;
     private navigation!: PlayerNavigationSystem;
     private readonly shopSystem = new ShopSystem(this.townGenerator, this.hud);
     private returnPortalDepth: number | null = null;
-
     constructor(
         private readonly app: Application
     ) {
@@ -74,12 +71,11 @@ export class Game {
             this.updateRealtime(ticker.deltaMS);
         });
     }
-
     private updateRealtime(deltaMs: number): void {
         if (this.isGameOver) {
             return;
         }
-        this.playerAttackCooldown = Math.max(0, this.playerAttackCooldown - deltaMs);
+        this.playerCombatSystem.update(deltaMs);
         this.input.update(
             deltaMs,
             !this.shopSystem.isOpen && !this.hud.isInventoryOpen,
@@ -94,7 +90,6 @@ export class Game {
         this.monsterUpdateTimer = 0;
         this.updateMonsters();
     }
-
     private loadLevel(
         depth: number,
         enteringFrom: "up" | "down" = "up"
@@ -105,31 +100,9 @@ export class Game {
         this.world.removeChildren();
         this.portalRenderer = null;
         this.groundItemSystem.clear();
-        this.level = depth === 0
-            ? this.townGenerator.generate()
-            : this.generator.generate(60, 40, depth)
-        const spawnRoom =
-            enteringFrom === "up"
-                ? this.level.rooms[0]
-                : this.level.rooms[this.level.rooms.length - 1];
-        if (!spawnRoom) {
-            throw new Error("Dungeon generation produced no rooms.");
-        }
-        if (!this.playerInitialized) {
-            this.player = new Player(
-                spawnRoom.centerX,
-                spawnRoom.centerY
-            );
-            this.player.addGold(1000);
-            this.playerInitialized = true;
-        } else {
-            this.player.x = spawnRoom.centerX;
-            this.player.y = spawnRoom.centerY;
-        }
-        if (depth === 0) {
-            this.player.x = 20;
-            this.player.y = 19;
-        }
+        const generated = this.levelGeneration.generate(depth, enteringFrom, this.player);
+        this.level = generated.level;
+        this.player = generated.player;
         this.updateHud();
         console.log(
             `[BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
@@ -173,7 +146,6 @@ export class Game {
             this.app.screen.height
         );
     }
-
     private handleMovementKey(key: string): void {
         const directions: Record<string, [number, number]> = {
             arrowup: [0, -1], w: [0, -1],
@@ -186,7 +158,6 @@ export class Game {
             this.movePlayer(direction[0], direction[1]);
         }
     }
-
     private followMouseDestination(): void {
         const destination = this.input.mouseDestination;
         if (!destination) return;
@@ -199,7 +170,6 @@ export class Game {
         );
         if (arrivedOrBlocked) this.input.mouseDestination = null;
     }
-
     private handleKeyDown(event: KeyboardEvent): void {
         if (this.isGameOver) {
             if (event.key === "Enter") {
@@ -264,7 +234,6 @@ export class Game {
             return;
         }
     }
-
     private teleportToTown(): boolean {
         if (this.depth === 0) {
             return false;
@@ -275,7 +244,6 @@ export class Game {
         this.loadLevel(0);
         return true;
     }
-
     private movePlayer(deltaX: number, deltaY: number): void {
         const targetX = this.player.x + deltaX;
         const targetY = this.player.y + deltaY;
@@ -285,22 +253,7 @@ export class Game {
                 monster.y === targetY
         );
         if (monster) {
-            if (this.playerAttackCooldown > 0) {
-                return;
-            }
-            this.playerAttackCooldown = this.playerAttackInterval;
-            const healthBefore = monster.health;
-            this.combatSystem.attack(this.player, monster);
-            const damage = healthBefore - monster.health;
-            console.log(
-                `[BALANCE][MONSTER][DAMAGE] Depth ${this.depth} | ${MonsterType[monster.type]} | Player ATK ${this.player.attackPower} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}`
-            );
-            if (monster.isDead) {
-                console.log(
-                    `[BALANCE][MONSTER][KILL] Depth ${this.depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP ${monster.experienceReward}`
-                );
-                this.player.gainExperience(monster.experienceReward);
-                this.groundItemSystem.drop(monster, this.depth);
+            if (this.playerCombatSystem.attack(this.player, monster, this.depth)) {
                 this.monsters = this.monsters.filter(existingMonster => existingMonster !== monster);
                 this.monsterRenderers.remove(monster);
             }
@@ -335,7 +288,6 @@ export class Game {
             return;
         }
     }
-
     private checkStairs(): boolean {
         const tile = this.level.getTile(this.player.x, this.player.y);
         if (!tile) {
@@ -354,7 +306,6 @@ export class Game {
         }
         return false;
     }
-
     private checkReturnPortal(): boolean {
         if (this.depth !== 0 || this.returnPortalDepth === null) {
             return false;
@@ -368,7 +319,6 @@ export class Game {
         this.loadLevel(returnDepth);
         return true;
     }
-
     private updateMonsters(): void {
         const previousPositions = new Map(this.monsters.map(monster => [monster, { x: monster.x, y: monster.y }] as const));
         this.monsterSystem.update(this.monsters, this.player);
@@ -380,11 +330,9 @@ export class Game {
             this.gameOver();
         }
     }
-
     private updateMonsterVisibility(): void {
         this.monsterRenderers.updateVisibility(this.monsters, this.level);
     }
-
     private gameOver(): void {
         if (this.isGameOver) {
             return;
@@ -396,17 +344,14 @@ export class Game {
             this.app.screen.height
         );
     }
-
     private restart(): void {
         this.isGameOver = false;
         this.depth = 1;
         this.player = new Player(0, 0);
-        this.playerInitialized = true;
         this.returnPortalDepth = null;
         this.hud.hideGameOver();
         this.loadLevel(this.depth);
     }
-
     private updateHud(): void {
         this.hud.setDepth(this.depth);
         this.hud.setHealth(
@@ -426,7 +371,6 @@ export class Game {
         );
         this.hud.setGold(this.player.gold);
     }
-
     private toggleDebugMap(): void {
         const revealed = this.debugSystem.toggleMap(this.level);
         if (!revealed) {
@@ -440,7 +384,6 @@ export class Game {
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
     }
-
     private debugChangeDepth(change: number): void {
         const newDepth = this.depth + change;
         if (newDepth < 1) {
