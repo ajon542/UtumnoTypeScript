@@ -3,6 +3,7 @@ import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
 import { LootSystem } from "./LootSystem";
+import { Item, ItemType } from "../items/Item";
 
 export class GroundItemSystem {
     private readonly lootSystem = new LootSystem();
@@ -37,5 +38,26 @@ export class GroundItemSystem {
             this.renderers.remove(groundItem);
         }
         return bags.length > 0;
+    }
+
+    public dropItem(player: Player, item: Item): boolean {
+        if (!player.inventory.includes(item)) return false;
+        if (player.equippedWeapon === item || player.equippedArmor === item) return false;
+
+        const droppedItem = item.type === ItemType.Consumable
+            ? new Item(item.name, item.type, item.rarity, item.power, item.effect, item.baseValue)
+            : item;
+
+        if (!player.removeItem(item)) return false;
+
+        const groundItem = new GroundItem(player.x, player.y, {
+            gold: 0,
+            items: [droppedItem]
+        });
+
+        this.groundItems.push(groundItem);
+        this.renderers.add(groundItem);
+
+        return true;
     }
 }

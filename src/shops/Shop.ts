@@ -45,7 +45,9 @@ export class Shop {
                 item.name,
                 item.type,
                 item.rarity,
-                item.power
+                item.power,
+                item.effect,
+                item.baseValue
             ));
         } else {
             this.inventory.push(item);

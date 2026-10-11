@@ -16,6 +16,7 @@ export class HudRenderer extends Container {
     private readonly shopText: Text;
     public inventoryPage = 0;
     public shopPage = 0;
+    private droppingItem = false;
 
     constructor() {
         super();
@@ -96,6 +97,7 @@ export class HudRenderer extends Container {
     public hideInventory(): void {
         this.inventoryText.visible = false;
         this.inventoryPage = 0;
+        this.droppingItem = false;
     }
 
     public changeInventoryPage(change: number, items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
@@ -107,6 +109,7 @@ export class HudRenderer extends Container {
 
     public updateInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
         if (!this.inventoryText.visible) return;
+        const totalPages = Math.max(1, Math.ceil(items.length / 9));
         const pageCount = Math.max(1, Math.ceil(items.length / 9));
         this.inventoryPage = Math.min(this.inventoryPage, pageCount - 1);
         if (items.length === 0) {
@@ -122,7 +125,14 @@ export class HudRenderer extends Container {
                 : ` - Power ${item.power}`;
             return `${index + 1}. ${item.name}${quantity}${details}${equipped}`;
         });
-        this.inventoryText.text = `INVENTORY (1-9 to use/equip)\nPage ${this.inventoryPage + 1}/${pageCount} ([ / ] to change)\n\n${itemLines.join("\n")}`;
+        const action = this.droppingItem ? "DROP ITEM" : "USE / EQUIP";
+        this.inventoryText.text =
+            `INVENTORY - ${action}\n` +
+            `Page ${this.inventoryPage + 1} / ${totalPages}\n\n` +
+            `${itemLines.join("\n")}\n\n` +
+            `[ / ] - Change page\n` +
+            `D - ${this.droppingItem ? "Cancel drop" : "Drop item"}\n` +
+            `1-9 - ${this.droppingItem ? "Drop selected item" : "Select item"}`;
     }
 
     public setGold(gold: number): void {
@@ -172,5 +182,18 @@ export class HudRenderer extends Container {
     public hideShop(): void {
         this.shopText.visible = false;
         this.shopPage = 0;
+    }
+
+    public get isDroppingItem(): boolean {
+        return this.droppingItem;
+    }
+
+    public toggleDropMode(): void {
+        if (!this.isInventoryOpen) return;
+        this.droppingItem = !this.droppingItem;
+    }
+
+    public cancelDropMode(): void {
+        this.droppingItem = false;
     }
 }

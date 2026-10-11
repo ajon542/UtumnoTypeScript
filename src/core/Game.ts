@@ -199,32 +199,54 @@ export class Game {
             );
             return;
         }
-        if (event.key === "q") {
-            this.debugChangeDepth(-1);
-            return;
-        }
-        if (event.key === "e" && this.depth === 0) {
-            this.shopSystem.tryOpen(this.player);
-            return;
-        }
-        if (this.hud.isInventoryOpen && (event.key === "[" || event.key === "]")) {
-            this.hud.changeInventoryPage(event.key === "]" ? 1 : -1, this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
-            return;
-        }
-        if (this.hud.isInventoryOpen && /^[1-9]$/.test(event.key)) {
-            const index = this.hud.inventoryPage * 9 + Number(event.key) - 1;
-            const item = this.player.inventory[index];
-            if (item) {
-            if (item.type === ItemType.Consumable) {
-                let consumed = false;
-                if (item.effect === ConsumableEffect.TownPortal) {
-                    consumed = this.teleportToTown();
-                } else {
-                    consumed = this.consumableSystem.use(item, this.player);
-                }
-                if (consumed) {
-                    this.player.removeItem(item);
-                }
+        if (this.hud.isInventoryOpen) {
+            if (event.key === "Escape") {
+                this.hud.cancelDropMode();
+                this.hud.updateInventory(
+                    this.player.inventory,
+                    this.player.equippedWeapon,
+                    this.player.equippedArmor
+                );
+                return;
+            }
+            if (event.key === "[" || event.key === "]") {
+                this.hud.changeInventoryPage(
+                    event.key === "]" ? 1 : -1,
+                    this.player.inventory,
+                    this.player.equippedWeapon,
+                    this.player.equippedArmor
+                );
+                return;
+            }
+            if (event.key.toLowerCase() === "d") {
+                this.hud.toggleDropMode();
+                this.hud.updateInventory(
+                    this.player.inventory,
+                    this.player.equippedWeapon,
+                    this.player.equippedArmor
+                );
+                return;
+            }
+            if (/^[1-9]$/.test(event.key)) {
+                const index = this.hud.inventoryPage * 9 + Number(event.key) - 1;
+                const item = this.player.inventory[index];
+                if (!item) return;
+
+                if (this.hud.isDroppingItem) {
+                    const dropped = this.groundItemSystem.dropItem(this.player, item);
+                    if (dropped) {
+                        this.hud.cancelDropMode();
+                    }
+                } else if (item.type === ItemType.Consumable) {
+                    let consumed = false;
+                    if (item.effect === ConsumableEffect.TownPortal) {
+                        consumed = this.teleportToTown();
+                    } else {
+                        consumed = this.consumableSystem.use(item, this.player);
+                    }
+                    if (consumed) {
+                        this.player.removeItem(item);
+                    }
                 } else if (
                     this.player.equippedWeapon === item ||
                     this.player.equippedArmor === item
@@ -239,7 +261,16 @@ export class Game {
                     this.player.equippedWeapon,
                     this.player.equippedArmor
                 );
+                return;
             }
+            return;
+        }
+        if (event.key === "q") {
+            this.debugChangeDepth(-1);
+            return;
+        }
+        if (event.key === "e" && this.depth === 0) {
+            this.shopSystem.tryOpen(this.player);
             return;
         }
     }
