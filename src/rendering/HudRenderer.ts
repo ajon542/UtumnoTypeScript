@@ -48,6 +48,7 @@ export class HudRenderer extends Container {
         this.shopText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20, lineHeight: 30 } });
         this.shopText.position.set(300, 100);
         this.shopText.visible = false;
+
         this.lootNotificationText = new Text({
             text: "",
             style: {
@@ -59,6 +60,7 @@ export class HudRenderer extends Container {
         });
         this.lootNotificationText.anchor.set(1, 0);
         this.lootNotificationText.visible = false;
+
         this.addChild(
             this.depthText,
             this.healthText,
@@ -72,7 +74,7 @@ export class HudRenderer extends Container {
             this.inventoryText,
             this.shopText,
             this.lootNotificationText
-        );   
+        );
     }
 
     public setDepth(depth: number): void {
@@ -147,8 +149,14 @@ export class HudRenderer extends Container {
             const equipped = item === equippedWeapon || item === equippedArmor ? " [EQUIPPED]" : "";
             const quantity = item.quantity > 1 ? ` x${item.quantity}` : "";
             const details = item.type === ItemType.Consumable
-                ? item.effect === ConsumableEffect.Heal ? ` - Heals ${item.power} HP` : ""
-                : ` - Power ${item.power}`;
+                ? item.effect === ConsumableEffect.Heal
+                    ? ` - Heals ${item.strength} HP`
+                    : ""
+                : item.type === ItemType.Armor
+                    ? ` - Defense ${item.defense}`
+                    : item.damage
+                        ? ` - Damage ${item.damage.count}d${item.damage.sides}${item.damage.bonus > 0 ? `+${item.damage.bonus}` : ""}`
+                        : "";
             return `${index + 1}. ${item.name}${quantity}${details}${equipped}`;
         });
         const action = this.droppingItem ? "DROP ITEM" : "USE / EQUIP";
@@ -225,17 +233,13 @@ export class HudRenderer extends Container {
 
     public showLootNotification(gold: number, items: Item[]): void {
         const lines: string[] = [];
-
         if (gold > 0) {
             lines.push(`+${gold} Gold`);
         }
-
         for (const item of items) {
             lines.push(`+${item.quantity} ${item.name}`);
         }
-
         if (lines.length === 0) return;
-
         this.lootNotificationText.text = `LOOT COLLECTED\n${lines.join("\n")}`;
         this.lootNotificationText.visible = true;
         this.lootNotificationRemaining = 3000;
@@ -243,19 +247,17 @@ export class HudRenderer extends Container {
 
     public updateLootNotification(deltaMs: number): void {
         if (!this.lootNotificationText.visible) return;
-
         this.lootNotificationRemaining -= deltaMs;
-
         if (this.lootNotificationRemaining <= 0) {
             this.lootNotificationText.visible = false;
             this.lootNotificationRemaining = 0;
         }
     }
-
-public resizeLootNotification(screenWidth: number): void {
-    this.lootNotificationText.anchor.set(1, 0);
-    this.lootNotificationText.position.set(screenWidth - 100, 50);
-}
+    
+    public resizeLootNotification(screenWidth: number): void {
+        this.lootNotificationText.anchor.set(1, 0);
+        this.lootNotificationText.position.set(screenWidth - 100, 50);
+    }
 
     public hideLootNotification(): void {
         this.lootNotificationText.visible = false;

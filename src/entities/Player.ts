@@ -8,6 +8,7 @@ import {
     PLAYER_HEALTH_PER_LEVEL,
     PLAYER_REGENERATION_INTERVAL_MS
 } from "../core/GameConfig";
+import { DiceSystem } from "../systems/DiceSystem";
 
 export class Player extends Entity {
     public health: number;
@@ -100,8 +101,7 @@ export class Player extends Entity {
             const existing = this.inventory.find(existing =>
                 existing.type === ItemType.Consumable &&
                 existing.name === item.name &&
-                existing.rarity === item.rarity &&
-                existing.power === item.power &&
+                existing.strength === item.strength &&
                 existing.effect === item.effect &&
                 existing.baseValue === item.baseValue
             );
@@ -167,7 +167,15 @@ export class Player extends Entity {
 
     public equipIfBetter(item: Item): void {
         if (item.type === ItemType.Weapon) {
-            if (!this.equippedWeapon || item.power > this.equippedWeapon.power) {
+            const newDamage = item.damage
+                ? DiceSystem.average(item.damage)
+                : 0;
+
+            const equippedDamage = this.equippedWeapon?.damage
+                ? DiceSystem.average(this.equippedWeapon.damage)
+                : 0;
+
+            if (!this.equippedWeapon || newDamage > equippedDamage) {
                 this.equippedWeapon = item;
             }
 
@@ -175,19 +183,18 @@ export class Player extends Entity {
         }
 
         if (item.type === ItemType.Armor) {
-            if (!this.equippedArmor || item.power > this.equippedArmor.power) {
+            if (!this.equippedArmor || item.defense > this.equippedArmor.defense) {
                 this.equippedArmor = item;
             }
         }
     }
 
     public get attackPower(): number {
-        const weaponPower = this.equippedWeapon?.power ?? 0;
-        return PLAYER_BASE_ATTACK + weaponPower;
+        return PLAYER_BASE_ATTACK;
     }
 
     public get defensePower(): number {
-        return this.equippedArmor?.power ?? 0;
+        return this.equippedArmor?.defense ?? 0;
     }
 
     private levelUp(): void {

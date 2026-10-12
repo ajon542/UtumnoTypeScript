@@ -1,3 +1,4 @@
+
 import { Player } from "../entities/Player";
 import { Item, ItemType } from "../items/Item";
 
@@ -41,14 +42,13 @@ export class Shop {
         player.addGold(item.sellValue);
 
         if (item.type === ItemType.Consumable) {
-            this.inventory.push(new Item(
-                item.name,
-                item.type,
-                item.rarity,
-                item.power,
-                item.effect,
-                item.baseValue
-            ));
+            this.inventory.push(new Item(item.name, item.type, {
+                effect: item.effect,
+                baseValue: item.baseValue,
+                damage: item.damage,
+                defense: item.defense,
+                strength: item.strength
+            }));
         } else {
             this.inventory.push(item);
         }

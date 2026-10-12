@@ -1,5 +1,6 @@
-import { ItemRarity, ItemType } from "../src/items/Item";
+import { ItemType } from "../src/items/Item";
 import { LootSystem } from "../src/systems/LootSystem";
+import { DiceSystem } from "../src/systems/DiceSystem";
 
 describe("LootSystem", () => {
     test("generates a weapon or armor item", () => {
@@ -9,44 +10,39 @@ describe("LootSystem", () => {
         expect([ItemType.Weapon, ItemType.Armor]).toContain(item.type);
     });
 
-    test("generated item has positive power", () => {
-        const lootSystem = new LootSystem();
-        const item = lootSystem.generateItem(1);
-
-        expect(item.power).toBeGreaterThan(0);
-    });
-
-    test("deeper dungeon increases base item power", () => {
+    test("generated equipment has positive stats", () => {
         const lootSystem = new LootSystem();
 
-        jest.spyOn(Math, "random").mockReturnValue(0.9);
+        const weapon = (lootSystem as any).generateWeapon(1);
+        const armor = (lootSystem as any).generateArmor(1);
 
-        const shallowItem = lootSystem.generateItem(1);
-        const deepItem = lootSystem.generateItem(6);
+        expect(weapon.type).toBe(ItemType.Weapon);
+        expect(weapon.damage).toBeDefined();
+        expect(DiceSystem.average(weapon.damage!)).toBeGreaterThan(0);
 
-        expect(deepItem.power).toBeGreaterThan(shallowItem.power);
-
-        jest.restoreAllMocks();
+        expect(armor.type).toBe(ItemType.Armor);
+        expect(armor.defense).toBeGreaterThan(0);
     });
 
-    test("epic items are stronger than common items", () => {
-        const commonPower = 1 + ItemRarity.Common;
-        const epicPower = 1 + ItemRarity.Epic;
-
-        expect(epicPower).toBeGreaterThan(commonPower);
-    });
-
-    test("deeper dungeon can improve item rarity", () => {
+    test("deeper dungeon unlocks stronger weapon materials", () => {
         const lootSystem = new LootSystem();
 
-        jest.spyOn(Math, "random").mockReturnValue(0.04);
+        const shallowWeapon = (lootSystem as any).generateWeapon(1);
+        const deepWeapon = (lootSystem as any).generateWeapon(100);
 
-        const shallowItem = lootSystem.generateItem(1);
-        const deepItem = lootSystem.generateItem(21);
+        expect(shallowWeapon.damage).toBeDefined();
+        expect(deepWeapon.damage).toBeDefined();
 
-        expect(shallowItem.rarity).toBe(ItemRarity.Rare);
-        expect(deepItem.rarity).toBe(ItemRarity.Epic);
+        expect(DiceSystem.average(deepWeapon.damage!))
+            .toBeGreaterThan(DiceSystem.average(shallowWeapon.damage!));
+    });
 
-        jest.restoreAllMocks();
+    test("deeper dungeon unlocks stronger armor materials", () => {
+        const lootSystem = new LootSystem();
+
+        const shallowArmor = (lootSystem as any).generateArmor(1);
+        const deepArmor = (lootSystem as any).generateArmor(100);
+
+        expect(deepArmor.defense).toBeGreaterThan(shallowArmor.defense);
     });
 });

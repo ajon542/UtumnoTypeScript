@@ -1,6 +1,10 @@
+
 import { Player } from "../src/entities/Player";
-import { Item, ItemRarity, ItemType } from "../src/items/Item";
-import { PLAYER_REGENERATION_INTERVAL_MS } from "../src/core/GameConfig";
+import { Item, ItemType } from "../src/items/Item";
+import {
+    PLAYER_BASE_ATTACK,
+    PLAYER_REGENERATION_INTERVAL_MS
+} from "../src/core/GameConfig";
 
 describe("Player", () => {
     test("starts at level one with zero experience", () => {
@@ -64,7 +68,9 @@ describe("Player", () => {
 
     test("can equip a weapon from inventory", () => {
         const player = new Player(0, 0);
-        const sword = new Item("Common Sword", ItemType.Weapon, ItemRarity.Common, 2);
+        const sword = new Item("Common Sword", ItemType.Weapon, {
+            damage: { count: 1, sides: 6, bonus: 0 }
+        });
 
         player.addItem(sword);
         player.equipItem(sword);
@@ -74,7 +80,9 @@ describe("Player", () => {
 
     test("can equip armor from inventory", () => {
         const player = new Player(0, 0);
-        const armor = new Item("Common Armor", ItemType.Armor, ItemRarity.Common, 2);
+        const armor = new Item("Common Armor", ItemType.Armor, {
+            defense: 2
+        });
 
         player.addItem(armor);
         player.equipItem(armor);
@@ -84,7 +92,9 @@ describe("Player", () => {
 
     test("cannot equip an item that is not in inventory", () => {
         const player = new Player(0, 0);
-        const sword = new Item("Common Sword", ItemType.Weapon, ItemRarity.Common, 2);
+        const sword = new Item("Common Sword", ItemType.Weapon, {
+            damage: { count: 1, sides: 6, bonus: 0 }
+        });
 
         player.equipItem(sword);
 
@@ -133,19 +143,28 @@ describe("Player", () => {
         expect(player.health).toBe(player.maxHealth);
     });
 
-    test("weapon increases player attack power", () => {
+    test("equipping a weapon does not change base attack power", () => {
         const player = new Player(0, 0);
-        const sword = new Item("Sword", ItemType.Weapon, ItemRarity.Common, 3);
+        const sword = new Item("Sword", ItemType.Weapon, {
+            damage: { count: 1, sides: 6, bonus: 0 }
+        });
 
         player.addItem(sword);
         player.equipItem(sword);
 
-        expect(player.attackPower).toBe(4);
+        expect(player.attackPower).toBe(PLAYER_BASE_ATTACK);
+        expect(player.equippedWeapon?.damage).toEqual({
+            count: 1,
+            sides: 6,
+            bonus: 0
+        });
     });
 
     test("armor increases player defense power", () => {
         const player = new Player(0, 0);
-        const armor = new Item("Armor", ItemType.Armor, ItemRarity.Common, 2);
+        const armor = new Item("Armor", ItemType.Armor, {
+            defense: 2
+        });
 
         player.addItem(armor);
         player.equipItem(armor);
@@ -155,7 +174,9 @@ describe("Player", () => {
 
     test("armor reduces incoming damage", () => {
         const player = new Player(0, 0);
-        const armor = new Item("Armor", ItemType.Armor, ItemRarity.Common, 10);
+        const armor = new Item("Armor", ItemType.Armor, {
+            defense: 10
+        });
 
         player.addItem(armor);
         player.equipItem(armor);
@@ -166,7 +187,9 @@ describe("Player", () => {
 
     test("armor cannot reduce damage below one", () => {
         const player = new Player(0, 0);
-        const armor = new Item("Armor", ItemType.Armor, ItemRarity.Epic, 10);
+        const armor = new Item("Armor", ItemType.Armor, {
+            defense: 10
+        });
 
         player.addItem(armor);
         player.equipItem(armor);
@@ -177,7 +200,9 @@ describe("Player", () => {
 
     test("automatically equips first weapon", () => {
         const player = new Player(0, 0);
-        const sword = new Item("Sword", ItemType.Weapon, ItemRarity.Common, 2);
+        const sword = new Item("Sword", ItemType.Weapon, {
+            damage: { count: 1, sides: 6, bonus: 0 }
+        });
 
         player.addItem(sword);
         player.equipIfBetter(sword);
@@ -187,8 +212,14 @@ describe("Player", () => {
 
     test("automatically equips a better weapon", () => {
         const player = new Player(0, 0);
-        const weakSword = new Item("Weak Sword", ItemType.Weapon, ItemRarity.Common, 1);
-        const strongSword = new Item("Strong Sword", ItemType.Weapon, ItemRarity.Rare, 3);
+
+        const weakSword = new Item("Weak Sword", ItemType.Weapon, {
+            damage: { count: 1, sides: 4, bonus: 0 }
+        });
+
+        const strongSword = new Item("Strong Sword", ItemType.Weapon, {
+            damage: { count: 2, sides: 6, bonus: 0 }
+        });
 
         player.addItem(weakSword);
         player.equipIfBetter(weakSword);
@@ -201,8 +232,14 @@ describe("Player", () => {
 
     test("does not replace weapon with a weaker weapon", () => {
         const player = new Player(0, 0);
-        const strongSword = new Item("Strong Sword", ItemType.Weapon, ItemRarity.Rare, 3);
-        const weakSword = new Item("Weak Sword", ItemType.Weapon, ItemRarity.Common, 1);
+
+        const strongSword = new Item("Strong Sword", ItemType.Weapon, {
+            damage: { count: 2, sides: 6, bonus: 0 }
+        });
+
+        const weakSword = new Item("Weak Sword", ItemType.Weapon, {
+            damage: { count: 1, sides: 4, bonus: 0 }
+        });
 
         player.addItem(strongSword);
         player.equipIfBetter(strongSword);
@@ -215,8 +252,14 @@ describe("Player", () => {
 
     test("automatically equips better armor", () => {
         const player = new Player(0, 0);
-        const weakArmor = new Item("Weak Armor", ItemType.Armor, ItemRarity.Common, 1);
-        const strongArmor = new Item("Strong Armor", ItemType.Armor, ItemRarity.Rare, 3);
+
+        const weakArmor = new Item("Weak Armor", ItemType.Armor, {
+            defense: 1
+        });
+
+        const strongArmor = new Item("Strong Armor", ItemType.Armor, {
+            defense: 3
+        });
 
         player.addItem(weakArmor);
         player.equipIfBetter(weakArmor);
@@ -225,5 +268,26 @@ describe("Player", () => {
         player.equipIfBetter(strongArmor);
 
         expect(player.equippedArmor).toBe(strongArmor);
+    });
+
+    test("equips the weapon with higher average dice damage", () => {
+        const player = new Player(0, 0);
+
+        const first = new Item("Steel Sword", ItemType.Weapon, {
+            damage: { count: 2, sides: 6, bonus: 0 }
+        });
+
+        const second = new Item("Steel Sword", ItemType.Weapon, {
+            damage: { count: 1, sides: 12, bonus: 2 }
+        });
+
+        player.addItem(first);
+        player.addItem(second);
+
+        player.equipIfBetter(first);
+        expect(player.equippedWeapon).toBe(first);
+
+        player.equipIfBetter(second);
+        expect(player.equippedWeapon).toBe(second);
     });
 });

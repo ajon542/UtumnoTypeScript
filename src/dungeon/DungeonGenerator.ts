@@ -170,13 +170,13 @@ export class DungeonGenerator {
         const firstRoom = level.rooms[0];
         const lastRoom = level.rooms[level.rooms.length - 1];
 
-        if (level.depth >= 1) {
-            level.setTileType(
-                firstRoom.centerX,
-                firstRoom.centerY,
-                TileType.StairsUp
-            );
-        }
+        // Every dungeon level has stairs leading upward.
+        // On depth 1, these lead back to town (depth 0).
+        level.setTileType(
+            firstRoom.centerX,
+            firstRoom.centerY,
+            TileType.StairsUp
+        );
 
         level.setTileType(
             lastRoom.centerX,

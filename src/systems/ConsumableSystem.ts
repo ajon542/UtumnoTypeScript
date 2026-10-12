@@ -9,10 +9,10 @@ export class ConsumableSystem {
 
         switch (item.effect) {
             case ConsumableEffect.Heal:
-                return player.heal(item.power) > 0;
+                return player.heal(item.strength) > 0;
 
-        case ConsumableEffect.TownPortal:
-            return false; // Teleportation will be coordinated by Game.ts
+            case ConsumableEffect.TownPortal:
+                return false; // Teleportation will be coordinated by Game.ts
 
             default:
                 return false;

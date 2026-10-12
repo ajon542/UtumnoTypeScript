@@ -1,65 +1,19 @@
-import { Item, ItemRarity, ItemType } from "../items/Item";
-import {
-    LOOT_BASE_EPIC_CHANCE,
-    LOOT_BASE_POWER,
-    LOOT_BASE_RARE_CHANCE,
-    LOOT_BASE_UNCOMMON_CHANCE,
-    LOOT_DEPTH_BONUS_PER_LEVEL,
-    LOOT_EPIC_DEPTH_MULTIPLIER,
-    LOOT_MAX_DEPTH_BONUS,
-    LOOT_POWER_DEPTH_INTERVAL,
-    LOOT_RARE_DEPTH_MULTIPLIER,
-    LOOT_UNCOMMON_DEPTH_MULTIPLIER
-} from "../core/GameConfig";
+
+import { Item, ItemType } from "../items/Item";
 import { MonsterType } from "../entities/Monster";
 import { LootDrop } from "../items/LootDrop";
+import { WEAPON_DEFINITIONS } from "../data/WeaponConfig";
+import { ARMOR_DEFINITIONS } from "../data/ArmorConfig";
 
 export class LootSystem {
     public generateItem(depth: number): Item {
         const type = Math.random() < 0.5 ? ItemType.Weapon : ItemType.Armor;
-        const rarity = this.selectRarity(depth);
-        const power = this.calculatePower(depth, rarity);
-        const name = this.generateName(type, rarity);
-
-        return new Item(name, type, rarity, power);
-    }
-
-    private selectRarity(depth: number): ItemRarity {
-        const depthBonus = Math.min((depth - 1) * LOOT_DEPTH_BONUS_PER_LEVEL, LOOT_MAX_DEPTH_BONUS);
-        const roll = Math.random();
-
-        const epicChance = LOOT_BASE_EPIC_CHANCE + depthBonus * LOOT_EPIC_DEPTH_MULTIPLIER;
-        const rareChance = LOOT_BASE_RARE_CHANCE + depthBonus * LOOT_RARE_DEPTH_MULTIPLIER;
-        const uncommonChance = LOOT_BASE_UNCOMMON_CHANCE + depthBonus * LOOT_UNCOMMON_DEPTH_MULTIPLIER;
-
-        if (roll < epicChance) {
-            return ItemRarity.Epic;
-        }
-
-        if (roll < epicChance + rareChance) {
-            return ItemRarity.Rare;
-        }
-
-        if (roll < epicChance + rareChance + uncommonChance) {
-            return ItemRarity.Uncommon;
-        }
-
-        return ItemRarity.Common;
-    }
-
-    private calculatePower(depth: number, rarity: ItemRarity): number {
-        const rarityBonus = rarity;
-        return LOOT_BASE_POWER + Math.floor((depth - 1) / LOOT_POWER_DEPTH_INTERVAL) + rarityBonus;
-    }
-
-    private generateName(type: ItemType, rarity: ItemRarity): string {
-        const rarityName = ItemRarity[rarity];
 
         if (type === ItemType.Weapon) {
-            return `${rarityName} Sword`;
+            return this.generateWeapon(depth);
         }
 
-        return `${rarityName} Armor`;
+        return this.generateArmor(depth);
     }
 
     public generateLoot(depth: number, monsterType: MonsterType): LootDrop {
@@ -109,5 +63,51 @@ export class LootSystem {
         }
 
         return loot;
+    }
+
+    private generateWeapon(depth: number): Item {
+        const eligibleWeapons = WEAPON_DEFINITIONS.filter(
+            weapon => depth >= weapon.minDepth && depth <= weapon.maxDepth
+        );
+
+        if (eligibleWeapons.length === 0) {
+            throw new Error(`No weapons available at depth ${depth}`);
+        }
+
+        const definition = eligibleWeapons[
+            Math.floor(Math.random() * eligibleWeapons.length)
+        ];
+
+        const damage = definition.damageOptions[
+            Math.floor(Math.random() * definition.damageOptions.length)
+        ];
+
+        return new Item(definition.name, ItemType.Weapon, {
+            damage: { ...damage }
+        });
+    }
+
+    private generateArmor(depth: number): Item {
+        const eligibleArmor = ARMOR_DEFINITIONS.filter(
+            armor => depth >= armor.minDepth && depth <= armor.maxDepth
+        );
+
+        if (eligibleArmor.length === 0) {
+            throw new Error(`No armor available at depth ${depth}`);
+        }
+
+        const definition = eligibleArmor[
+            Math.floor(Math.random() * eligibleArmor.length)
+        ];
+
+        const defense = definition.minDefense +
+            Math.floor(
+                Math.random() *
+                (definition.maxDefense - definition.minDefense + 1)
+            );
+
+        return new Item(definition.name, ItemType.Armor, {
+            defense
+        });
     }
 }

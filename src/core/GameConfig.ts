@@ -36,20 +36,6 @@ export const MAX_MONSTERS_PER_ROOM = 3;
 
 export const MONSTER_LOOT_DROP_CHANCE = 0.30;
 
-export const LOOT_BASE_POWER = 1;
-export const LOOT_POWER_DEPTH_INTERVAL = 5;
-
-export const LOOT_BASE_EPIC_CHANCE = 0.02;
-export const LOOT_BASE_RARE_CHANCE = 0.08;
-export const LOOT_BASE_UNCOMMON_CHANCE = 0.20;
-
-export const LOOT_DEPTH_BONUS_PER_LEVEL = 0.01;
-export const LOOT_MAX_DEPTH_BONUS = 0.20;
-
-export const LOOT_EPIC_DEPTH_MULTIPLIER = 0.15;
-export const LOOT_RARE_DEPTH_MULTIPLIER = 0.35;
-export const LOOT_UNCOMMON_DEPTH_MULTIPLIER = 0.50;
-
 export const ARMOR_DAMAGE_REDUCTION_SCALE = 10;
 
 export const ROOM_CHEST_SPAWN_CHANCE = 0.20;
