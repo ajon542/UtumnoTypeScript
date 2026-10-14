@@ -26,6 +26,7 @@ import { GroundItemSystem } from "../systems/GroundItemSystem";
 import { PlayerCombatSystem } from "../systems/PlayerCombatSystem";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
 import { LevelGenerationSystem } from "../systems/LevelGenerationSystem";
+import { createStartingPlayer } from "../systems/PlayerCreationSystem";
 import { TreasureChestSystem } from "../systems/TreasureChestSystem";
 import { TreasureChestRendererManager } from "../rendering/TreasureChestRendererManager";
 
@@ -430,8 +431,11 @@ export class Game {
     private restart(): void {
         this.isGameOver = false;
         this.depth = 1;
-        this.player = new Player(0, 0);
+        this.player = createStartingPlayer(0, 0);
         this.returnPortalDepth = null;
+        this.monsterUpdateTimer = 0;
+        this.hud.hideInventory();
+        this.hud.hideLootNotification();
         this.hud.hideGameOver();
         this.loadLevel(this.depth);
     }
