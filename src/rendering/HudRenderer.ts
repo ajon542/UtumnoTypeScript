@@ -14,6 +14,7 @@ export class HudRenderer extends Container {
     private readonly defenseText: Text;
     private readonly goldText: Text;
     private readonly shopText: Text;
+    private readonly stairPromptText: Text;
     private readonly lootNotificationText: Text;
     private lootNotificationRemaining = 0;
     public inventoryPage = 0;
@@ -48,6 +49,11 @@ export class HudRenderer extends Container {
         this.shopText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20, lineHeight: 30 } });
         this.shopText.position.set(300, 100);
         this.shopText.visible = false;
+        this.stairPromptText = new Text({
+            text: "",
+            style: { fill: 0xffdd88, fontSize: 18 }
+        });
+        this.stairPromptText.position.set(300, 65);
 
         this.lootNotificationText = new Text({
             text: "",
@@ -73,8 +79,13 @@ export class HudRenderer extends Container {
             this.restartText,
             this.inventoryText,
             this.shopText,
+            this.stairPromptText,
             this.lootNotificationText
         );
+    }
+
+    public setStairPrompt(message: string): void {
+        this.stairPromptText.text = message;
     }
 
     public setDepth(depth: number): void {

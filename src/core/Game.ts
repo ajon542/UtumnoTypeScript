@@ -4,6 +4,7 @@ import { TownGenerator } from "../dungeon/TownGenerator";
 import { ShopSystem } from "../systems/ShopSystem";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType, VisibilityState } from "../dungeon/Tile";
+import { getStairTransition } from "../systems/StairInteractionSystem";
 import { Player } from "../entities/Player";
 import { Camera } from "../rendering/Camera";
 import { DungeonRenderer } from "../rendering/DungeonRenderer";
@@ -113,6 +114,7 @@ export class Game {
         this.level = generated.level;
         this.player = generated.player;
         this.updateHud();
+        this.updateStairPrompt();
         console.log(
             `[BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
         );
@@ -277,8 +279,13 @@ export class Game {
             this.debugChangeDepth(-1);
             return;
         }
-        if (event.key === "e" && this.depth === 0) {
-            this.shopSystem.tryOpen(this.player);
+        if (event.key.toLowerCase() === "e" && !event.repeat) {
+            if (this.checkStairs()) {
+                return;
+            }
+            if (this.depth === 0) {
+                this.shopSystem.tryOpen(this.player);
+            }
             return;
         }
     }
@@ -344,27 +351,36 @@ export class Game {
         }
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
-        if (this.checkReturnPortal() || this.checkStairs()) {
-            return;
-        }
+        this.updateStairPrompt();
+        this.checkReturnPortal();
+    }
+
+    private updateStairPrompt(): void {
+        const tile = this.level.getTile(this.player.x, this.player.y);
+        const transition = getStairTransition(tile?.type, this.depth);
+        this.hud.setStairPrompt(
+            transition === "down" ? "Press E to descend" :
+            transition === "up" ? "Press E to ascend" : ""
+        );
     }
 
     private checkStairs(): boolean {
         const tile = this.level.getTile(this.player.x, this.player.y);
-        if (!tile) {
-            return false;
-        }
-        if (tile.type === TileType.StairsDown) {
+        const transition = getStairTransition(tile?.type, this.depth);
+
+        if (transition === "down") {
             this.returnPortalDepth = null;
             this.depth++;
             this.loadLevel(this.depth, "up");
             return true;
         }
-        if (tile.type === TileType.StairsUp && this.depth > 0) {
+
+        if (transition === "up") {
             this.depth--;
             this.loadLevel(this.depth, "down");
             return true;
         }
+
         return false;
     }
 

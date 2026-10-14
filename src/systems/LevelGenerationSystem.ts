@@ -2,6 +2,7 @@ import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Player } from "../entities/Player";
+import { TileType } from "../dungeon/Tile";
 
 export class LevelGenerationSystem {
     constructor(
@@ -21,8 +22,17 @@ export class LevelGenerationSystem {
         }
         const player = existingPlayer ?? new Player(spawnRoom.centerX, spawnRoom.centerY);
         if (!existingPlayer) player.addGold(1000);
-        player.x = depth === 0 ? 20 : spawnRoom.centerX;
-        player.y = depth === 0 ? 19 : spawnRoom.centerY;
+        if (depth === 0 && enteringFrom === "down") {
+            const stairs = level.tiles.flat().find(tile => tile.type === TileType.StairsDown);
+            if (!stairs) {
+                throw new Error("Town generation produced no dungeon entrance.");
+            }
+            player.x = stairs.x;
+            player.y = stairs.y;
+        } else {
+            player.x = depth === 0 ? 20 : spawnRoom.centerX;
+            player.y = depth === 0 ? 19 : spawnRoom.centerY;
+        }
         return { level, player };
     }
 }
