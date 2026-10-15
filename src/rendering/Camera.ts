@@ -8,7 +8,8 @@ export class Camera {
 
     constructor(
         private readonly world: Container,
-        private readonly target: Entity
+        private readonly target: Entity,
+        private readonly visualPosition?: () => { x: number; y: number }
     ) {
         this.world.scale.set(this.zoom);
     }
@@ -17,8 +18,9 @@ export class Camera {
         screenWidth: number,
         screenHeight: number
     ): void {
-        const targetPixelX = this.target.x * TILE_SIZE + TILE_SIZE / 2;
-        const targetPixelY = this.target.y * TILE_SIZE + TILE_SIZE / 2;
+        const visual = this.visualPosition?.();
+        const targetPixelX = (visual?.x ?? this.target.x * TILE_SIZE) + TILE_SIZE / 2;
+        const targetPixelY = (visual?.y ?? this.target.y * TILE_SIZE) + TILE_SIZE / 2;
 
         this.world.position.set(
             Math.floor(screenWidth / 2 - targetPixelX * this.zoom),

@@ -6,6 +6,10 @@ export type Direction = "up" | "down" | "left" | "right";
 export class EntityRenderer extends Container {
 
     private sprite?: Sprite;
+    private moveStartX = 0;
+    private moveStartY = 0;
+    private moveElapsedMs = 0;
+    private moveDurationMs = 0;
     private direction: Direction = "down";
     private spritePath?: string;
 
@@ -49,6 +53,25 @@ export class EntityRenderer extends Container {
             this.entity.x * TILE_SIZE,
             this.entity.y * TILE_SIZE
         );
+    }
+
+    public tweenToEntity(durationMs: number): void {
+        this.moveStartX = this.position.x;
+        this.moveStartY = this.position.y;
+        this.moveElapsedMs = 0;
+        this.moveDurationMs = durationMs;
+    }
+
+    public updateTween(deltaMs: number): void {
+        if (this.moveDurationMs <= 0) return;
+        this.moveElapsedMs = Math.min(this.moveElapsedMs + deltaMs, this.moveDurationMs);
+        const t = this.moveElapsedMs / this.moveDurationMs;
+        // Linear interpolation keeps the visual speed consistent between tiles.
+        this.position.set(
+            this.moveStartX + (this.entity.x * TILE_SIZE - this.moveStartX) * t,
+            this.moveStartY + (this.entity.y * TILE_SIZE - this.moveStartY) * t
+        );
+        if (t === 1) this.moveDurationMs = 0;
     }
 
     public setDirection(direction: Direction): void {

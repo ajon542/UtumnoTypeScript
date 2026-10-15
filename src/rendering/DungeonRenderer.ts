@@ -11,18 +11,39 @@ export class DungeonRenderer extends Container {
         super();
 
         this.createTiles();
-        this.updateVisibility();
+        this.updateVisibility(true);
     }
 
-    public updateVisibility(): void {
+    private readonly visibilityTargets = new Map<Tile, number>();
+    private readonly visibilityFadeMs = 140;
+
+    public updateVisibility(immediate = false): void {
         for (const [tile, container] of this.tileRenderers) {
-            container.visible = tile.visibility !== VisibilityState.Unexplored;
+            const target = tile.visibility === VisibilityState.Unexplored
+                ? 0
+                : tile.visibility === VisibilityState.Explored ? 0.45 : 1;
+            this.visibilityTargets.set(tile, target);
 
-            if (!container.visible) {
-                continue;
+            if (immediate) {
+                container.alpha = target;
+                container.visible = target > 0;
+            } else if (target > 0) {
+                // Keep newly revealed tiles visible while they fade in.
+                container.visible = true;
             }
+        }
+    }
 
-            container.alpha = tile.visibility === VisibilityState.Explored ? 0.45 : 1;
+    public updateVisibilityTween(deltaMs: number): void {
+        const step = Math.min(Math.max(deltaMs, 0) / this.visibilityFadeMs, 1);
+        for (const [tile, target] of this.visibilityTargets) {
+            const container = this.tileRenderers.get(tile);
+            if (!container || container.alpha === target) continue;
+            const difference = target - container.alpha;
+            // A fixed fade rate avoids resetting the transition on every move.
+            const change = Math.min(Math.abs(difference), step);
+            container.alpha += Math.sign(difference) * change;
+            if (container.alpha <= 0 && target === 0) container.visible = false;
         }
     }
 

@@ -32,6 +32,7 @@ import { TreasureChestRendererManager } from "../rendering/TreasureChestRenderer
 
 export class Game {
     private readonly world = new Container();
+    private readonly playerMoveDurationMs = 140;
     private readonly generator = new DungeonGenerator();
     private readonly townGenerator = new TownGenerator();
     private readonly monsterSpawner = new MonsterSpawner();
@@ -81,6 +82,9 @@ export class Game {
     }
 
     private updateRealtime(deltaMs: number): void {
+        this.playerRenderer.updateTween(deltaMs);
+        this.dungeonRenderer.updateVisibilityTween(deltaMs);
+        this.camera.update(this.app.screen.width, this.app.screen.height);
         if (this.isGameOver) {
             return;
         }
@@ -152,7 +156,8 @@ export class Game {
         this.treasureChestSystem.spawn(this.level, this.player, this.monsters);
         this.camera = new Camera(
             this.world,
-            this.player
+            this.player,
+            () => this.playerRenderer.position
         );
         this.camera.update(
             this.app.screen.width,
@@ -333,17 +338,13 @@ export class Game {
         if (!moved) {
             return;
         }
-        this.playerRenderer.updatePosition();
+        this.playerRenderer.tweenToEntity(this.playerMoveDurationMs);
         const loot = this.groundItemSystem.pickup(this.player, this.depth);
         if (loot) {
             this.hud.showLootNotification(loot.gold, loot.items);
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
             this.updateHud();
         }
-        this.camera.update(
-            this.app.screen.width,
-            this.app.screen.height
-        );
         if (this.depth > 0) {
             this.visibilitySystem.update(this.player);
             if (this.debugSystem.isMapRevealed) {
