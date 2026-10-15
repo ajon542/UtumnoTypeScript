@@ -67,8 +67,8 @@ export class MonsterRendererManager {
         }
     }
 
-    public showDamage(monster: Monster, damage: number): void {
-        this.renderers.get(monster)?.showDamage(damage);
+    public showHit(monster: Monster, attackerX: number, attackerY: number): void {
+        this.renderers.get(monster)?.showHit(attackerX, attackerY);
     }
 
     public remove(monster: Monster): void {

@@ -62,6 +62,8 @@ export class Game {
     private readonly shopSystem = new ShopSystem(this.townGenerator, this.hud);
     private returnPortalDepth: number | null = null;
     private combatTarget: Monster | null = null;
+    private playerHealthBarTimeMs = 0;
+    private readonly playerHealthBarDurationMs = 5000;
     constructor(
         private readonly app: Application
     ) {
@@ -88,6 +90,9 @@ export class Game {
         this.playerRenderer.updateTween(deltaMs);
         this.dungeonRenderer.updateVisibilityTween(deltaMs);
         this.monsterRenderers.updateCombatEffects(deltaMs, this.combatTarget);
+        this.playerRenderer.updateCombatEffects(deltaMs);
+        this.playerHealthBarTimeMs = Math.max(0, this.playerHealthBarTimeMs - deltaMs);
+        this.playerRenderer.setHealthBar(this.player.health, this.player.maxHealth, this.playerHealthBarTimeMs > 0);
         this.camera.update(this.app.screen.width, this.app.screen.height);
         if (this.isGameOver) {
             return;
@@ -113,6 +118,7 @@ export class Game {
         enteringFrom: "up" | "down" = "up"
     ): void {
         this.combatTarget = null;
+        this.playerHealthBarTimeMs = 0;
         this.shopSystem.close();
         this.input.mouseDestination = null;
         this.hud.hideGameOver();
@@ -374,7 +380,7 @@ export class Game {
             const healthBefore = monster.health;
             const killed = this.playerCombatSystem.attack(this.player, monster, this.depth);
             if (monster.health !== healthBefore || killed) {
-                this.monsterRenderers.showDamage(monster, healthBefore - monster.health);
+                if (monster.health < healthBefore) this.monsterRenderers.showHit(monster, this.player.x, this.player.y);
             }
             if (killed) {
                 this.monsters = this.monsters.filter(existingMonster => existingMonster !== monster);
@@ -463,7 +469,14 @@ export class Game {
 
     private updateMonsters(): void {
         const previousPositions = new Map(this.monsters.map(monster => [monster, { x: monster.x, y: monster.y }] as const));
+        const healthBefore = this.player.health;
         this.monsterSystem.update(this.monsters, this.player);
+        if (this.player.health < healthBefore) {
+            this.playerHealthBarTimeMs = this.playerHealthBarDurationMs;
+            const attacker = this.monsters.find(monster => !monster.isDead &&
+                Math.abs(monster.x - this.player.x) + Math.abs(monster.y - this.player.y) === 1);
+            if (attacker) this.playerRenderer.showHit(attacker.x, attacker.y);
+        }
         this.playerRenderer.zIndex = this.player.y;
         this.monsterRenderers.update(this.monsters, previousPositions, this.level);
         this.updateHud();
