@@ -12,6 +12,7 @@ export class EntityRenderer extends Container {
     private moveDurationMs = 0;
     private direction: Direction = "down";
     private spritePath?: string;
+    private readonly isPlayerSprite: boolean;
 
     constructor(
         private readonly entity: Entity,
@@ -21,6 +22,7 @@ export class EntityRenderer extends Container {
         spriteHeight = 48
     ) {
         super();
+        this.isPlayerSprite = spritePath === "assets/sprites/player.png";
 
         if (spritePath) {
             this.spritePath = spritePath;
@@ -80,6 +82,14 @@ export class EntityRenderer extends Container {
         }
 
         if (this.direction === direction) {
+            return;
+        }
+
+        if (this.isPlayerSprite) {
+            // The current player art is a single front-facing image.
+            // Mirror it for horizontal travel until directional assets exist.
+            this.direction = direction;
+            this.sprite.scale.x = direction === "left" ? -Math.abs(this.sprite.scale.x) : Math.abs(this.sprite.scale.x);
             return;
         }
 

@@ -8,12 +8,14 @@ export class InputSystem {
     private movementTimer = 0;
     private readonly movementInterval = 150;
     public mouseDestination: { x: number; y: number } | null = null;
+    public hasCombatTarget: () => boolean = () => false;
     constructor(
         app: Application,
         world: Container,
         getLevel: () => DungeonLevel,
         canMove: () => boolean,
-        onKeyDown: (event: KeyboardEvent) => void
+        onKeyDown: (event: KeyboardEvent) => void,
+        onWorldClick?: (x: number, y: number) => boolean
     ) {
         window.addEventListener("keydown", (event: KeyboardEvent) => {
             const key = event.key.toLowerCase();
@@ -38,6 +40,11 @@ export class InputSystem {
             const local = world.toLocal({ x: screenX, y: screenY });
             const x = Math.floor(local.x / TILE_SIZE);
             const y = Math.floor(local.y / TILE_SIZE);
+            if (onWorldClick?.(x, y)) {
+                this.mouseDestination = null;
+                this.clearHeldKeys();
+                return;
+            }
             const tile = getLevel().getTile(x, y);
             if (!tile?.isWalkable || tile.visibility === VisibilityState.Unexplored) return;
             this.mouseDestination = { x, y };
@@ -53,7 +60,7 @@ export class InputSystem {
         if (key) {
             onMoveKey(key);
             this.movementTimer = this.movementInterval;
-        } else if (this.mouseDestination) {
+        } else if (this.mouseDestination || this.hasCombatTarget()) {
             onMouseMove();
             this.movementTimer = this.movementInterval;
         }

@@ -61,6 +61,7 @@ export class Game {
     private navigation!: PlayerNavigationSystem;
     private readonly shopSystem = new ShopSystem(this.townGenerator, this.hud);
     private returnPortalDepth: number | null = null;
+    private combatTarget: Monster | null = null;
     constructor(
         private readonly app: Application
     ) {
@@ -71,8 +72,10 @@ export class Game {
             this.world,
             () => this.level,
             () => !this.isGameOver && !this.shopSystem.isOpen && !this.hud.isInventoryOpen,
-            event => this.handleKeyDown(event)
+            event => this.handleKeyDown(event),
+            (x, y) => this.handleWorldClick(x, y)
         );
+        this.input.hasCombatTarget = () => this.combatTarget !== null;
         this.loadLevel(this.depth);
         this.hud.resizeLootNotification(this.app.screen.width);
         this.app.ticker.add((ticker) => {
@@ -93,7 +96,7 @@ export class Game {
             deltaMs,
             !this.shopSystem.isOpen && !this.hud.isInventoryOpen,
             key => this.handleMovementKey(key),
-            () => this.followMouseDestination()
+            () => this.followAutomaticMovement()
         );
         this.player.updateRegeneration(Math.min(deltaMs, 100));
         this.monsterUpdateTimer += deltaMs;
@@ -108,6 +111,7 @@ export class Game {
         depth: number,
         enteringFrom: "up" | "down" = "up"
     ): void {
+        this.combatTarget = null;
         this.shopSystem.close();
         this.input.mouseDestination = null;
         this.hud.hideGameOver();
@@ -174,7 +178,53 @@ export class Game {
         };
         const direction = directions[key];
         if (direction) {
+            this.combatTarget = null;
             this.movePlayer(direction[0], direction[1]);
+        }
+    }
+
+    private handleWorldClick(x: number, y: number): boolean {
+        // A new click always cancels the previous combat target.
+        this.combatTarget = null;
+        this.input.mouseDestination = null;
+        const monster = this.monsters.find(monster =>
+            !monster.isDead && monster.x === x && monster.y === y &&
+            this.level.getTile(x, y)?.visibility === VisibilityState.Visible
+        );
+        if (!monster) return false;
+        this.combatTarget = monster;
+        return true;
+    }
+
+    private followAutomaticMovement(): void {
+        if (this.combatTarget) this.followCombatTarget();
+        else this.followMouseDestination();
+    }
+
+    private followCombatTarget(): void {
+        const target = this.combatTarget;
+        if (!target) return;
+        if (target.isDead || !this.monsters.includes(target) ||
+            this.level.getTile(target.x, target.y)?.visibility !== VisibilityState.Visible) {
+            this.combatTarget = null;
+            return;
+        }
+        const distance = Math.abs(target.x - this.player.x) + Math.abs(target.y - this.player.y);
+        if (distance === 1) {
+            this.movePlayer(target.x - this.player.x, target.y - this.player.y);
+            return;
+        }
+        const step = this.navigation.nextStepTowardAdjacent(this.player, target, this.monsters);
+        if (!step || (step.x === this.player.x && step.y === this.player.y)) {
+            this.combatTarget = null;
+            return;
+        }
+        this.movePlayer(step.x - this.player.x, step.y - this.player.y);
+        // Moving can change the current field of view. Never continue a chase
+        // after the target leaves it, even if it later becomes visible again.
+        if (this.combatTarget &&
+            this.level.getTile(target.x, target.y)?.visibility !== VisibilityState.Visible) {
+            this.combatTarget = null;
         }
     }
 
@@ -308,6 +358,10 @@ export class Game {
     }
 
     private movePlayer(deltaX: number, deltaY: number): void {
+        if (deltaX > 0) this.playerRenderer.setDirection("right");
+        else if (deltaX < 0) this.playerRenderer.setDirection("left");
+        else if (deltaY > 0) this.playerRenderer.setDirection("down");
+        else if (deltaY < 0) this.playerRenderer.setDirection("up");
         const targetX = this.player.x + deltaX;
         const targetY = this.player.y + deltaY;
         const monster = this.monsters.find(
@@ -319,6 +373,7 @@ export class Game {
             if (this.playerCombatSystem.attack(this.player, monster, this.depth)) {
                 this.monsters = this.monsters.filter(existingMonster => existingMonster !== monster);
                 this.monsterRenderers.remove(monster);
+                if (this.combatTarget === monster) this.combatTarget = null;
             }
             return;
         }
@@ -407,6 +462,10 @@ export class Game {
         this.monsterRenderers.update(this.monsters, previousPositions, this.level);
         this.updateHud();
         this.updateMonsterVisibility();
+        if (this.combatTarget &&
+            this.level.getTile(this.combatTarget.x, this.combatTarget.y)?.visibility !== VisibilityState.Visible) {
+            this.combatTarget = null;
+        }
         if (this.player.isDead) {
             this.gameOver();
         }
@@ -422,6 +481,7 @@ export class Game {
             return;
         }
         this.isGameOver = true;
+        this.combatTarget = null;
         this.input.clear();
         this.hud.showGameOver(
             this.app.screen.width,

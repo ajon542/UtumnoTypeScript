@@ -76,6 +76,37 @@ export class PathfindingSystem {
         return undefined;
     }
 
+    public findPath(start: Position, target: Position, occupied: ReadonlySet<string>): Position[] | undefined {
+        const queue: Position[] = [start];
+        let head = 0;
+        const previous = new Map<string, Position>();
+        const visited = new Set<string>([this.getKey(start.x, start.y)]);
+        const directions = [{ x: 0, y: -1 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 1, y: 0 }];
+        while (head < queue.length) {
+            const current = queue[head++];
+            if (current.x === target.x && current.y === target.y) {
+                const path: Position[] = [];
+                let cursor = current;
+                while (cursor.x !== start.x || cursor.y !== start.y) {
+                    path.unshift(cursor);
+                    const parent = previous.get(this.getKey(cursor.x, cursor.y));
+                    if (!parent) return undefined;
+                    cursor = parent;
+                }
+                return path;
+            }
+            for (const direction of directions) {
+                const next = { x: current.x + direction.x, y: current.y + direction.y };
+                const key = this.getKey(next.x, next.y);
+                if (visited.has(key) || occupied.has(key) || !this.level.getTile(next.x, next.y)?.isWalkable) continue;
+                visited.add(key);
+                previous.set(key, current);
+                queue.push(next);
+            }
+        }
+        return undefined;
+    }
+
     private getFirstStep(
         start: Position,
         target: Position,

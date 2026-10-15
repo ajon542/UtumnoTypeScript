@@ -8,6 +8,34 @@ export class PlayerNavigationSystem {
     constructor(private readonly level: DungeonLevel) {
         this.pathfinding = new PathfindingSystem(level);
     }
+    public nextStepTowardAdjacent(
+        player: Player,
+        target: { x: number; y: number },
+        monsters: Monster[]
+    ): { x: number; y: number } | undefined {
+        const directions = [
+            { x: 0, y: -1 }, { x: 0, y: 1 },
+            { x: -1, y: 0 }, { x: 1, y: 0 }
+        ];
+        const occupied = new Set(monsters.filter(monster => !monster.isDead).map(monster => `${monster.x},${monster.y}`));
+        let best: { x: number; y: number } | undefined;
+        let bestLength = Infinity;
+        for (const direction of directions) {
+            const destination = { x: target.x + direction.x, y: target.y + direction.y };
+            const tile = this.level.getTile(destination.x, destination.y);
+            if (!tile?.isWalkable || occupied.has(`${destination.x},${destination.y}`)) continue;
+            if (destination.x === player.x && destination.y === player.y) return destination;
+            const path = this.pathfinding.findPath(
+                { x: player.x, y: player.y }, destination, occupied
+            );
+            if (path && path.length < bestLength) {
+                bestLength = path.length;
+                best = path[0];
+            }
+        }
+        return best;
+    }
+
     public followDestination(
         player: Player,
         monsters: Monster[],
