@@ -87,6 +87,7 @@ export class Game {
     private updateRealtime(deltaMs: number): void {
         this.playerRenderer.updateTween(deltaMs);
         this.dungeonRenderer.updateVisibilityTween(deltaMs);
+        this.monsterRenderers.updateCombatEffects(deltaMs, this.combatTarget);
         this.camera.update(this.app.screen.width, this.app.screen.height);
         if (this.isGameOver) {
             return;
@@ -370,7 +371,12 @@ export class Game {
                 monster.y === targetY
         );
         if (monster) {
-            if (this.playerCombatSystem.attack(this.player, monster, this.depth)) {
+            const healthBefore = monster.health;
+            const killed = this.playerCombatSystem.attack(this.player, monster, this.depth);
+            if (monster.health !== healthBefore || killed) {
+                this.monsterRenderers.showDamage(monster, healthBefore - monster.health);
+            }
+            if (killed) {
                 this.monsters = this.monsters.filter(existingMonster => existingMonster !== monster);
                 this.monsterRenderers.remove(monster);
                 if (this.combatTarget === monster) this.combatTarget = null;

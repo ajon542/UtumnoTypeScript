@@ -59,6 +59,18 @@ export class MonsterRendererManager {
         }
     }
 
+    public updateCombatEffects(deltaMs: number, target: Monster | null): void {
+        for (const [monster, renderer] of this.renderers) {
+            renderer.setTargeted(monster === target);
+            renderer.setHealthBar(monster.health, monster.maxHealth, monster === target || monster.health < monster.maxHealth);
+            renderer.updateCombatEffects(deltaMs);
+        }
+    }
+
+    public showDamage(monster: Monster, damage: number): void {
+        this.renderers.get(monster)?.showDamage(damage);
+    }
+
     public remove(monster: Monster): void {
         const renderer = this.renderers.get(monster);
         if (!renderer) return;

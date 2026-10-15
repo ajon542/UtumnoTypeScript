@@ -1,10 +1,11 @@
-import { Container, Text } from "pixi.js";
+import { Container, Graphics, Text } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
 
 export class HudRenderer extends Container {
     private readonly depthText: Text;
     private readonly healthText: Text;
+    private readonly healthBar = new Graphics();
     private readonly gameOverText: Text;
     private readonly restartText: Text;
     private readonly levelText: Text;
@@ -27,6 +28,7 @@ export class HudRenderer extends Container {
         this.depthText.position.set(16, 16);
         this.healthText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
         this.healthText.position.set(16, 42);
+        this.healthBar.position.set(16, 65);
         this.gameOverText = new Text({ text: "YOU DIED", style: { fill: 0xffffff, fontSize: 40 } });
         this.gameOverText.anchor.set(0.5);
         this.gameOverText.visible = false;
@@ -34,17 +36,17 @@ export class HudRenderer extends Container {
         this.restartText.anchor.set(0.5);
         this.restartText.visible = false;
         this.levelText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
-        this.levelText.position.set(16, 68);
+        this.levelText.position.set(16, 82);
         this.experienceText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
-        this.experienceText.position.set(16, 94);
+        this.experienceText.position.set(16, 108);
         this.attackText = new Text({ text: "ATTACK: 1", style: { fill: 0xffffff, fontSize: 20 } });
-        this.attackText.position.set(16, 120);
+        this.attackText.position.set(16, 134);
         this.defenseText = new Text({ text: "DEFENSE: 0", style: { fill: 0xffffff, fontSize: 20 } });
-        this.defenseText.position.set(16, 146);
+        this.defenseText.position.set(16, 160);
         this.goldText = new Text({ text: "GOLD: 0", style: { fill: 0xffd700, fontSize: 20 } });
-        this.goldText.position.set(16, 172);
+        this.goldText.position.set(16, 186);
         this.inventoryText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 18 } });
-        this.inventoryText.position.set(16, 206);
+        this.inventoryText.position.set(16, 220);
         this.inventoryText.visible = false;
         this.shopText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20, lineHeight: 30 } });
         this.shopText.position.set(300, 100);
@@ -70,6 +72,7 @@ export class HudRenderer extends Container {
         this.addChild(
             this.depthText,
             this.healthText,
+            this.healthBar,
             this.levelText,
             this.experienceText,
             this.attackText,
@@ -94,6 +97,10 @@ export class HudRenderer extends Container {
 
     public setHealth(health: number, maxHealth: number): void {
         this.healthText.text = `HEALTH: ${health} / ${maxHealth}`;
+        const fraction = Math.max(0, Math.min(1, health / Math.max(1, maxHealth)));
+        const color = fraction > 0.6 ? 0x39b76d : fraction > 0.3 ? 0xe8a33d : 0xe04a4a;
+        this.healthBar.clear().roundRect(0, 0, 190, 9, 3).fill(0x332b2b)
+            .roundRect(0, 0, 190 * fraction, 9, 3).fill(color);
     }
 
     public setLevel(level: number): void {
