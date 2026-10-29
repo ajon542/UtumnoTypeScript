@@ -9,6 +9,10 @@ export class Shop {
         public readonly inventory: Item[] = []
     ) {}
 
+    public restock(items: Item[]): void {
+        this.inventory.splice(0, this.inventory.length, ...items);
+    }
+
     public buy(player: Player, item: Item): boolean {
         const index = this.inventory.indexOf(item);
 

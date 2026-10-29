@@ -55,6 +55,7 @@ export class Game {
     private readonly groundItemSystem = new GroundItemSystem(new GroundItemRendererManager(this.world));
     private readonly playerCombatSystem = new PlayerCombatSystem(this.groundItemSystem);
     private depth = 1;
+    private deepestDepthReached = 1;
     private isGameOver = false;
     private monsterUpdateTimer = 0;
     private input!: InputSystem;
@@ -117,6 +118,17 @@ export class Game {
         depth: number,
         enteringFrom: "up" | "down" = "up"
     ): void {
+        if (depth > this.deepestDepthReached) {
+            this.deepestDepthReached = depth;
+            if (depth % 3 === 0) {
+                this.shopSystem.restockAll();
+                console.log(`[SHOP] All shops restocked at depth ${depth}`);
+            }
+        }
+        if (depth === 0 && this.depth === 0) {
+            // Only called on actual transitions to town, not when opening a shop.
+            this.shopSystem.replenishHealthPotions();
+        }
         this.combatTarget = null;
         this.playerHealthBarTimeMs = 0;
         this.shopSystem.close();
@@ -379,7 +391,6 @@ export class Game {
         if (monster) {
             const healthBefore = monster.health;
             const killed = this.playerCombatSystem.attack(this.player, monster, this.depth);
-            if (monster.health !== healthBefore || killed) this.playerRenderer.playAttack();
             if (monster.health !== healthBefore || killed) {
                 if (monster.health < healthBefore) this.monsterRenderers.showHit(monster, this.player.x, this.player.y);
             }
@@ -512,6 +523,8 @@ export class Game {
     private restart(): void {
         this.isGameOver = false;
         this.depth = 1;
+        this.deepestDepthReached = 1;
+        this.shopSystem.restockAll();
         this.player = createStartingPlayer(0, 0);
         this.returnPortalDepth = null;
         this.monsterUpdateTimer = 0;

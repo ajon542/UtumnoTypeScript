@@ -96,9 +96,27 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
     }
 ];
 
+export function cloneItem(item: Item): Item {
+    return new Item(item.name, item.type, {
+        effect: item.effect,
+        baseValue: item.baseValue,
+        damage: item.damage ? { ...item.damage } : undefined,
+        defense: item.defense,
+        strength: item.strength
+    });
+}
+
+export function generateShopInventory(definition: ShopDefinition): Item[] {
+    const pool = definition.inventory;
+    if (pool.length === 0) return [];
+    // Preserve the original stock size, but randomize which items appear.
+    return Array.from({ length: pool.length }, () =>
+        cloneItem(pool[Math.floor(Math.random() * pool.length)])
+    );
+}
+
 export function createTownShops(): Map<TownShopType, Shop> {
     const shops = new Map<TownShopType, Shop>();
-
     const shopTypes = [
         TownShopType.Weaponsmith,
         TownShopType.Armoury,
@@ -107,23 +125,10 @@ export function createTownShops(): Map<TownShopType, Shop> {
     ];
 
     SHOP_DEFINITIONS.forEach((definition, index) => {
-        const inventory = definition.inventory.map(item =>
-            new Item(item.name, item.type, {
-                effect: item.effect,
-                baseValue: item.baseValue,
-                damage: item.damage ? { ...item.damage } : undefined,
-                defense: item.defense,
-                strength: item.strength
-            })
-        );
-
         shops.set(
             shopTypes[index],
-            new Shop(
-                definition.name,
-                [...definition.acceptedTypes],
-                inventory
-            )
+            new Shop(definition.name, [...definition.acceptedTypes],
+                generateShopInventory(definition))
         );
     });
 

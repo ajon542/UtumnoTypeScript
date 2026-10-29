@@ -1,6 +1,6 @@
 export const TILE_SIZE = 16;
 export const PLAYER_BASE_HEALTH = 10;
-export const PLAYER_STARTING_GOLD = 100;
+export const PLAYER_STARTING_GOLD = 10000;
 export const PLAYER_BASE_ATTACK = 1;
 export const PLAYER_HEALTH_PER_LEVEL = 2;
 export const PLAYER_REGENERATION_INTERVAL = 12;

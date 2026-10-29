@@ -2,7 +2,8 @@ import { TownGenerator } from "../dungeon/TownGenerator";
 import { Player } from "../entities/Player";
 import { HudRenderer } from "../rendering/HudRenderer";
 import { Shop } from "../shops/Shop";
-import { createTownShops } from "../shops/ShopConfig";
+import { cloneItem, createTownShops, generateShopInventory, SHOP_DEFINITIONS } from "../shops/ShopConfig";
+import { ConsumableEffect, ItemType } from "../items/Item";
 
 export class ShopSystem {
     private activeShop: Shop | null = null;
@@ -13,6 +14,30 @@ export class ShopSystem {
         private readonly townGenerator: TownGenerator,
         private readonly hud: HudRenderer
     ) {}
+
+    public restockAll(): void {
+        const shops = [...this.shops.values()];
+        SHOP_DEFINITIONS.forEach((definition, index) => {
+            shops[index]?.restock(generateShopInventory(definition));
+        });
+    }
+
+    public replenishHealthPotions(): void {
+        const alchemist = [...this.shops.values()].find(shop => shop.name === "Alchemist");
+        if (!alchemist) return;
+        const potion = SHOP_DEFINITIONS
+            .find(definition => definition.name === "Alchemist")
+            ?.inventory.find(item =>
+                item.type === ItemType.Consumable && item.effect === ConsumableEffect.Heal
+            );
+        if (!potion) return;
+        const existing = alchemist.inventory.filter(item =>
+            item.type === ItemType.Consumable && item.effect === ConsumableEffect.Heal
+        ).length;
+        for (let i = existing; i < 4; i++) {
+            alchemist.inventory.push(cloneItem(potion));
+        }
+    }
 
     public get isOpen(): boolean {
         return this.activeShop !== null;
