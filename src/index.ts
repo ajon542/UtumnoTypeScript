@@ -15,7 +15,10 @@ async function main(): Promise<void> {
 
     document.body.appendChild(app.canvas);
 
-    await Assets.load([
+    const walkingFrames = ["down", "left", "right", "up"].flatMap(direction =>
+        Array.from({ length: 6 }, (_, i) => `assets/sprites/player-walk/${direction}-${i}.png`)
+    );
+    await Assets.load([...walkingFrames,
         "assets/sprites/player.png",
         "assets/tiles/floor.png",
         "assets/tiles/corridor.png",

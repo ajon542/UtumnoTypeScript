@@ -19,6 +19,8 @@ export class EntityRenderer extends Container {
     private direction: Direction = "down";
     private spritePath?: string;
     private readonly isPlayerSprite: boolean;
+    private walkFrame = -1;
+    private readonly walkTextures: Partial<Record<Direction, import("pixi.js").Texture[]>> = {};
 
     constructor(
         private readonly entity: Entity,
@@ -29,6 +31,13 @@ export class EntityRenderer extends Container {
     ) {
         super();
         this.isPlayerSprite = spritePath === "assets/sprites/player.png";
+        if (this.isPlayerSprite) {
+            for (const direction of ["down", "left", "right", "up"] as Direction[]) {
+                this.walkTextures[direction] = Array.from({ length: 6 }, (_, i) =>
+                    Assets.get(`assets/sprites/player-walk/${direction}-${i}.png`)
+                );
+            }
+        }
 
         if (spritePath) {
             this.spritePath = spritePath;
@@ -58,6 +67,7 @@ export class EntityRenderer extends Container {
         this.healthBar.visible = false;
         this.addChild(this.targetRing, this.healthBar);
         this.updatePosition();
+        if (this.isPlayerSprite) this.updateWalkFrame(-1);
     }
 
     public updatePosition(): void {
@@ -75,7 +85,10 @@ export class EntityRenderer extends Container {
     }
 
     public updateTween(deltaMs: number): void {
-        if (this.moveDurationMs <= 0) return;
+        if (this.moveDurationMs <= 0) {
+            this.updateWalkFrame(-1);
+            return;
+        }
         this.moveElapsedMs = Math.min(this.moveElapsedMs + deltaMs, this.moveDurationMs);
         const t = this.moveElapsedMs / this.moveDurationMs;
         // Linear interpolation keeps the visual speed consistent between tiles.
@@ -83,7 +96,20 @@ export class EntityRenderer extends Container {
             this.moveStartX + (this.entity.x * TILE_SIZE - this.moveStartX) * t,
             this.moveStartY + (this.entity.y * TILE_SIZE - this.moveStartY) * t
         );
+        this.updateWalkFrame(t === 1 ? -1 : Math.min(5, Math.floor(t * 6)));
         if (t === 1) this.moveDurationMs = 0;
+    }
+
+    private updateWalkFrame(frame: number): void {
+        if (!this.isPlayerSprite || !this.sprite || this.walkFrame === frame) return;
+        this.walkFrame = frame;
+        const textures = this.walkTextures[this.direction];
+        if (!textures?.length) return;
+        this.sprite.texture = textures[frame < 0 ? 0 : frame];
+        // Preserve the existing player's on-screen dimensions and foot anchor.
+        this.sprite.width = TILE_SIZE * 2;
+        this.sprite.height = 48;
+        this.sprite.scale.x = Math.abs(this.sprite.scale.x);
     }
 
     public setTargeted(targeted: boolean): void {
@@ -131,10 +157,9 @@ export class EntityRenderer extends Container {
         }
 
         if (this.isPlayerSprite) {
-            // The current player art is a single front-facing image.
-            // Mirror it for horizontal travel until directional assets exist.
             this.direction = direction;
-            this.sprite.scale.x = direction === "left" ? -Math.abs(this.sprite.scale.x) : Math.abs(this.sprite.scale.x);
+            this.walkFrame = -2; // Force texture update on direction changes.
+            this.updateWalkFrame(this.moveDurationMs > 0 ? 0 : -1);
             return;
         }
 
