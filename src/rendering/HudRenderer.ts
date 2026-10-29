@@ -6,6 +6,7 @@ export class HudRenderer extends Container {
     private readonly depthText: Text;
     private readonly healthText: Text;
     private readonly healthBar = new Graphics();
+    private readonly experienceBar = new Graphics();
     private readonly gameOverText: Text;
     private readonly restartText: Text;
     private readonly levelText: Text;
@@ -39,14 +40,15 @@ export class HudRenderer extends Container {
         this.levelText.position.set(16, 82);
         this.experienceText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
         this.experienceText.position.set(16, 108);
+        this.experienceBar.position.set(16, 131);
         this.attackText = new Text({ text: "ATTACK: 1", style: { fill: 0xffffff, fontSize: 20 } });
-        this.attackText.position.set(16, 134);
+        this.attackText.position.set(16, 148);
         this.defenseText = new Text({ text: "DEFENSE: 0", style: { fill: 0xffffff, fontSize: 20 } });
-        this.defenseText.position.set(16, 160);
+        this.defenseText.position.set(16, 174);
         this.goldText = new Text({ text: "GOLD: 0", style: { fill: 0xffd700, fontSize: 20 } });
-        this.goldText.position.set(16, 186);
+        this.goldText.position.set(16, 200);
         this.inventoryText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 18 } });
-        this.inventoryText.position.set(16, 220);
+        this.inventoryText.position.set(16, 234);
         this.inventoryText.visible = false;
         this.shopText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20, lineHeight: 30 } });
         this.shopText.position.set(300, 100);
@@ -75,6 +77,7 @@ export class HudRenderer extends Container {
             this.healthBar,
             this.levelText,
             this.experienceText,
+            this.experienceBar,
             this.attackText,
             this.defenseText,
             this.goldText,
@@ -109,6 +112,10 @@ export class HudRenderer extends Container {
 
     public setExperience(experience: number, experienceToNextLevel: number): void {
         this.experienceText.text = `XP: ${experience} / ${experienceToNextLevel}`;
+        const fraction = Math.max(0, Math.min(1, experience / Math.max(1, experienceToNextLevel)));
+        this.experienceBar.clear()
+            .roundRect(0, 0, 190, 9, 3).fill(0x253047)
+            .roundRect(0, 0, 190 * fraction, 9, 3).fill(0x4595f5);
     }
 
     public setCombatStats(attack: number, defense: number): void {
