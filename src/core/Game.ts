@@ -379,6 +379,7 @@ export class Game {
         if (monster) {
             const healthBefore = monster.health;
             const killed = this.playerCombatSystem.attack(this.player, monster, this.depth);
+            if (monster.health !== healthBefore || killed) this.playerRenderer.playAttack();
             if (monster.health !== healthBefore || killed) {
                 if (monster.health < healthBefore) this.monsterRenderers.showHit(monster, this.player.x, this.player.y);
             }

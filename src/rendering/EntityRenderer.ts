@@ -20,6 +20,9 @@ export class EntityRenderer extends Container {
     private spritePath?: string;
     private readonly isPlayerSprite: boolean;
     private walkFrame = -1;
+    private attackElapsedMs = 0;
+    private readonly attackDurationMs = 300;
+    private readonly attackTextures: Partial<Record<Direction, import("pixi.js").Texture[]>> = {};
     private readonly walkTextures: Partial<Record<Direction, import("pixi.js").Texture[]>> = {};
 
     constructor(
@@ -35,6 +38,9 @@ export class EntityRenderer extends Container {
             for (const direction of ["down", "left", "right", "up"] as Direction[]) {
                 this.walkTextures[direction] = Array.from({ length: 6 }, (_, i) =>
                     Assets.get(`assets/sprites/player-walk/${direction}-${i}.png`)
+                );
+                this.attackTextures[direction] = Array.from({ length: 6 }, (_, i) =>
+                    Assets.get(`assets/sprites/player-attack/${direction}-${i}.png`)
                 );
             }
         }
@@ -84,7 +90,32 @@ export class EntityRenderer extends Container {
         this.moveDurationMs = durationMs;
     }
 
+    public playAttack(): void {
+        if (!this.isPlayerSprite) return;
+        this.attackElapsedMs = 0.001;
+        this.updateAttackTexture();
+    }
+
+    private updateAttackTexture(): void {
+        if (!this.sprite || this.attackElapsedMs <= 0) return;
+        const frames = this.attackTextures[this.direction];
+        if (!frames?.length) return;
+        const index = Math.min(frames.length - 1, Math.floor(this.attackElapsedMs / this.attackDurationMs * frames.length));
+        this.sprite.texture = frames[index];
+        this.sprite.width = TILE_SIZE * 2;
+        this.sprite.height = 48;
+    }
+
     public updateTween(deltaMs: number): void {
+        if (this.attackElapsedMs > 0) {
+            this.attackElapsedMs += deltaMs;
+            if (this.attackElapsedMs >= this.attackDurationMs) {
+                this.attackElapsedMs = 0;
+                this.walkFrame = -2;
+            } else {
+                this.updateAttackTexture();
+            }
+        }
         if (this.moveDurationMs <= 0) {
             this.updateWalkFrame(-1);
             return;
@@ -101,7 +132,7 @@ export class EntityRenderer extends Container {
     }
 
     private updateWalkFrame(frame: number): void {
-        if (!this.isPlayerSprite || !this.sprite || this.walkFrame === frame) return;
+        if (!this.isPlayerSprite || !this.sprite || this.walkFrame === frame || this.attackElapsedMs > 0) return;
         this.walkFrame = frame;
         const textures = this.walkTextures[this.direction];
         if (!textures?.length) return;
@@ -159,7 +190,8 @@ export class EntityRenderer extends Container {
         if (this.isPlayerSprite) {
             this.direction = direction;
             this.walkFrame = -2; // Force texture update on direction changes.
-            this.updateWalkFrame(this.moveDurationMs > 0 ? 0 : -1);
+            if (this.attackElapsedMs > 0) this.updateAttackTexture();
+            else this.updateWalkFrame(this.moveDurationMs > 0 ? 0 : -1);
             return;
         }
 

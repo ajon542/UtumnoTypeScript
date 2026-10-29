@@ -18,7 +18,10 @@ async function main(): Promise<void> {
     const walkingFrames = ["down", "left", "right", "up"].flatMap(direction =>
         Array.from({ length: 6 }, (_, i) => `assets/sprites/player-walk/${direction}-${i}.png`)
     );
-    await Assets.load([...walkingFrames,
+    const attackFrames = ["down", "left", "right", "up"].flatMap(direction =>
+        Array.from({ length: 6 }, (_, i) => `assets/sprites/player-attack/${direction}-${i}.png`)
+    );
+    await Assets.load([...walkingFrames, ...attackFrames,
         "assets/sprites/player.png",
         "assets/tiles/floor.png",
         "assets/tiles/corridor.png",
