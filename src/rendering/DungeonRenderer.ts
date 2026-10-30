@@ -83,9 +83,14 @@ export class DungeonRenderer extends Container {
 
     private createTiles(): void {
         const floorTexture = Assets.get("assets/tiles/floor.png");
-        const corridorTexture = Assets.get("assets/tiles/corridor.png");
         // Brick masonry texture; floor contact shadows provide depth without outlines.
         const wallTexture = Assets.get("assets/tiles/wall-edge-0.png");
+        // 8x8-tile weathering fields. Neighbouring room tiles sample adjacent
+        // pieces of the same field, so cracks and discoloration cross grout.
+        const weather = Array.from({ length: 4 }, (_, group) =>
+            Array.from({ length: 64 }, (_, i) =>
+                Assets.get(`assets/tiles/weather-${group}-${i}.png`)));
+
 
         for (let y = 0; y < this.level.height; y++) {
             for (let x = 0; x < this.level.width; x++) {
@@ -115,7 +120,7 @@ export class DungeonRenderer extends Container {
                     case TileType.Floor:
                     case TileType.StairsUp:
                     case TileType.StairsDown:
-                        texture = isRoom ? floorTexture : corridorTexture;
+                        texture = floorTexture;
                         break;
 
                     case TileType.Wall: {
@@ -142,6 +147,22 @@ export class DungeonRenderer extends Container {
                 sprite.height = TILE_SIZE;
 
                 container.addChild(sprite);
+
+                if (tile.type === TileType.Floor ||
+                    tile.type === TileType.StairsUp || tile.type === TileType.StairsDown) {
+                    // Choose one field per 8x8 tile region, with continuous
+                    // artwork inside each region. Stable across redraws.
+                    const rx = Math.floor(x / 8);
+                    const ry = Math.floor(y / 8);
+                    const group = ((Math.imul(rx, 73856093) ^
+                        Math.imul(ry, 19349663)) >>> 0) % 4;
+                    const part = ((y % 8) * 8) + (x % 8);
+                    const overlay = new Sprite(weather[group][part]);
+                    overlay.width = TILE_SIZE;
+                    overlay.height = TILE_SIZE;
+                    container.addChild(overlay);
+                }
+
 
                 // A small silhouette bevel only at masonry corners facing the
                 // black void. Do not touch floor-facing corners or internal joins.
