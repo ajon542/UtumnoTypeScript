@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Text } from "pixi.js";
+import { Application, Container, Graphics } from "pixi.js";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { ShopSystem } from "../systems/ShopSystem";
@@ -63,8 +63,9 @@ export class Game {
     private readonly shopSystem = new ShopSystem(this.townGenerator, this.hud);
     private readonly entrancePrompt = new Container();
     private readonly entrancePromptBackground = new Graphics();
-    private readonly entrancePromptKey = new Text({ text: "E", style: { fill: 0xffe5a5, fontSize: 11, fontWeight: "bold" } });
-    private readonly entrancePromptLabel = new Text({ text: "", style: { fill: 0xf4e2b8, fontSize: 11 } });
+    private readonly entrancePromptKey = new Graphics();
+    private readonly entrancePromptLabel = new Graphics();
+    private entrancePromptShopName = "";
     private entrancePromptOpacity = 0;
     private returnPortalDepth: number | null = null;
     private combatTarget: Monster | null = null;
@@ -187,6 +188,7 @@ export class Game {
         this.playerRenderer.zIndex = this.player.y;
         this.world.addChild(this.dungeonRenderer);
         this.world.addChild(this.playerRenderer);
+        this.entrancePromptShopName = "";
         this.entrancePrompt.removeChildren();
         this.entrancePrompt.addChild(this.entrancePromptBackground, this.entrancePromptKey, this.entrancePromptLabel);
         this.entrancePrompt.position.set(8, -53);
@@ -460,6 +462,52 @@ export class Game {
         this.checkReturnPortal();
     }
 
+    // Tiny built-in 5x7 bitmap lettering. Graphics pixels stay crisp at integer scale.
+    private static readonly promptGlyphs: Record<string, string[]> = {
+        "A": ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+        "B": ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+        "C": ['01111', '10000', '10000', '10000', '10000', '10000', '01111'],
+        "D": ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+        "E": ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+        "F": ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
+        "G": ['01111', '10000', '10000', '10111', '10001', '10001', '01111'],
+        "H": ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
+        "I": ['11111', '00100', '00100', '00100', '00100', '00100', '11111'],
+        "J": ['00111', '00010', '00010', '00010', '10010', '10010', '01100'],
+        "K": ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+        "L": ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+        "M": ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
+        "N": ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
+        "O": ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+        "P": ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+        "Q": ['01110', '10001', '10001', '10001', '10101', '10010', '01101'],
+        "R": ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+        "S": ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+        "T": ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+        "U": ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
+        "V": ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
+        "W": ['10001', '10001', '10001', '10101', '10101', '10101', '01010'],
+        "X": ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+        "Y": ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+        "Z": ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
+        " ": ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
+    };
+
+    private drawPromptLetters(target: Graphics, value: string, color: number): number {
+        target.clear();
+        const letters = value.toUpperCase();
+        for (let i = 0; i < letters.length; i++) {
+            const rows = Game.promptGlyphs[letters[i]] ?? Game.promptGlyphs[" "];
+            for (let y = 0; y < 7; y++) {
+                for (let x = 0; x < 5; x++) {
+                    if (rows[y][x] === "1") target.rect(i * 6 + x, y, 1, 1);
+                }
+            }
+        }
+        target.fill(color);
+        return letters.length * 6 - 1;
+    }
+
     private updateStairPrompt(): void {
         const tile = this.level.getTile(this.player.x, this.player.y);
         const transition = getStairTransition(tile?.type, this.depth);
@@ -472,20 +520,23 @@ export class Game {
             ? this.shopSystem.nearbyShop(this.player) : null;
         this.entrancePrompt.visible = shop !== null;
         if (!shop) return;
-        this.entrancePromptLabel.text = `Enter ${shop.name}`;
-        const labelWidth = this.entrancePromptLabel.width;
-        const totalWidth = Math.ceil(labelWidth + 37);
+        if (shop.name === this.entrancePromptShopName) return;
+        this.entrancePromptShopName = shop.name;
+        const labelWidth = this.drawPromptLetters(this.entrancePromptLabel, `Enter ${shop.name}`, 0xf3e1b8);
+        this.drawPromptLetters(this.entrancePromptKey, "E", 0xffe5a5);
+        const totalWidth = labelWidth + 35;
+        const left = -Math.round(totalWidth / 2);
         this.entrancePromptBackground.clear()
-            .roundRect(-totalWidth / 2, -13, totalWidth, 27, 4)
-            .fill({ color: 0x211b18, alpha: 0.91 })
-            .roundRect(-totalWidth / 2 + 1, -12, totalWidth - 2, 25, 3)
-            .stroke({ color: 0xb58b50, width: 1, alpha: 0.9 })
-            .roundRect(-totalWidth / 2 + 6, -8, 19, 18, 3)
+            .roundRect(left, -9, totalWidth, 19, 2)
+            .fill({ color: 0x211b18, alpha: 0.9 })
+            .roundRect(left + 0.5, -8.5, totalWidth - 1, 18, 2)
+            .stroke({ color: 0x977547, width: 1, alpha: 0.95 })
+            .roundRect(left + 4, -6, 15, 13, 2)
             .fill(0x51402d)
-            .roundRect(-totalWidth / 2 + 6, -8, 19, 18, 3)
-            .stroke({ color: 0xc09b5c, width: 1 });
-        this.entrancePromptKey.position.set(-totalWidth / 2 + 12, -6);
-        this.entrancePromptLabel.position.set(-totalWidth / 2 + 31, -6);
+            .roundRect(left + 4.5, -5.5, 14, 12, 1)
+            .stroke({ color: 0xb8965e, width: 1 });
+        this.entrancePromptKey.position.set(left + 9, -3);
+        this.entrancePromptLabel.position.set(left + 25, -3);
     }
 
     private checkStairs(): boolean {
