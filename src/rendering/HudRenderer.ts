@@ -74,6 +74,10 @@ export class HudRenderer extends Container {
         )).then(textures => {
             this.inventoryHeroFrames = textures;
             if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor);
+                if (this.shopWindow.visible && this.currentShop) {
+                    this.updateShop(this.currentShop, this.currentGold, this.currentItems,
+                        this.currentMode, this.currentWeapon, this.currentArmor);
+                }
         }).catch(() => {});
         for (const [kind, file] of [["weapon", "sword"], ["armor", "armor"], ["heal", "potion"], ["scroll", "scroll"]] as const) {
             void Assets.load<Texture>(`assets/items/${file}.png`).then(texture => {
@@ -452,8 +456,22 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 g.roundRect(3, 3, tileW - 6, tileH - 6, 4).stroke({ color: 0xffdc7a, width: 3 });
             }
             this.shopWindow.addChild(g);
-            const icon = item.type === ItemType.Weapon ? "⚔" : item.type === ItemType.Armor ? "▣" : item.effect === ConsumableEffect.Heal ? "♥" : "✦";
-            this.drawLabel(icon, x + tileW / 2, y + 7, 24, item.effect === ConsumableEffect.Heal ? 0xf05e66 : 0xf5c776, true);
+            const kind = item.type === ItemType.Weapon ? "weapon" : item.type === ItemType.Armor ? "armor"
+                : item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
+            const iconTexture = this.itemIconCache.get(kind);
+            if (iconTexture) {
+                const iconSprite = new Sprite(iconTexture);
+                iconSprite.anchor.set(0.5);
+                iconSprite.position.set(x + tileW / 2, y + 19);
+                const iconSize = 29;
+                const fit = Math.min(iconSize / iconTexture.width, iconSize / iconTexture.height);
+                iconSprite.scale.set(fit);
+                iconSprite.eventMode = "none";
+                this.shopWindow.addChild(iconSprite);
+            } else {
+                const fallback = kind === "weapon" ? "⚔" : kind === "armor" ? "▣" : kind === "heal" ? "♥" : "✦";
+                this.drawLabel(fallback, x + tileW / 2, y + 7, 24, 0xf5c776, true);
+            }
             this.drawLabel(item.name.length > 18 ? item.name.slice(0, 17) + "…" : item.name, x + tileW / 2, y + 32, 12, 0xffe6bf, true);
             this.drawLabel(equipped ? "EQUIPPED" : `${mode === "buy" ? item.value : item.sellValue} gold`, x + tileW / 2, y + 47, 12, equipped ? 0xf08e80 : 0xffd35c, true);
         });
