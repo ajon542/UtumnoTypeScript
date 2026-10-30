@@ -143,6 +143,9 @@ export class DungeonRenderer extends Container {
 
         // Town-only welcoming shop lighting and signposted routes. Dungeon visuals stay untouched.
         const town = this.level.depth === 0;
+        // The outdoor town is lit by the same warm lamps, with naturally darker
+        // unlit earth; no changes to dungeon lighting or gameplay.
+
         const shops = town ? [
             { x: 10, y: 9, kind: "weapons" },
             { x: 30, y: 9, kind: "armour" },
@@ -150,6 +153,11 @@ export class DungeonRenderer extends Container {
             { x: 30, y: 22, kind: "alchemy" },
         ] : [];
         const pathTiles = new Set<string>();
+        const townTerrain = town ? {
+            grass: Array.from({length: 64}, (_, i) => Assets.get(`assets/town/organic-${i}.png`)),
+            dirt: Array.from({length: 12}, (_, i) => Assets.get(`assets/town/dirt-${i}.png`)),
+            cobble: Array.from({length: 12}, (_, i) => Assets.get(`assets/town/cobble-${i}.png`)),
+        } : null;
         const lamps: Array<{ x: number; y: number }> = [];
         if (town) {
             // Stone paths turn around the central square, never crossing building footprints.
@@ -235,11 +243,46 @@ export class DungeonRenderer extends Container {
                     }
                 }
 
+                // Outside, the town uses living ground instead of dungeon flagstones.
+                // Keep the route readable: cobbles on paths, soft dirt shoulders,
+                // grass and earth elsewhere. All variants are deterministic.
+                const townGround = town && townTerrain && (
+                    tile.type === TileType.Floor || tile.type === TileType.StairsUp || tile.type === TileType.StairsDown);
+                if (townGround) {
+                    const h = (Math.imul(x + 71, 73856093) ^ Math.imul(y + 17, 19349663)) >>> 0;
+                    const onPath = pathTiles.has(`${x},${y}`);
+                    const nearPath = !onPath && [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[-1,1],[1,-1]]
+                        .some(([dx,dy]) => pathTiles.has(`${x+dx},${y+dy}`));
+                    // One continuous 8x8-tile weathering field: dirt is painted
+                    // within the grass texture, never selected as whole square tiles.
+                    // Adjacent tiles sample matching edges of the same field.
+                    // Continuous organic grass under every path: the cobbles are a
+                    // transparent, neighbor-aware overlay, not hard-edged floor tiles.
+                    texture = townTerrain.grass[((y & 7) * 8) + (x & 7)];
+                }
                 const sprite = new Sprite(texture);
                 sprite.width = TILE_SIZE;
                 sprite.height = TILE_SIZE;
 
                 container.addChild(sprite);
+                if (townGround) {
+                    // Each 3x3 path neighborhood selects a pre-rendered 32px
+                    // weathered edge. The overlay contains partial cobbles that
+                    // dissolve into the grass across tile boundaries.
+                    const offsets = [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+                    let neighbors = 0;
+                    for (let i = 0; i < offsets.length; i++) {
+                        const [dx, dy] = offsets[i];
+                        if (pathTiles.has(`${x + dx},${y + dy}`)) neighbors |= 1 << i;
+                    }
+                    const maskId = neighbors + (pathTiles.has(`${x},${y}`) ? 256 : 0);
+                    if (maskId !== 0) {
+                        const pathOverlay = new Sprite(Assets.get(`assets/town/path-blend-${maskId}.png`));
+                        pathOverlay.width = TILE_SIZE;
+                        pathOverlay.height = TILE_SIZE;
+                        container.addChild(pathOverlay);
+                    }
+                }
                 if (tile.type === TileType.Floor ||
                     tile.type === TileType.StairsUp || tile.type === TileType.StairsDown) {
                     // Choose one field per 8x8 tile region, with continuous
@@ -252,19 +295,23 @@ export class DungeonRenderer extends Container {
                     const overlay = new Sprite(weather[group][part]);
                     overlay.width = TILE_SIZE;
                     overlay.height = TILE_SIZE;
-                    container.addChild(overlay);
+                    if (!town) container.addChild(overlay);
                 }
 
 
-                if (town && tile.type === TileType.Floor && pathTiles.has(`${x},${y}`)) {
-                    // Worn, gently warmer flagstones; original weathering stays visible.
-                    const path = new Graphics();
-                    path.rect(0, 0, TILE_SIZE, TILE_SIZE).fill({ color: 0xb4a17f, alpha: 0.14 });
-                    const hash = (Math.imul(x + 7, 73856093) ^ Math.imul(y + 13, 19349663)) >>> 0;
-                    if (hash % 5 === 0) {
-                        path.rect(3, 3, TILE_SIZE - 6, 1).fill({ color: 0xe2cda2, alpha: 0.12 });
+                // A few native-resolution grass tufts soften cobble-to-earth borders.
+                // Never cover the stair tile or the shop entrance interaction.
+                if (townGround && tile.type === TileType.Floor && !pathTiles.has(`${x},${y}`)) {
+                    const h = (Math.imul(x + 3, 2654435761) ^ Math.imul(y + 9, 2246822519)) >>> 0;
+                    if (h % 13 === 0) {
+                        const weeds = new Graphics();
+                        const wx = 3 + h % 10;
+                        const wy = 7 + (h >>> 4) % 7;
+                        weeds.moveTo(wx, wy + 3).lineTo(wx - 2, wy - 1)
+                            .moveTo(wx, wy + 3).lineTo(wx + 2, wy - 2)
+                            .stroke({ color: 0x718a42, alpha: 0.68, width: 0.8 });
+                        container.addChild(weeds);
                     }
-                    container.addChild(path);
                 }
 
                 // Warm torch lighting: wider, gently fading amber pools.
@@ -415,6 +462,13 @@ export class DungeonRenderer extends Container {
             for (let i = 0; i < sites.length; i++) {
                 const site = sites[i];
                 const kind = kinds[i];
+                // A broken-edged cobblestone apron joins the painted storefront
+                // pavement to the town's existing stone and pathway tiles.
+                const apron = new Sprite(Assets.get("assets/town/stone-apron.png"));
+                apron.position.set(site.x * TILE_SIZE - 25, site.y * TILE_SIZE + 5.4 * TILE_SIZE);
+                apron.width = 10 * TILE_SIZE + 50;
+                apron.height = 3.2 * TILE_SIZE;
+                this.addChild(apron);
                 const building = new Sprite(Assets.get(`assets/town/${kind}-storefront.png`));
                 // Match the existing 10-tile-wide building footprint; illustration includes
                 // roof, sign, windows, doorway, and exterior goods as a single coherent sprite.
