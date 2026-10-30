@@ -3,6 +3,7 @@ import {
     Assets
  } from "pixi.js";
 import { Game } from "./core/Game";
+declare const __UTUMNO_DEV__: boolean;
 
 async function main(): Promise<void> {
     const app = new Application();
@@ -462,7 +463,13 @@ async function main(): Promise<void> {
         "assets/sprites/loot-bag.png",
         "assets/sprites/treasure-chest.png",
     ]);
-    new Game(app);
+    const game = new Game(app);
+    if (__UTUMNO_DEV__) {
+        // The only development-toolkit integration point. Excluded from production bundles.
+        void import("./debug/attachDeveloperToolkit").then(({ attachDeveloperToolkit }) => {
+            attachDeveloperToolkit(game, app);
+        });
+    }
 }
 
 main();

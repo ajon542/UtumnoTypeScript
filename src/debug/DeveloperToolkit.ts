@@ -68,6 +68,7 @@ export class DeveloperToolkit {
         this.root.append(panel);
         document.body.append(this.root);
     }
+    public destroy(): void { this.root.remove(); }
     public toggle(): void {
         this.isOpen = !this.isOpen;
         this.root.style.display = this.isOpen ? "flex" : "none";
