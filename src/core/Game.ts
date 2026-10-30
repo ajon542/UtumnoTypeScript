@@ -78,11 +78,11 @@ export class Game {
         this.app.stage.addChild(this.hud);
         this.hud.onInventoryAction = (key: string) => this.handleKeyDown(new KeyboardEvent("keydown", { key }));
         this.hud.onEquipmentUnequip = slot => {
-            const item = slot === "weapon" ? this.player.equippedWeapon : this.player.equippedArmor;
+            const item = slot === "weapon" ? this.player.equippedWeapon : this.player.getEquippedArmor(slot);
             if (!item) return;
             this.player.unequipItem(item);
             this.updateHud();
-            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
+            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
         };
         this.input = new InputSystem(
             this.app,
@@ -306,7 +306,7 @@ export class Game {
                 this.player.inventory,
                 this.player.equippedWeapon,
                 this.player.equippedArmor
-            );
+            , this.player.equippedArmorSlots);
             return;
         }
         if (this.hud.isInventoryOpen) {
@@ -320,7 +320,7 @@ export class Game {
                     this.player.inventory,
                     this.player.equippedWeapon,
                     this.player.equippedArmor
-                );
+                , this.player.equippedArmorSlots);
                 return;
             }
             if (event.key.toLowerCase() === "d") {
@@ -329,7 +329,7 @@ export class Game {
                     this.player.inventory,
                     this.player.equippedWeapon,
                     this.player.equippedArmor
-                );
+                , this.player.equippedArmorSlots);
                 return;
             }
             if (/^[1-9]$/.test(event.key)) {
@@ -354,7 +354,7 @@ export class Game {
                     }
                 } else if (
                     this.player.equippedWeapon === item ||
-                    this.player.equippedArmor === item
+                    this.player.isEquipped(item)
                 ) {
                     this.player.unequipItem(item);
                 } else {
@@ -365,7 +365,7 @@ export class Game {
                     this.player.inventory,
                     this.player.equippedWeapon,
                     this.player.equippedArmor
-                );
+                , this.player.equippedArmorSlots);
                 return;
             }
             return;
@@ -426,7 +426,7 @@ export class Game {
         if (chest) {
             const loot = this.treasureChestSystem.open(chest, this.player, this.depth);
             this.hud.showLootNotification(loot.gold, loot.items);
-            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
+            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
             this.updateHud();
             return;
         }
@@ -442,7 +442,7 @@ export class Game {
         const loot = this.groundItemSystem.pickup(this.player, this.depth);
         if (loot) {
             this.hud.showLootNotification(loot.gold, loot.items);
-            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
+            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
             this.updateHud();
         }
         if (this.depth > 0) {

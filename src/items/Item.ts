@@ -1,4 +1,5 @@
 
+import { EquipmentSlot } from "./EquipmentSlot";
 import { DiceRoll } from "../core/DiceRoll";
 import { DiceSystem } from "../systems/DiceSystem";
 import { WEAPON_DEFINITIONS } from "../data/WeaponConfig";
@@ -21,6 +22,8 @@ export interface ItemOptions {
     damage?: DiceRoll;
     defense?: number;
     strength?: number;
+    equipmentSlot?: EquipmentSlot;
+    visualId?: string;
 }
 
 export class Item {
@@ -33,6 +36,8 @@ export class Item {
     public readonly damage?: DiceRoll;
     public readonly defense: number;
     public readonly strength: number;
+    public readonly equipmentSlot?: EquipmentSlot;
+    public readonly visualId?: string;
 
     constructor(
         name: string,
@@ -46,6 +51,9 @@ export class Item {
         this.damage = options.damage;
         this.defense = options.defense ?? 0;
         this.strength = options.strength ?? 0;
+        // Existing whole-outfit armour is treated as chest armour during migration.
+        this.equipmentSlot = options.equipmentSlot ?? (type === ItemType.Armor ? EquipmentSlot.Chest : type === ItemType.Weapon ? EquipmentSlot.MainHand : undefined);
+        this.visualId = options.visualId;
     }
 
     public get value(): number {

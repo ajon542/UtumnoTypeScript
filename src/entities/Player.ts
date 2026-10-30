@@ -1,3 +1,4 @@
+import { ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
 import { Entity } from "./Entity";
 import { Item, ItemType } from "../items/Item";
 import {
@@ -21,7 +22,25 @@ export class Player extends Entity {
     private regenerationTimer = 0;
     public readonly inventory: Item[] = [];
     public equippedWeapon?: Item;
-    public equippedArmor?: Item;
+    /** Independent armour slots; more equipment categories can be added later. */
+    public readonly equippedArmorSlots: Partial<Record<ArmorSlot, Item>> = {};
+
+    /** Temporary compatibility accessor for the existing single-armour HUD. */
+    public get equippedArmor(): Item | undefined {
+        return this.equippedArmorSlots[EquipmentSlot.Chest];
+    }
+    public set equippedArmor(item: Item | undefined) {
+        if (item) this.equippedArmorSlots[EquipmentSlot.Chest] = item;
+        else delete this.equippedArmorSlots[EquipmentSlot.Chest];
+    }
+
+    public getEquippedArmor(slot: ArmorSlot): Item | undefined {
+        return this.equippedArmorSlots[slot];
+    }
+
+    public isEquipped(item: Item): boolean {
+        return this.equippedWeapon === item || ARMOR_SLOTS.some(slot => this.equippedArmorSlots[slot] === item);
+    }
 
     constructor(
         x: number,
@@ -133,8 +152,8 @@ export class Player extends Entity {
             this.equippedWeapon = undefined;
         }
 
-        if (this.equippedArmor === item) {
-            this.equippedArmor = undefined;
+        for (const slot of ARMOR_SLOTS) {
+            if (this.equippedArmorSlots[slot] === item) delete this.equippedArmorSlots[slot];
         }
 
         return true;
@@ -144,20 +163,29 @@ export class Player extends Entity {
         const index = this.inventory.indexOf(item);
         if (index < 0) return;
         if (item.type === ItemType.Weapon) {
-            if (this.equippedWeapon) this.inventory.push(this.equippedWeapon);
+            const previous = this.equippedWeapon;
             this.inventory.splice(index, 1);
+            if (previous) this.inventory.push(previous);
             this.equippedWeapon = item;
         } else if (item.type === ItemType.Armor) {
-            if (this.equippedArmor) this.inventory.push(this.equippedArmor);
+            const slot = item.equipmentSlot;
+            if (!slot || !ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
+            const armorSlot = slot as ArmorSlot;
+            const previous = this.equippedArmorSlots[armorSlot];
             this.inventory.splice(index, 1);
-            this.equippedArmor = item;
+            if (previous) this.inventory.push(previous);
+            this.equippedArmorSlots[armorSlot] = item;
         }
     }
 
     public unequipItem(item: Item): void {
-        if (this.equippedWeapon === item) this.equippedWeapon = undefined;
-        else if (this.equippedArmor === item) this.equippedArmor = undefined;
-        else return;
+        if (this.equippedWeapon === item) {
+            this.equippedWeapon = undefined;
+        } else {
+            const slot = ARMOR_SLOTS.find(slot => this.equippedArmorSlots[slot] === item);
+            if (!slot) return;
+            delete this.equippedArmorSlots[slot];
+        }
         this.inventory.push(item);
     }
 
@@ -167,7 +195,10 @@ export class Player extends Entity {
             const current = this.equippedWeapon?.damage ? DiceSystem.average(this.equippedWeapon.damage) : 0;
             if (!this.equippedWeapon || damage > current) this.equipItem(item);
         } else if (item.type === ItemType.Armor) {
-            if (!this.equippedArmor || item.defense > this.equippedArmor.defense) this.equipItem(item);
+            const slot = item.equipmentSlot;
+            if (!slot || !ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
+            const current = this.equippedArmorSlots[slot as ArmorSlot];
+            if (!current || item.defense > current.defense) this.equipItem(item);
         }
     }
 
@@ -176,7 +207,7 @@ export class Player extends Entity {
     }
 
     public get defensePower(): number {
-        return this.equippedArmor?.defense ?? 0;
+        return ARMOR_SLOTS.reduce((total, slot) => total + (this.equippedArmorSlots[slot]?.defense ?? 0), 0);
     }
 
     private levelUp(): void {

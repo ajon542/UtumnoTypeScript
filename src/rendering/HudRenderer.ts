@@ -1,3 +1,4 @@
+import { ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
 import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
@@ -15,9 +16,28 @@ export class HudRenderer extends Container {
     private readonly inventoryWindow = new Container();
     private readonly inventoryBackdrop = new Graphics();
     private selectedInventoryIndex = 0;
-    private selectedEquipment: "weapon" | "armor" | null = null;
-    public onEquipmentUnequip?: (slot: "weapon" | "armor") => void;
+    private selectedEquipment: "weapon" | ArmorSlot | null = null;
+    public onEquipmentUnequip?: (slot: "weapon" | ArmorSlot) => void;
     private readonly itemIconCache = new Map<string, Texture>();
+
+    /** Equipment artwork is keyed by slot and material, never by a complete outfit. */
+    private itemIconKey(item: Item): string {
+        if (item.type !== ItemType.Armor) {
+            return item.type === ItemType.Weapon ? "weapon"
+                : item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
+        }
+        const slot = item.equipmentSlot ?? EquipmentSlot.Chest;
+        const material = /steel|mithril|adamant/i.test(item.name) ? "steel"
+            : /iron|metal|rusty/i.test(item.name) ? "iron"
+            : /chain|mail/i.test(item.name) ? "chainmail"
+            : /leather/i.test(item.name) ? "leather" : "cloth";
+        return `equipment/${slot}-${material}`;
+    }
+
+    private iconTextureFor(item: Item): Texture | undefined {
+        const key = this.itemIconKey(item);
+        return this.itemIconCache.get(key) ?? (item.type === ItemType.Armor ? this.itemIconCache.get("armor") : undefined);
+    }
     public onInventoryAction?: (key: string) => void;
     private inventoryHeroFrames: Texture[] = [];
     private readonly attackText: Text;
@@ -73,7 +93,7 @@ export class HudRenderer extends Container {
             Assets.load<Texture>(`assets/sprites/player-walk/down-${i}.png`)
         )).then(textures => {
             this.inventoryHeroFrames = textures;
-            if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor);
+            if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
                 if (this.shopWindow.visible && this.currentShop) {
                     this.updateShop(this.currentShop, this.currentGold, this.currentItems,
                         this.currentMode, this.currentWeapon, this.currentArmor);
@@ -82,8 +102,21 @@ export class HudRenderer extends Container {
         for (const [kind, file] of [["weapon", "sword"], ["armor", "armor"], ["heal", "potion"], ["scroll", "scroll"]] as const) {
             void Assets.load<Texture>(`assets/items/${file}.png`).then(texture => {
                 this.itemIconCache.set(kind, texture);
-                if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor);
+                if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
             }).catch(() => {});
+        }
+        for (const slot of ARMOR_SLOTS) {
+            for (const material of ["cloth", "leather", "chainmail", "iron", "steel"]) {
+                const key = `equipment/${slot}-${material}`;
+                void Assets.load<Texture>(`assets/items/${key}.png`).then(texture => {
+                    this.itemIconCache.set(key, texture);
+                    if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
+                    if (this.shopWindow.visible && this.currentShop) {
+                        this.updateShop(this.currentShop, this.currentGold, this.currentItems,
+                            this.currentMode, this.currentWeapon, this.currentArmor);
+                    }
+                }).catch(() => {});
+            }
         }
         this.shopText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20, lineHeight: 30 } });
         this.shopText.visible = false;
@@ -178,16 +211,17 @@ export class HudRenderer extends Container {
     private lastInventoryItems: Item[] = [];
     private lastInventoryWeapon?: Item;
     private lastInventoryArmor?: Item;
+    private lastArmorSlots: Partial<Record<ArmorSlot, Item>> = {};
 
     public get isInventoryOpen(): boolean { return this.inventoryWindow.visible; }
 
-    public toggleInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
+    public toggleInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = this.lastArmorSlots): void {
         if (this.isInventoryOpen) { this.hideInventory(); return; }
         this.inventoryWindow.visible = true;
         this.inventoryPage = 0;
         this.selectedInventoryIndex = 0;
         this.selectedEquipment = null;
-        this.updateInventory(items, equippedWeapon, equippedArmor);
+        this.updateInventory(items, equippedWeapon, equippedArmor, armorSlots);
     }
 
     public hideInventory(): void {
@@ -198,13 +232,13 @@ export class HudRenderer extends Container {
         this.droppingItem = false;
     }
 
-    public changeInventoryPage(change: number, items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
+    public changeInventoryPage(change: number, items: Item[], equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = this.lastArmorSlots): void {
         if (!this.isInventoryOpen) return;
         const maxPage = Math.max(0, Math.ceil(items.length / 9) - 1);
         this.inventoryPage = Math.max(0, Math.min(maxPage, this.inventoryPage + change));
         this.selectedInventoryIndex = this.inventoryPage * 9;
         this.selectedEquipment = null;
-        this.updateInventory(items, equippedWeapon, equippedArmor);
+        this.updateInventory(items, equippedWeapon, equippedArmor, armorSlots);
     }
 
     private invText(value: string, x: number, y: number, size = 16, color = 0xf1d4a0, center = false): void {
@@ -225,7 +259,7 @@ export class HudRenderer extends Container {
     private invIcon(item: Item, x: number, y: number, size: number): void {
         const kind = item.type === ItemType.Weapon ? "weapon" : item.type === ItemType.Armor ? "armor"
             : item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
-        const texture = this.itemIconCache.get(kind);
+        const texture = this.iconTextureFor(item);
         if (!texture) { this.invText(kind === "weapon" ? "⚔" : kind === "armor" ? "▣" : kind === "heal" ? "♥" : "✦", x, y - size / 2, size * .65, 0xe3bb73, true); return; }
         const sprite = new Sprite(texture);
         sprite.anchor.set(0.5);
@@ -236,11 +270,12 @@ export class HudRenderer extends Container {
         this.inventoryWindow.addChild(sprite);
     }
 
-    public updateInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
+    public updateInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = this.lastArmorSlots): void {
         if (!this.isInventoryOpen) return;
         this.lastInventoryItems = items;
         this.lastInventoryWeapon = equippedWeapon;
         this.lastInventoryArmor = equippedArmor;
+        this.lastArmorSlots = armorSlots;
         const w = 790, h = 525;
         const scale = Math.min(1, (this.shopScreenWidth - 24) / w, (this.shopScreenHeight - 24) / h);
         this.inventoryWindow.scale.set(scale);
@@ -273,9 +308,13 @@ export class HudRenderer extends Container {
             hero.position.set(183, 248);
             this.inventoryWindow.addChild(hero);
         } else this.invText("ADVENTURER", 183, 235, 15, 0xc5a87e, true);
-        const equipment = [
-            { item: equippedArmor, x: 37, y: 156, symbol: "▣", label: "ARMOUR" },
-            { item: equippedWeapon, x: 273, y: 156, symbol: "⚔", label: "WEAPON" }
+        const equipment: { item?: Item; x: number; y: number; symbol: string; label: string; slot: "weapon" | ArmorSlot }[] = [
+            { item: armorSlots[EquipmentSlot.Head], x: 37, y: 136, symbol: "H", label: "HEAD", slot: EquipmentSlot.Head },
+            { item: armorSlots[EquipmentSlot.Chest] ?? equippedArmor, x: 37, y: 221, symbol: "C", label: "CHEST", slot: EquipmentSlot.Chest },
+            { item: armorSlots[EquipmentSlot.Hands], x: 37, y: 306, symbol: "G", label: "HANDS", slot: EquipmentSlot.Hands },
+            { item: armorSlots[EquipmentSlot.Legs], x: 273, y: 221, symbol: "L", label: "LEGS", slot: EquipmentSlot.Legs },
+            { item: armorSlots[EquipmentSlot.Feet], x: 273, y: 306, symbol: "B", label: "BOOTS", slot: EquipmentSlot.Feet },
+            { item: equippedWeapon, x: 273, y: 136, symbol: "⚔", label: "WEAPON", slot: "weapon" }
         ];
         for (const e of equipment) {
             const g = new Graphics().roundRect(e.x, e.y, 64, 66, 4).fill(0x172025)
@@ -283,16 +322,17 @@ export class HudRenderer extends Container {
             g.eventMode = "static"; g.cursor = "pointer";
             g.on("pointertap", () => {
                 if (!e.item) return;
-                this.selectedEquipment = e.item.type === ItemType.Armor ? "armor" : "weapon";
-                this.updateInventory(items, equippedWeapon, equippedArmor);
+                this.selectedEquipment = e.slot;
+                this.updateInventory(items, equippedWeapon, equippedArmor, armorSlots);
             });
             this.inventoryWindow.addChild(g);
             if (e.item) {
                 this.invIcon(e.item, e.x + 32, e.y + 33, 46);
                 const indicator = new Graphics().roundRect(e.x + 3, e.y + 3, 58, 60, 3)
-                    .stroke({ color: 0xffd36b, width: this.selectedEquipment === (e.item.type === ItemType.Armor ? "armor" : "weapon") ? 3 : 1 });
+                    .stroke({ color: 0xffd36b, width: this.selectedEquipment === e.slot ? 3 : 1 });
                 this.inventoryWindow.addChild(indicator);
             } else this.invText(e.symbol, e.x + 32, e.y + 17, 26, 0x806c55, true);
+            this.invText(e.label, e.x + 32, e.y + 69, 10, 0xc6a579, true);
         }
         const totalPages = Math.max(1, Math.ceil(items.length / 9));
         this.inventoryPage = Math.max(0, Math.min(totalPages - 1, this.inventoryPage));
@@ -304,7 +344,7 @@ export class HudRenderer extends Container {
             const selected = item && index === this.selectedInventoryIndex;
             const g = new Graphics().roundRect(x, y, 115, 73, 5).fill(0x222b30)
                 .roundRect(x, y, 115, 73, 5).stroke({ color: selected ? 0xffd479 : 0x705236, width: selected ? 3 : 1 });
-            if (item) { g.eventMode = "static"; g.cursor = "pointer"; g.on("pointertap", () => { this.selectedInventoryIndex = index; this.selectedEquipment = null; this.updateInventory(items, equippedWeapon, equippedArmor); }); }
+            if (item) { g.eventMode = "static"; g.cursor = "pointer"; g.on("pointertap", () => { this.selectedInventoryIndex = index; this.selectedEquipment = null; this.updateInventory(items, equippedWeapon, equippedArmor, armorSlots); }); }
             this.inventoryWindow.addChild(g);
             if (!item) continue;
             this.invIcon(item, x + 57, y + 36, 53);
@@ -313,7 +353,7 @@ export class HudRenderer extends Container {
         this.invText(`Page ${this.inventoryPage + 1} / ${totalPages}`, 572, 379, 15, 0xe0c392, true);
         this.invButton("◀", 477, 372, 40, 32, () => this.changeInventoryPage(-1, items, equippedWeapon, equippedArmor), this.inventoryPage > 0);
         this.invButton("▶", 635, 372, 40, 32, () => this.changeInventoryPage(1, items, equippedWeapon, equippedArmor), this.inventoryPage < totalPages - 1);
-        const item = this.selectedEquipment === "weapon" ? equippedWeapon : this.selectedEquipment === "armor" ? equippedArmor : items[this.selectedInventoryIndex];
+        const item = this.selectedEquipment === "weapon" ? equippedWeapon : this.selectedEquipment ? armorSlots[this.selectedEquipment as ArmorSlot] ?? (this.selectedEquipment === EquipmentSlot.Chest ? equippedArmor : undefined) : items[this.selectedInventoryIndex];
         if (item) {
             this.invText(item.name, 36, 440, 20, 0xffe2ad);
             const detail = item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
@@ -345,7 +385,7 @@ export class HudRenderer extends Container {
     public resizeShop(screenWidth: number, screenHeight: number): void {
         this.shopScreenWidth = screenWidth;
         this.shopScreenHeight = screenHeight;
-        if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor);
+        if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
         if (this.shopWindow.visible && this.currentShop) {
             this.updateShop(this.currentShop, this.currentGold, this.currentItems, this.currentMode,
                 this.currentWeapon, this.currentArmor);
@@ -458,7 +498,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
             this.shopWindow.addChild(g);
             const kind = item.type === ItemType.Weapon ? "weapon" : item.type === ItemType.Armor ? "armor"
                 : item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
-            const iconTexture = this.itemIconCache.get(kind);
+            const iconTexture = this.iconTextureFor(item);
             if (iconTexture) {
                 const iconSprite = new Sprite(iconTexture);
                 iconSprite.anchor.set(0.5);
