@@ -1,4 +1,4 @@
-import { Application, Container } from "pixi.js";
+import { Application, Container, Graphics, Text } from "pixi.js";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { ShopSystem } from "../systems/ShopSystem";
@@ -61,6 +61,11 @@ export class Game {
     private input!: InputSystem;
     private navigation!: PlayerNavigationSystem;
     private readonly shopSystem = new ShopSystem(this.townGenerator, this.hud);
+    private readonly entrancePrompt = new Container();
+    private readonly entrancePromptBackground = new Graphics();
+    private readonly entrancePromptKey = new Text({ text: "E", style: { fill: 0xffe5a5, fontSize: 11, fontWeight: "bold" } });
+    private readonly entrancePromptLabel = new Text({ text: "", style: { fill: 0xf4e2b8, fontSize: 11 } });
+    private entrancePromptOpacity = 0;
     private returnPortalDepth: number | null = null;
     private combatTarget: Monster | null = null;
     private playerHealthBarTimeMs = 0;
@@ -103,6 +108,9 @@ export class Game {
         this.playerHealthBarTimeMs = Math.max(0, this.playerHealthBarTimeMs - deltaMs);
         this.playerRenderer.setHealthBar(this.player.health, this.player.maxHealth, this.playerHealthBarTimeMs > 0);
         this.camera.update(this.app.screen.width, this.app.screen.height);
+        const promptTarget = this.entrancePrompt.visible ? 1 : 0;
+        this.entrancePromptOpacity += (promptTarget - this.entrancePromptOpacity) * Math.min(1, deltaMs / 110);
+        this.entrancePrompt.alpha = this.entrancePromptOpacity;
         if (this.isGameOver) {
             return;
         }
@@ -179,6 +187,13 @@ export class Game {
         this.playerRenderer.zIndex = this.player.y;
         this.world.addChild(this.dungeonRenderer);
         this.world.addChild(this.playerRenderer);
+        this.entrancePrompt.removeChildren();
+        this.entrancePrompt.addChild(this.entrancePromptBackground, this.entrancePromptKey, this.entrancePromptLabel);
+        this.entrancePrompt.position.set(8, -53);
+        this.entrancePrompt.alpha = 0;
+        this.entrancePrompt.visible = false;
+        this.entrancePromptOpacity = 0;
+        this.playerRenderer.addChild(this.entrancePrompt);
         if (depth === 0 && this.returnPortalDepth !== null) {
             this.portalRenderer = new PortalRenderer(21, 19);
             this.world.addChild(this.portalRenderer);
@@ -368,6 +383,7 @@ export class Game {
             }
             if (this.depth === 0) {
                 this.shopSystem.tryOpen(this.player);
+                this.updateStairPrompt();
             }
             return;
         }
@@ -447,10 +463,29 @@ export class Game {
     private updateStairPrompt(): void {
         const tile = this.level.getTile(this.player.x, this.player.y);
         const transition = getStairTransition(tile?.type, this.depth);
+        // Keep the original staircase hint; shop hints now follow the player.
         this.hud.setStairPrompt(
             transition === "down" ? "Press E to descend" :
             transition === "up" ? "Press E to ascend" : ""
         );
+        const shop = this.depth === 0 && !this.shopSystem.isOpen && !transition
+            ? this.shopSystem.nearbyShop(this.player) : null;
+        this.entrancePrompt.visible = shop !== null;
+        if (!shop) return;
+        this.entrancePromptLabel.text = `Enter ${shop.name}`;
+        const labelWidth = this.entrancePromptLabel.width;
+        const totalWidth = Math.ceil(labelWidth + 37);
+        this.entrancePromptBackground.clear()
+            .roundRect(-totalWidth / 2, -13, totalWidth, 27, 4)
+            .fill({ color: 0x211b18, alpha: 0.91 })
+            .roundRect(-totalWidth / 2 + 1, -12, totalWidth - 2, 25, 3)
+            .stroke({ color: 0xb58b50, width: 1, alpha: 0.9 })
+            .roundRect(-totalWidth / 2 + 6, -8, 19, 18, 3)
+            .fill(0x51402d)
+            .roundRect(-totalWidth / 2 + 6, -8, 19, 18, 3)
+            .stroke({ color: 0xc09b5c, width: 1 });
+        this.entrancePromptKey.position.set(-totalWidth / 2 + 12, -6);
+        this.entrancePromptLabel.position.set(-totalWidth / 2 + 31, -6);
     }
 
     private checkStairs(): boolean {

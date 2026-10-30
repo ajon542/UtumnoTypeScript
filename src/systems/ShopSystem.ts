@@ -1,4 +1,4 @@
-import { TownGenerator } from "../dungeon/TownGenerator";
+import { TownGenerator, TownShopType } from "../dungeon/TownGenerator";
 import { Player } from "../entities/Player";
 import { HudRenderer } from "../rendering/HudRenderer";
 import { Shop } from "../shops/Shop";
@@ -55,13 +55,19 @@ export class ShopSystem {
         this.hud.hideShop();
     }
 
+    /** Entrance approach area, measured from the actual storefront doorway. */
+    public nearbyShop(player: Player): { type: TownShopType; name: string } | null {
+        const match = this.townGenerator.shops.find(shop =>
+            Math.abs(player.x - shop.doorX) <= 2 &&
+            player.y >= shop.doorY && player.y <= shop.doorY + 2
+        );
+        return match ? { type: match.type, name: match.name } : null;
+    }
+
     public tryOpen(player: Player): void {
-        const townShop = this.townGenerator.shops.find(shop => {
-            const distance = Math.abs(player.x - shop.doorX) + Math.abs(player.y - shop.doorY);
-            return distance <= 1;
-        });
-        if (!townShop) return;
-        const shop = this.shops.get(townShop.type);
+        const nearby = this.nearbyShop(player);
+        if (!nearby) return;
+        const shop = this.shops.get(nearby.type);
         if (!shop) return;
         this.activeShop = shop;
         this.currentPlayer = player;
