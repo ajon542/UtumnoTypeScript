@@ -502,8 +502,8 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
             if (iconTexture) {
                 const iconSprite = new Sprite(iconTexture);
                 iconSprite.anchor.set(0.5);
-                iconSprite.position.set(x + tileW / 2, y + 19);
-                const iconSize = 29;
+                iconSprite.position.set(x + tileW / 2, y + 21);
+                const iconSize = 39;
                 const fit = Math.min(iconSize / iconTexture.width, iconSize / iconTexture.height);
                 iconSprite.scale.set(fit);
                 iconSprite.eventMode = "none";
