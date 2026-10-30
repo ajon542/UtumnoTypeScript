@@ -1,4 +1,4 @@
-import { Assets, Container, Graphics, Sprite } from "pixi.js";
+import { Assets, Container, Sprite } from "pixi.js";
 import { TILE_SIZE } from "../core/GameConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Tile, TileType, VisibilityState } from "../dungeon/Tile";
@@ -107,10 +107,13 @@ export class DungeonRenderer extends Container {
                 container.addChild(sprite);
 
                 if (tile.type === TileType.StairsUp || tile.type === TileType.StairsDown) {
-                    const marker = new Graphics();
-                    marker.rect(3, 3, TILE_SIZE - 6, TILE_SIZE - 6);
-                    marker.fill(tile.type === TileType.StairsUp ? 0x4488ff : 0xffaa00);
-                    container.addChild(marker);
+                    const stairTexture = Assets.get(tile.type === TileType.StairsUp
+                        ? "assets/tiles/stairs-up.png"
+                        : "assets/tiles/stairs-down.png");
+                    const stairs = new Sprite(stairTexture);
+                    stairs.width = TILE_SIZE;
+                    stairs.height = TILE_SIZE;
+                    container.addChild(stairs);
                 }
 
                 this.tileRenderers.set(tile, container);

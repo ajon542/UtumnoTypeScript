@@ -26,6 +26,8 @@ async function main(): Promise<void> {
         "assets/tiles/floor.png",
         "assets/tiles/corridor.png",
         "assets/tiles/wall.png",
+        "assets/tiles/stairs-up.png",
+        "assets/tiles/stairs-down.png",
         "assets/sprites/rat.png",
         "assets/sprites/rat-down.png",
         "assets/sprites/rat-right.png",
