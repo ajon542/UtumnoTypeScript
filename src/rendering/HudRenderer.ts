@@ -458,7 +458,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
         if (this.selectedShopIndex >= items.length || this.selectedShopIndex < this.shopPage * 5 || this.selectedShopIndex >= (this.shopPage + 1) * 5) {
             this.selectedShopIndex = this.shopPage * 5;
         }
-        const w = 780, h = 550;
+        const w = 780, h = 670;
         const scale = Math.min(1, (this.shopScreenWidth - 20) / w, (this.shopScreenHeight - 20) / h);
         this.shopWindow.position.set((this.shopScreenWidth - w * scale) / 2, (this.shopScreenHeight - h * scale) / 2);
         this.shopWindow.scale.set(scale);
@@ -474,19 +474,20 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
             .roundRect(22, 22, w - 44, 256, 4).fill(0x4d2d19)
             .roundRect(22, 252, w - 44, 26, 0).fill(0x3a231a)
             .rect(22, 251, w - 44, 2).fill(0x8b5b31)
-            .roundRect(22, 278, w - 44, 220, 4).fill(0x241b18)
-            .roundRect(22, 514, w - 44, 22, 3).fill(0x382519);
+            .roundRect(22, 278, w - 44, 360, 4).fill(0x241b18)
+            .roundRect(22, 642, w - 44, 14, 3).fill(0x382519);
         // The illustrated header is a real asset; inventory and controls remain live PixiJS elements.
         this.button("BUY", 42, 288, 102, 31, mode === "buy", () => this.onShopAction?.("b"));
         this.button("SELL", 151, 288, 102, 31, mode === "sell", () => this.onShopAction?.("s"));
         this.drawLabel(`GOLD  ${gold}`, 675, 295, 18, 0xffd55c, true);
-        const cols = 5, tileW = 133, tileH = 68, gap = 8;
+        // Shop UI v3: tall cards with large item artwork, readable stats, and no detail panel.
+        const cols = 5, tileW = 133, tileH = 231, gap = 8;
         pageItems.forEach((item, i) => {
             const x = 43 + (i % cols) * (tileW + gap);
-            const y = 336;
+            const y = 326;
             const equipped = mode === "sell" && (item === equippedWeapon || item === equippedArmor);
             const g = new Graphics().roundRect(0, 0, tileW, tileH, 5).fill(0x382c26)
-                .roundRect(2, 2, tileW - 4, tileH - 4, 4).fill(0x1a2024)
+                .roundRect(2, 2, tileW - 4, tileH - 4, 4).fill(0x111d23)
                 .roundRect(4, 4, tileW - 8, tileH - 8, 3).stroke({ color: equipped ? 0x8d4d4d : 0x977042, width: 1 });
             g.position.set(x, y);
             g.eventMode = "static";
@@ -496,45 +497,49 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 g.roundRect(3, 3, tileW - 6, tileH - 6, 4).stroke({ color: 0xffdc7a, width: 3 });
             }
             this.shopWindow.addChild(g);
-            const kind = item.type === ItemType.Weapon ? "weapon" : item.type === ItemType.Armor ? "armor"
-                : item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
             const iconTexture = this.iconTextureFor(item);
             if (iconTexture) {
                 const iconSprite = new Sprite(iconTexture);
                 iconSprite.anchor.set(0.5);
-                iconSprite.position.set(x + tileW / 2, y + 21);
-                const iconSize = 39;
-                const fit = Math.min(iconSize / iconTexture.width, iconSize / iconTexture.height);
-                iconSprite.scale.set(fit);
+                iconSprite.position.set(Math.round(x + tileW / 2), y + 72);
+                const iconSize = 118;
+                iconSprite.scale.set(Math.min(iconSize / iconTexture.width, iconSize / iconTexture.height));
                 iconSprite.eventMode = "none";
                 this.shopWindow.addChild(iconSprite);
             } else {
-                const fallback = kind === "weapon" ? "⚔" : kind === "armor" ? "▣" : kind === "heal" ? "♥" : "✦";
-                this.drawLabel(fallback, x + tileW / 2, y + 7, 24, 0xf5c776, true);
+                const fallback = item.type === ItemType.Weapon ? "⚔" : item.type === ItemType.Armor ? "▣"
+                    : item.effect === ConsumableEffect.Heal ? "♥" : "✦";
+                this.drawLabel(fallback, x + tileW / 2, y + 42, 48, 0xf5c776, true);
             }
-            this.drawLabel(item.name.length > 18 ? item.name.slice(0, 17) + "…" : item.name, x + tileW / 2, y + 32, 12, 0xffe6bf, true);
-            this.drawLabel(equipped ? "EQUIPPED" : `${mode === "buy" ? item.value : item.sellValue} gold`, x + tileW / 2, y + 47, 12, equipped ? 0xf08e80 : 0xffd35c, true);
+            // Reserve two lines for longer names; fixed positions prevent border overlap.
+            const words = item.name.split(" ");
+            const nameLines: string[] = [];
+            for (const word of words) {
+                const last = nameLines.length - 1;
+                if (last >= 0 && (nameLines[last] + " " + word).length <= 15) {
+                    nameLines[last] += " " + word;
+                } else {
+                    nameLines.push(word);
+                }
+            }
+            const visibleName = nameLines.length > 2
+                ? [nameLines[0], nameLines.slice(1).join(" ").slice(0, 15) + "…"]
+                : nameLines;
+            this.drawLabel(visibleName.join("\n"), x + tileW / 2, y + 132, 15, 0xffe6bf, true);
+            const stat = item.type === ItemType.Armor ? `DEF ${item.defense}`
+                : item.type === ItemType.Weapon && item.damage
+                    ? `DMG ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
+                    : item.effect === ConsumableEffect.Heal ? `HEAL ${item.strength}` : "CONSUMABLE";
+            this.drawLabel(stat, x + tileW / 2, y + 179, 15, 0xc4c5bc, true);
+            this.drawLabel(equipped ? "EQUIPPED" : `${mode === "buy" ? item.value : item.sellValue} gold`,
+                x + tileW / 2, y + 199, 16, equipped ? 0xf08e80 : 0xffd35c, true);
         });
-        if (!pageItems.length) this.drawLabel("No items available", 390, 366, 19, 0xd5bea4, true);
-        // A compact item-details strip replaces the empty second inventory row.
-        const selected = items[this.selectedShopIndex];
-        this.shopPanel.roundRect(35, 413, 710, 64, 5).fill(0x151c20)
-            .roundRect(35, 413, 710, 64, 5).stroke({ color: 0x987044, width: 1 });
-        if (selected) {
-            const description = selected.type === ItemType.Weapon && selected.damage
-                ? `Damage: ${selected.damage.count}d${selected.damage.sides}${selected.damage.bonus > 0 ? "+" + selected.damage.bonus : ""}`
-                : selected.type === ItemType.Armor ? `Defense: ${selected.defense}`
-                : selected.effect === ConsumableEffect.Heal ? `Restores ${selected.strength} health`
-                : "Useful supplies for your journey";
-            this.drawLabel(selected.name, 53, 420, 16, 0xffe6bf);
-            this.drawLabel(description, 53, 445, 13, 0xd5bea4);
-            this.drawLabel(`${mode === "buy" ? selected.value : selected.sellValue} gold`, 552, 437, 15, 0xffd35c, true);
-            this.button(mode === "buy" ? "BUY" : "SELL", 638, 428, 88, 34, false, () => this.onShopAction?.("purchase"));
-        }
-        this.drawLabel(`Page ${this.shopPage + 1} / ${pages}`, 390, 492, 13, 0xf0d3a5, true);
-        if (this.shopPage > 0) this.button("◀", 299, 482, 35, 24, false, () => this.onShopAction?.("["));
-        if (this.shopPage < pages - 1) this.button("▶", 445, 482, 35, 24, false, () => this.onShopAction?.("]"));
-        this.drawLabel("Click an item to inspect • Buy / Sell to confirm", 390, 518, 12, 0xf0d4aa, true);
+        if (!pageItems.length) this.drawLabel("No items available", 390, 420, 20, 0xd5bea4, true);
+        this.button(mode === "buy" ? "BUY" : "SELL", 300, 566, 180, 48, false,
+            () => this.onShopAction?.("purchase"));
+        this.drawLabel(`Page ${this.shopPage + 1} / ${pages}`, 390, 620, 16, 0xf0d3a5, true);
+        if (this.shopPage > 0) this.button("◀", 264, 616, 45, 30, false, () => this.onShopAction?.("["));
+        if (this.shopPage < pages - 1) this.button("▶", 471, 616, 45, 30, false, () => this.onShopAction?.("]"));
         // Single close button anchored to the top-right wooden frame; old embedded icon removed from assets.
         this.button("×", 723, 27, 34, 32, false, () => this.onShopAction?.("Escape"));
         // Mouse wheel scrolls the horizontal inventory, not the dungeon.
@@ -555,7 +560,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
     }
 
     private drawLabel(value: string, x: number, y: number, fontSize: number, fill: number, centered = false): void {
-        const label = new Text({ text: value, style: { fontSize, fill, fontFamily: "Georgia, serif" } });
+        const label = new Text({ text: value, resolution: 3, style: { fontSize, fill, fontFamily: "Georgia, serif", align: centered ? "center" : "left" } });
         if (centered) label.anchor.set(0.5, 0);
         label.position.set(x, y);
         label.eventMode = "none";
