@@ -19,7 +19,7 @@ export class EntityRenderer extends Container {
     private direction: Direction = "down";
     private spritePath?: string;
     private readonly isPlayerSprite: boolean;
-    private walkFrame = -1;
+    private walkFrame = -2; // Force the animated idle texture on initial spawn.
     private attackElapsedMs = 0;
     private readonly attackDurationMs = 300;
     private readonly attackTextures: Partial<Record<Direction, import("pixi.js").Texture[]>> = {};
