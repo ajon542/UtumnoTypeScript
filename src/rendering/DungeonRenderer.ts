@@ -7,6 +7,8 @@ import { STAIR_HALF_WIDTH } from "../systems/StairFootprint";
 export class DungeonRenderer extends Container {
 
     private readonly tileRenderers = new Map<Tile, Container>();
+    // Stair illustrations render above terrain, but inherit their anchor tile's fog state.
+    private readonly stairRenderers = new Map<Tile, Sprite>();
     private readonly wallDebug = new Container();
     private static showWallDebug = false;
     private static debugKeyInstalled = false;
@@ -48,6 +50,15 @@ export class DungeonRenderer extends Container {
                 ? 0
                 : tile.visibility === VisibilityState.Explored ? 0.45 : 1;
             this.visibilityTargets.set(tile, target);
+            const stair = this.stairRenderers.get(tile);
+            if (stair) {
+                if (immediate) {
+                    stair.alpha = target;
+                    stair.visible = target > 0;
+                } else if (target > 0) {
+                    stair.visible = true;
+                }
+            }
 
             if (immediate) {
                 container.alpha = target;
@@ -94,6 +105,11 @@ export class DungeonRenderer extends Container {
             const change = Math.min(Math.abs(difference), step);
             container.alpha += Math.sign(difference) * change;
             if (container.alpha <= 0 && target === 0) container.visible = false;
+            const stair = this.stairRenderers.get(tile);
+            if (stair) {
+                stair.alpha = container.alpha;
+                stair.visible = container.visible;
+            }
         }
     }
 
@@ -500,6 +516,10 @@ export class DungeonRenderer extends Container {
                 artwork.position.set((sx - STAIR_HALF_WIDTH) * TILE_SIZE, (sy - 1) * TILE_SIZE);
                 artwork.width = TILE_SIZE * (STAIR_HALF_WIDTH * 2 + 1);
                 artwork.height = TILE_SIZE * 2;
+                // Draw the whole illustration above the terrain tile containers.
+                // Parenting it to one tile lets neighboring tiles overdraw its edges.
+                // Its alpha/visibility is instead synchronized with the anchor tile.
+                this.stairRenderers.set(tile, artwork);
                 this.addChild(artwork);
             }
         }
