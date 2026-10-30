@@ -35,6 +35,7 @@ export class DungeonRenderer extends Container {
     // Per-light animation uses the existing frame update, with no new ticker or timers.
     private torchTimeMs = 0;
     private readonly torchGlowLayers: Array<{ sprite: Graphics; phase: number }> = [];
+    private readonly townSmoke: Array<{ sprite: Graphics; x: number; y: number; phase: number }> = [];
     private readonly torchFlames: Array<{ sprite: Graphics; phase: number }> = [];
 
     private readonly visibilityTargets = new Map<Tile, number>();
@@ -76,6 +77,13 @@ export class DungeonRenderer extends Container {
             flame.sprite.alpha = 0.80 + 0.20 * glow;
         }
 
+        for (const puff of this.townSmoke) {
+            const cycle = ((seconds * 0.35 + puff.phase) % 1 + 1) % 1;
+            puff.sprite.position.set(puff.x + Math.sin(seconds + puff.phase * 5) * 5 + cycle * 5,
+                puff.y - cycle * 27);
+            puff.sprite.alpha = Math.sin(cycle * Math.PI) * 0.65;
+            puff.sprite.scale.set(0.6 + cycle * 0.9);
+        }
         const step = Math.min(Math.max(deltaMs, 0) / this.visibilityFadeMs, 1);
         for (const [tile, target] of this.visibilityTargets) {
             const container = this.tileRenderers.get(tile);
@@ -131,6 +139,50 @@ export class DungeonRenderer extends Container {
                 if (torches.some(t => (t.x - tx) ** 2 + (t.y - ty) ** 2 < 49)) continue;
                 torches.push({ x: tx, y: ty });
             }
+        }
+
+        // Town-only welcoming shop lighting and signposted routes. Dungeon visuals stay untouched.
+        const town = this.level.depth === 0;
+        const shops = town ? [
+            { x: 10, y: 9, kind: "weapons" },
+            { x: 30, y: 9, kind: "armour" },
+            { x: 10, y: 22, kind: "general" },
+            { x: 30, y: 22, kind: "alchemy" },
+        ] : [];
+        const pathTiles = new Set<string>();
+        const lamps: Array<{ x: number; y: number }> = [];
+        if (town) {
+            // Stone paths turn around the central square, never crossing building footprints.
+            const segments = [
+                [[19, 20], [19, 13], [10, 13], [10, 10]],
+                [[19, 20], [21, 13], [30, 13], [30, 10]],
+                [[19, 20], [14, 20], [14, 25], [10, 25], [10, 23]],
+                [[19, 20], [25, 20], [25, 25], [30, 25], [30, 23]],
+            ];
+            for (const nodes of segments) {
+                for (let i = 1; i < nodes.length; i++) {
+                    const [ax, ay] = nodes[i - 1];
+                    const [bx, by] = nodes[i];
+                    const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+                    for (let n = 0; n <= steps; n++) {
+                        const px = Math.round(ax + (bx - ax) * n / steps);
+                        const py = Math.round(ay + (by - ay) * n / steps);
+                        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+                            if (Math.abs(dx) + Math.abs(dy) > 1) continue;
+                            if (this.level.getTile(px + dx, py + dy)?.type === TileType.Floor)
+                                pathTiles.add(`${px + dx},${py + dy}`);
+                        }
+                    }
+                }
+            }
+            lamps.push({ x: 15, y: 13 }, { x: 25, y: 13 },
+                { x: 14, y: 24 }, { x: 25, y: 24 });
+            // Two sconces per doorway, on the front wall.
+            for (const shop of shops) {
+                torches.push({ x: shop.x - 2, y: shop.y }, { x: shop.x + 2, y: shop.y });
+            }
+            // Free-standing lamps cast light along the pathways.
+            for (const lamp of lamps) torches.push(lamp);
         }
 
         for (let y = 0; y < this.level.height; y++) {
@@ -204,6 +256,17 @@ export class DungeonRenderer extends Container {
                 }
 
 
+                if (town && tile.type === TileType.Floor && pathTiles.has(`${x},${y}`)) {
+                    // Worn, gently warmer flagstones; original weathering stays visible.
+                    const path = new Graphics();
+                    path.rect(0, 0, TILE_SIZE, TILE_SIZE).fill({ color: 0xb4a17f, alpha: 0.14 });
+                    const hash = (Math.imul(x + 7, 73856093) ^ Math.imul(y + 13, 19349663)) >>> 0;
+                    if (hash % 5 === 0) {
+                        path.rect(3, 3, TILE_SIZE - 6, 1).fill({ color: 0xe2cda2, alpha: 0.12 });
+                    }
+                    container.addChild(path);
+                }
+
                 // Warm torch lighting: wider, gently fading amber pools.
                 // Amber illumination is attached to individual tile containers,
                 // so existing exploration/fog visibility applies automatically.
@@ -242,7 +305,8 @@ export class DungeonRenderer extends Container {
                     this.torchGlowLayers.push({ sprite: glow,
                         phase: source.x * 1.37 + source.y * 2.17 });
                 }
-                if (tile.type === TileType.Wall && torches.some(t => t.x === x && t.y === y)) {
+                if ((tile.type === TileType.Wall || (town && lamps.some(l => l.x === x && l.y === y)))
+                    && torches.some(t => t.x === x && t.y === y)) {
                     const flame = new Graphics();
                     const t = TILE_SIZE;
                     // A dark wrought-iron holder and a compact pixel-art flame.
@@ -342,5 +406,38 @@ export class DungeonRenderer extends Container {
                 this.addChild(container);
             }
         }
+        // Night Variation town: complete illustrated storefronts cropped from the approved
+        // reference artwork. Rendered only at depth zero; collision and shop logic are unchanged.
+        if (town) {
+            const kinds = ["weapons", "armour", "general", "alchemy"];
+            const sites = [{ x: 5, y: 4 }, { x: 25, y: 4 },
+                { x: 5, y: 17 }, { x: 25, y: 17 }];
+            for (let i = 0; i < sites.length; i++) {
+                const site = sites[i];
+                const kind = kinds[i];
+                const building = new Sprite(Assets.get(`assets/town/${kind}-storefront.png`));
+                // Match the existing 10-tile-wide building footprint; illustration includes
+                // roof, sign, windows, doorway, and exterior goods as a single coherent sprite.
+                building.position.set(site.x * TILE_SIZE - 8, site.y * TILE_SIZE - 7);
+                building.width = 10 * TILE_SIZE + 16;
+                building.height = 7.4 * TILE_SIZE;
+                this.addChild(building);
+                // Keep the existing animated smoke effect, positioned at the roof chimneys.
+                const chimneyX = site.x * TILE_SIZE + (i % 2 === 0 ? 78 : 240);
+                const chimneyY = site.y * TILE_SIZE + 8;
+                for (let p = 0; p < 4; p++) {
+                    const puff = new Graphics();
+                    puff.circle(0, 0, 3 + p).fill({
+                        color: kind === "alchemy" ? 0xa38bbf : 0xa6a5a0,
+                        alpha: 0.22
+                    });
+                    puff.position.set(chimneyX, chimneyY);
+                    this.addChild(puff);
+                    this.townSmoke.push({ sprite: puff, x: chimneyX, y: chimneyY,
+                        phase: p * 0.78 + i * 0.47 });
+                }
+            }
+        }
+
     }
 }
