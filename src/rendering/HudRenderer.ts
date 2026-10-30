@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from "pixi.js";
+import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
 
@@ -16,6 +16,14 @@ export class HudRenderer extends Container {
     private readonly defenseText: Text;
     private readonly goldText: Text;
     private readonly shopText: Text;
+    private readonly shopWindow = new Container();
+    private readonly shopBackdrop = new Graphics();
+    private readonly shopPanel = new Graphics();
+    private shopArtwork: Sprite | null = null;
+    private readonly shopArtCache = new Map<string, Texture>();
+    private shopScreenWidth = 1280;
+    private shopScreenHeight = 720;
+    public onShopAction?: (key: string) => void;
     private readonly stairPromptText: Text;
     private readonly lootNotificationText: Text;
     private lootNotificationRemaining = 0;
@@ -51,8 +59,12 @@ export class HudRenderer extends Container {
         this.inventoryText.position.set(16, 234);
         this.inventoryText.visible = false;
         this.shopText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20, lineHeight: 30 } });
-        this.shopText.position.set(300, 100);
         this.shopText.visible = false;
+        this.shopWindow.visible = false;
+        this.shopWindow.addChild(this.shopBackdrop, this.shopPanel);
+        this.shopScreenWidth = window.innerWidth;
+        this.shopScreenHeight = window.innerHeight;
+        window.addEventListener("resize", () => this.resizeShop(window.innerWidth, window.innerHeight));
         this.stairPromptText = new Text({
             text: "",
             style: { fill: 0xffdd88, fontSize: 18 }
@@ -84,7 +96,7 @@ export class HudRenderer extends Container {
             this.gameOverText,
             this.restartText,
             this.inventoryText,
-            this.shopText,
+            this.shopWindow,
             this.stairPromptText,
             this.lootNotificationText
         );
@@ -199,47 +211,151 @@ export class HudRenderer extends Container {
     }
 
     public get isShopOpen(): boolean {
-        return this.shopText.visible;
+        return this.shopWindow.visible;
     }
+
+    public resizeShop(screenWidth: number, screenHeight: number): void {
+        this.shopScreenWidth = screenWidth;
+        this.shopScreenHeight = screenHeight;
+        if (this.shopWindow.visible && this.currentShop) {
+            this.updateShop(this.currentShop, this.currentGold, this.currentItems, this.currentMode,
+                this.currentWeapon, this.currentArmor);
+        }
+    }
+
+    private currentShop: Shop | null = null;
+    private currentGold = 0;
+    private currentItems: Item[] = [];
+    private currentMode: "buy" | "sell" = "buy";
+    private currentWeapon?: Item;
+    private currentArmor?: Item;
 
     public showShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell"): void {
         this.inventoryText.visible = false;
-        this.shopText.visible = true;
+        this.shopWindow.visible = true;
         this.shopPage = 0;
         this.updateShop(shop, gold, playerItems, mode);
     }
 
     public changeShopPage(change: number, shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item): void {
         const items = mode === "buy" ? shop.inventory : playerItems.filter(item => shop.acceptedTypes.includes(item.type));
-        const maxPage = Math.max(0, Math.ceil(items.length / 9) - 1);
-        this.shopPage = Math.max(0, Math.min(maxPage, this.shopPage + change));
+        this.shopPage = Math.max(0, Math.min(Math.max(0, Math.ceil(items.length / 9) - 1), this.shopPage + change));
         this.updateShop(shop, gold, playerItems, mode, equippedWeapon, equippedArmor);
     }
 
     public updateShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item): void {
+        const shopArtNames: Record<string, string> = {
+    "General Store": "general-store",
+    "GeneralStore": "general-store",
+    "Weaponsmith": "weaponsmith",
+    "Armoury": "armoury",
+    "Alchemist": "alchemist"
+};
+const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/g, "-");
+        const artPath = `/assets/shops/${artName}.png`;
+        if (this.shopArtwork) this.shopArtwork.visible = false;
+        const cached = this.shopArtCache.get(artPath);
+        if (cached) {
+            this.setShopArtwork(cached);
+        } else {
+            void Assets.load<Texture>(artPath).then(texture => {
+                this.shopArtCache.set(artPath, texture);
+                if (this.shopWindow.visible && this.currentShop?.name === shop.name) {
+                    this.setShopArtwork(texture);
+                }
+            }).catch(error => console.warn("Shop artwork unavailable:", artPath, error));
+        }
+        this.currentShop = shop;
+        this.currentGold = gold;
+        this.currentItems = playerItems;
+        this.currentMode = mode;
+        this.currentWeapon = equippedWeapon;
+        this.currentArmor = equippedArmor;
         const items = mode === "buy" ? shop.inventory : playerItems.filter(item => shop.acceptedTypes.includes(item.type));
-        const pageCount = Math.max(1, Math.ceil(items.length / 9));
-        this.shopPage = Math.min(this.shopPage, pageCount - 1);
-        const pageItems = items.slice(this.shopPage * 9, (this.shopPage + 1) * 9);
-        const lines = pageItems.map((item, index) => {
-            const price = mode === "buy" ? item.value : item.sellValue;
-            const equipped = mode === "sell" && (item === equippedWeapon || item === equippedArmor) ? " [EQUIPPED - CANNOT SELL]" : "";
-            const quantity = mode === "sell" && item.quantity > 1 ? ` x${item.quantity}` : "";
-            return `${index + 1}. ${item.name}${quantity} - ${price} gold${equipped}`;
+        const pages = Math.max(1, Math.ceil(items.length / 9));
+        this.shopPage = Math.min(this.shopPage, pages - 1);
+        const pageItems = items.slice(this.shopPage * 9, this.shopPage * 9 + 9);
+        const w = 780, h = 510;
+        const scale = Math.min(1, (this.shopScreenWidth - 20) / w, (this.shopScreenHeight - 20) / h);
+        this.shopWindow.position.set((this.shopScreenWidth - w * scale) / 2, (this.shopScreenHeight - h * scale) / 2);
+        this.shopWindow.scale.set(scale);
+        const retainedChildren = this.shopArtwork ? 3 : 2;
+        if (this.shopWindow.children.length > retainedChildren) {
+            this.shopWindow.removeChildren(retainedChildren).forEach(child => child.destroy({ children: true }));
+        }
+        this.shopBackdrop.clear().rect(-2000, -2000, 5000, 5000).fill({ color: 0x000000, alpha: 0.62 });
+        this.shopPanel.clear()
+            .roundRect(0, 0, w, h, 9).fill(0x352115)
+            .roundRect(7, 7, w - 14, h - 14, 5).fill(0x9b6634)
+            .roundRect(15, 15, w - 30, h - 30, 3).fill(0x1c1512)
+            .roundRect(22, 22, w - 44, 87, 4).fill(0x4d2d19)
+            .roundRect(22, 116, w - 44, 337, 4).fill(0x241b18)
+            .roundRect(22, 461, w - 44, 27, 3).fill(0x382519);
+        // The illustrated header is a real asset; inventory and controls remain live PixiJS elements.
+        this.button("BUY", 42, 164, 102, 31, mode === "buy", () => this.onShopAction?.("b"));
+        this.button("SELL", 151, 164, 102, 31, mode === "sell", () => this.onShopAction?.("s"));
+        this.drawLabel(`GOLD  ${gold}`, 675, 169, 18, 0xffd55c, true);
+        const cols = 5, tileW = 133, tileH = 79, gap = 8;
+        pageItems.forEach((item, i) => {
+            const x = 43 + (i % cols) * (tileW + gap);
+            const y = 208 + Math.floor(i / cols) * (tileH + gap);
+            const equipped = mode === "sell" && (item === equippedWeapon || item === equippedArmor);
+            const g = new Graphics().roundRect(0, 0, tileW, tileH, 5).fill(0x382c26)
+                .roundRect(2, 2, tileW - 4, tileH - 4, 4).fill(0x1a2024)
+                .roundRect(4, 4, tileW - 8, tileH - 8, 3).stroke({ color: equipped ? 0x8d4d4d : 0x977042, width: 1 });
+            g.position.set(x, y);
+            g.eventMode = "static";
+            g.cursor = "pointer";
+            g.on("pointertap", () => this.onShopAction?.(String(i + 1)));
+            this.shopWindow.addChild(g);
+            const icon = item.type === ItemType.Weapon ? "⚔" : item.type === ItemType.Armor ? "▣" : item.effect === ConsumableEffect.Heal ? "♥" : "✦";
+            this.drawLabel(icon, x + tileW / 2, y + 7, 24, item.effect === ConsumableEffect.Heal ? 0xf05e66 : 0xf5c776, true);
+            this.drawLabel(item.name.length > 18 ? item.name.slice(0, 17) + "…" : item.name, x + tileW / 2, y + 37, 12, 0xffe6bf, true);
+            this.drawLabel(equipped ? "EQUIPPED" : `${mode === "buy" ? item.value : item.sellValue} gold`, x + tileW / 2, y + 58, 13, equipped ? 0xf08e80 : 0xffd35c, true);
         });
-        this.shopText.text = `${shop.name.toUpperCase()}\n` +
-            `Mode: ${mode.toUpperCase()}\n` +
-            `Page ${this.shopPage + 1}/${pageCount} ([ / ] to change)\n\n` +
-            `Your Gold: ${gold}\n\n` +
-            (lines.length > 0 ? lines.join("\n") : "No items available") +
-            `\n\nB - Buy | S - Sell\n` +
-            `1-9 - Select item\n` +
-            `[ / ] - Change page\n` +
-            `ESC - Leave`;
+        if (!pageItems.length) this.drawLabel("No items available", 390, 275, 19, 0xd5bea4, true);
+        this.drawLabel(`Page ${this.shopPage + 1} / ${pages}`, 390, 396, 14, 0xf0d3a5, true);
+        this.button("◀", 297, 392, 45, 30, false, () => this.onShopAction?.("["));
+        this.button("▶", 438, 392, 45, 30, false, () => this.onShopAction?.("]"));
+        this.drawLabel("B Buy    S Sell    1–9 Select    [ / ] Pages    ESC Leave", 390, 466, 14, 0xf0d4aa, true);
+        this.button("×", 721, 28, 32, 31, false, () => this.onShopAction?.("Escape"));
+    }
+
+    private setShopArtwork(texture: Texture): void {
+        if (this.shopArtwork) this.shopArtwork.visible = true;
+        if (!this.shopArtwork) {
+            this.shopArtwork = new Sprite(texture);
+            this.shopArtwork.position.set(22, 22);
+            this.shopArtwork.width = 736;
+            this.shopArtwork.height = 132;
+            this.shopWindow.addChildAt(this.shopArtwork, 2);
+        } else {
+            this.shopArtwork.texture = texture;
+        }
+    }
+
+    private drawLabel(value: string, x: number, y: number, fontSize: number, fill: number, centered = false): void {
+        const label = new Text({ text: value, style: { fontSize, fill, fontFamily: "Georgia, serif" } });
+        if (centered) label.anchor.set(0.5, 0);
+        label.position.set(x, y);
+        this.shopWindow.addChild(label);
+    }
+
+    private button(value: string, x: number, y: number, width: number, height: number, active: boolean, action: () => void): void {
+        const button = new Graphics().roundRect(0, 0, width, height, 4)
+            .fill(active ? 0x744c98 : 0x543824)
+            .roundRect(1, 1, width - 2, height - 2, 4)
+            .stroke({ color: active ? 0xe7bdff : 0xb68a52, width: 1 });
+        button.position.set(x, y);
+        button.eventMode = "static";
+        button.cursor = "pointer";
+        button.on("pointertap", action);
+        this.shopWindow.addChild(button);
+        this.drawLabel(value, x + width / 2, y + 4, 17, 0xffe7c4, true);
     }
 
     public hideShop(): void {
-        this.shopText.visible = false;
+        this.shopWindow.visible = false;
         this.shopPage = 0;
     }
 
@@ -289,3 +405,5 @@ export class HudRenderer extends Container {
         this.lootNotificationRemaining = 0;
     }
 }
+
+

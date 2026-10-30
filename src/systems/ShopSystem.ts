@@ -13,7 +13,13 @@ export class ShopSystem {
     constructor(
         private readonly townGenerator: TownGenerator,
         private readonly hud: HudRenderer
-    ) {}
+    ) {
+        this.hud.onShopAction = (key: string) => {
+            if (this.currentPlayer) this.handleKey(key, this.currentPlayer);
+        };
+    }
+
+    private currentPlayer: Player | null = null;
 
     public restockAll(): void {
         const shops = [...this.shops.values()];
@@ -45,6 +51,7 @@ export class ShopSystem {
 
     public close(): void {
         this.activeShop = null;
+        this.currentPlayer = null;
         this.hud.hideShop();
     }
 
@@ -57,6 +64,7 @@ export class ShopSystem {
         const shop = this.shops.get(townShop.type);
         if (!shop) return;
         this.activeShop = shop;
+        this.currentPlayer = player;
         this.mode = "buy";
         this.hud.showShop(shop, player.gold, player.inventory, this.mode);
         console.log(`[BALANCE][SHOP] Opened ${shop.name}`);
