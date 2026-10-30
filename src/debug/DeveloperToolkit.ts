@@ -1,4 +1,4 @@
-/** Development-only DOM overlay. Never constructed in production builds. */
+﻿/** Development-only DOM overlay. Never constructed in production builds. */
 export class DeveloperToolkit {
     private readonly root: HTMLDivElement;
     private readonly goldLabel: HTMLSpanElement;
@@ -16,7 +16,7 @@ export class DeveloperToolkit {
         title.style.cssText = "font-size:18px;color:#f2c879;margin:0 0 6px";
         panel.append(title);
         const subtitle = document.createElement("p");
-        subtitle.textContent = "v0.1  •  Player / Gold     [F9 to close]";
+        subtitle.textContent = "v0.1  â€¢  Player / Gold     [F9 to close]";
         subtitle.style.cssText = "font-size:12px;color:#9da8b8;margin:0 0 20px";
         panel.append(subtitle);
         this.goldLabel = document.createElement("span");
@@ -39,10 +39,9 @@ export class DeveloperToolkit {
         const form = document.createElement("form");
         form.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
         const input = document.createElement("input");
-        input.type = "number";
-        input.min = "0";
-        input.max = String(Number.MAX_SAFE_INTEGER);
-        input.step = "1";
+        input.type = "text";
+        input.inputMode = "numeric";
+        input.pattern = "[0-9]*";
         input.placeholder = "Exact gold amount";
         input.setAttribute("aria-label", "Exact gold amount");
         input.style.cssText = "background:#0c131c;color:white;border:1px solid #8a754f;padding:9px;min-width:0;flex:1;font:inherit";
@@ -76,3 +75,4 @@ export class DeveloperToolkit {
     }
     private refresh(): void { this.goldLabel.textContent = `Current gold: ${this.getGold().toLocaleString()}`; }
 }
+

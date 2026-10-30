@@ -1,4 +1,4 @@
-import type { Application } from "pixi.js";
+﻿import type { Application } from "pixi.js";
 import type { Game } from "../core/Game";
 import { DeveloperToolkit } from "./DeveloperToolkit";
 import { GameAdapter } from "./GameAdapter";
@@ -26,8 +26,18 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
             return;
         }
         if (toolkit.isOpen) {
-            // Capture-phase listener prevents the normal game input system seeing any keys.
-            event.preventDefault();
+            // Block gameplay input without blocking typing in the debug panel.
+            const target = event.target;
+            const isEditable =
+                target instanceof HTMLInputElement ||
+                target instanceof HTMLTextAreaElement ||
+                target instanceof HTMLSelectElement ||
+                (target instanceof HTMLElement && target.isContentEditable);
+
+            if (!isEditable) {
+                event.preventDefault();
+            }
+
             event.stopImmediatePropagation();
         }
     };
@@ -48,3 +58,4 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         toolkit.destroy();
     };
 }
+
