@@ -73,6 +73,15 @@ export class ShopSystem {
     public handleKey(key: string, player: Player): void {
         const shop = this.activeShop;
         if (!shop) return;
+        if (key.startsWith("select:")) {
+            const index = Number(key.slice(7));
+            if (Number.isInteger(index)) this.hud.selectShopItem(index);
+            return;
+        }
+        if (key === "purchase") {
+            this.transactSelected(player);
+            return;
+        }
         if (key === "Escape") {
             this.close();
             return;
@@ -80,12 +89,14 @@ export class ShopSystem {
         if (key.toLowerCase() === "b") {
             this.mode = "buy";
             this.hud.shopPage = 0;
+            this.hud.resetShopSelection();
             this.refresh(player);
             return;
         }
         if (key.toLowerCase() === "s") {
             this.mode = "sell";
             this.hud.shopPage = 0;
+            this.hud.resetShopSelection();
             this.refresh(player);
             return;
         }
@@ -94,7 +105,17 @@ export class ShopSystem {
             return;
         }
         if (!/^[1-9]$/.test(key)) return;
-        const index = this.hud.shopPage * 9 + Number(key) - 1;
+        const index = this.hud.shopPage * 5 + Number(key) - 1;
+        this.transactAt(player, index);
+    }
+
+    private transactSelected(player: Player): void {
+        this.transactAt(player, this.hud.selectedShopItemIndex);
+    }
+
+    private transactAt(player: Player, index: number): void {
+        const shop = this.activeShop;
+        if (!shop) return;
         if (this.mode === "buy") {
             const item = shop.inventory[index];
             if (item) {
