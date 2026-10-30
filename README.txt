@@ -1,1 +1,1 @@
-Multi-tile room floor weathering. Apply over latest project. Does not modify corridor or wall artwork.
+Utumno organic corner erosion patch. Replace path-blend PNGs only. Existing renderer, shop art, lighting, and gameplay untouched.
