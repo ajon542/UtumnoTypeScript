@@ -1,1 +1,1 @@
-Utumno organic corner erosion patch. Replace path-blend PNGs only. Existing renderer, shop art, lighting, and gameplay untouched.
+Illustrated town ground detail patch. Apply over Town Nature Details. Keeps buildings, terrain/path masks and dungeon untouched. Uses illustrated vegetation and path fragments from approved reference with feathered edges. Test in-game before commit.

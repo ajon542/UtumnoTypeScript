@@ -294,6 +294,36 @@ export class DungeonRenderer extends Container {
                         }
                     }
                 }
+                // Illustration-derived ground detail, with soft alpha edges.
+                // These are actual painted clusters sampled from the approved
+                // village artwork, not vector flowers or repetitive tile stamps.
+                if (townGround && tile.type === TileType.Floor) {
+                    const seed = (Math.imul(x + 113, 1597334677) ^ Math.imul(y + 47, 3812015801)) >>> 0;
+                    const onWalkway = pathTiles.has(`${x},${y}`);
+                    const byEntrance = shops.some(shop =>
+                        Math.abs(x - shop.x) <= 2 && Math.abs(y - (shop.y + 1)) <= 2);
+                    const nearStairs = Math.abs(x - 20) <= 2 && Math.abs(y - 20) <= 2;
+                    if (!byEntrance && !nearStairs) {
+                        if (!onWalkway && seed % 5 === 1) {
+                            const detail = new Sprite(Assets.get(`assets/town/illustrated-grass-${seed % 12}.png`));
+                            detail.width = TILE_SIZE * 2.5;
+                            detail.height = TILE_SIZE * 2.5;
+                            detail.x = -TILE_SIZE * .75 + ((seed >>> 8) % 9) - 4;
+                            detail.y = -TILE_SIZE * .75 + ((seed >>> 13) % 9) - 4;
+                            detail.alpha = .72;
+                            container.addChild(detail);
+                        } else if (onWalkway && seed % 13 === 2) {
+                            const detail = new Sprite(Assets.get(`assets/town/illustrated-path-${seed % 6}.png`));
+                            detail.width = TILE_SIZE * 1.35;
+                            detail.height = TILE_SIZE * 1.35;
+                            detail.x = -TILE_SIZE * .175;
+                            detail.y = -TILE_SIZE * .175;
+                            detail.alpha = .43;
+                            container.addChild(detail);
+                        }
+                    }
+                }
+
                 if (tile.type === TileType.Floor ||
                     tile.type === TileType.StairsUp || tile.type === TileType.StairsDown) {
                     // Choose one field per 8x8 tile region, with continuous
@@ -309,21 +339,6 @@ export class DungeonRenderer extends Container {
                     if (!town) container.addChild(overlay);
                 }
 
-
-                // A few native-resolution grass tufts soften cobble-to-earth borders.
-                // Never cover the stair tile or the shop entrance interaction.
-                if (townGround && tile.type === TileType.Floor && !pathTiles.has(`${x},${y}`)) {
-                    const h = (Math.imul(x + 3, 2654435761) ^ Math.imul(y + 9, 2246822519)) >>> 0;
-                    if (h % 13 === 0) {
-                        const weeds = new Graphics();
-                        const wx = 3 + h % 10;
-                        const wy = 7 + (h >>> 4) % 7;
-                        weeds.moveTo(wx, wy + 3).lineTo(wx - 2, wy - 1)
-                            .moveTo(wx, wy + 3).lineTo(wx + 2, wy - 2)
-                            .stroke({ color: 0x718a42, alpha: 0.68, width: 0.8 });
-                        container.addChild(weeds);
-                    }
-                }
 
                 // Warm torch lighting: wider, gently fading amber pools.
                 // Amber illumination is attached to individual tile containers,
