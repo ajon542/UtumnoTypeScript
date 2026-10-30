@@ -158,7 +158,12 @@ export class DungeonRenderer extends Container {
             dirt: Array.from({length: 12}, (_, i) => Assets.get(`assets/town/dirt-${i}.png`)),
             cobble: Array.from({length: 12}, (_, i) => Assets.get(`assets/town/cobble-${i}.png`)),
         } : null;
-        const lamps: Array<{ x: number; y: number }> = [];
+        // Static, source-free illumination on the town's main paths.
+        // These are not physical torches and do not spawn flame sprites.
+        const townAmbientPools = town ? [
+            { x: 15, y: 13 }, { x: 25, y: 13 },
+            { x: 14, y: 24 }, { x: 25, y: 24 },
+        ] : [];
         if (town) {
             // Stone paths turn around the central square, never crossing building footprints.
             const segments = [
@@ -183,14 +188,10 @@ export class DungeonRenderer extends Container {
                     }
                 }
             }
-            lamps.push({ x: 15, y: 13 }, { x: 25, y: 13 },
-                { x: 14, y: 24 }, { x: 25, y: 24 });
             // Two sconces per doorway, on the front wall.
             for (const shop of shops) {
                 torches.push({ x: shop.x - 2, y: shop.y }, { x: shop.x + 2, y: shop.y });
             }
-            // Free-standing lamps cast light along the pathways.
-            for (const lamp of lamps) torches.push(lamp);
         }
 
         for (let y = 0; y < this.level.height; y++) {
@@ -281,6 +282,16 @@ export class DungeonRenderer extends Container {
                         pathOverlay.width = TILE_SIZE;
                         pathOverlay.height = TILE_SIZE;
                         container.addChild(pathOverlay);
+                        // A continuous, translucent weathering field breaks the
+                        // repetitive brickwork with moss, dirt and missing grout.
+                        // Apply it only to established path tiles, so grass edges
+                        // keep their organic neighbor-aware blending.
+                        if (pathTiles.has(`${x},${y}`)) {
+                            const wear = new Sprite(Assets.get(`assets/town/path-wear-${((y & 7) * 8) + (x & 7)}.png`));
+                            wear.width = TILE_SIZE;
+                            wear.height = TILE_SIZE;
+                            container.addChild(wear);
+                        }
                     }
                 }
                 if (tile.type === TileType.Floor ||
@@ -352,8 +363,26 @@ export class DungeonRenderer extends Container {
                     this.torchGlowLayers.push({ sprite: glow,
                         phase: source.x * 1.37 + source.y * 2.17 });
                 }
-                if ((tile.type === TileType.Wall || (town && lamps.some(l => l.x === x && l.y === y)))
-                    && torches.some(t => t.x === x && t.y === y)) {
+                if (town && townAmbientPools.length > 0 && townGround) {
+                    const ambient = new Graphics();
+                    const steps = 6;
+                    const cell = TILE_SIZE / steps;
+                    for (let gy = 0; gy < steps; gy++) for (let gx = 0; gx < steps; gx++) {
+                        const wx = x + (gx + 0.5) / steps;
+                        const wy = y + (gy + 0.5) / steps;
+                        let strength = 0;
+                        for (const pool of townAmbientPools) {
+                            const dist = Math.hypot(wx - pool.x - 0.5, wy - pool.y - 0.5);
+                            strength += Math.max(0, 1 - dist / 5.2) ** 1.8;
+                        }
+                        const alpha = Math.min(0.12, strength * 0.12);
+                        if (alpha > 0.004) ambient.rect(gx * cell, gy * cell, cell, cell)
+                            .fill({ color: 0xffbf76, alpha });
+                    }
+                    container.addChild(ambient);
+                }
+                // No flames are drawn in the middle of town paths.
+                if (tile.type === TileType.Wall && torches.some(t => t.x === x && t.y === y)) {
                     const flame = new Graphics();
                     const t = TILE_SIZE;
                     // A dark wrought-iron holder and a compact pixel-art flame.
