@@ -78,10 +78,10 @@ export class DungeonRenderer extends Container {
         }
 
         for (const puff of this.townSmoke) {
-            const cycle = ((seconds * 0.35 + puff.phase) % 1 + 1) % 1;
-            puff.sprite.position.set(puff.x + Math.sin(seconds + puff.phase * 5) * 5 + cycle * 5,
-                puff.y - cycle * 27);
-            puff.sprite.alpha = Math.sin(cycle * Math.PI) * 0.65;
+            const cycle = ((seconds * 0.24 + puff.phase) % 1 + 1) % 1;
+            puff.sprite.position.set(puff.x + Math.sin(seconds * 0.8 + puff.phase * 5) * 2 + cycle * 3,
+                puff.y - cycle * 28);
+            puff.sprite.alpha = Math.sin(cycle * Math.PI) * 0.82;
             puff.sprite.scale.set(0.6 + cycle * 0.9);
         }
         const step = Math.min(Math.max(deltaMs, 0) / this.visibilityFadeMs, 1);
@@ -520,19 +520,25 @@ export class DungeonRenderer extends Container {
                 building.width = 10 * TILE_SIZE + 16;
                 building.height = 7.4 * TILE_SIZE;
                 this.addChild(building);
-                // Keep the existing animated smoke effect, positioned at the roof chimneys.
-                const chimneyX = site.x * TILE_SIZE + (i % 2 === 0 ? 78 : 240);
-                const chimneyY = site.y * TILE_SIZE + 8;
-                for (let p = 0; p < 4; p++) {
+                // The illustrated chimney is near the left side on weapons/general,
+                // and near the right side on armour/alchemy. Position in WORLD
+                // coordinates using the storefront's displayed dimensions; a Pixi
+                // Sprite's children use texture-local units and were misplaced before.
+                const chimneyX = building.x + building.width * (i % 2 === 0 ? 0.20 : 0.80);
+                const chimneyY = building.y + building.height * 0.045;
+                for (let p = 0; p < 5; p++) {
                     const puff = new Graphics();
-                    puff.circle(0, 0, 3 + p).fill({
-                        color: kind === "alchemy" ? 0xa38bbf : 0xa6a5a0,
-                        alpha: 0.22
+                    puff.circle(0, 0, 3.0 + p * 0.6).fill({
+                        color: kind === "alchemy" ? 0xb9a0ce : 0xb6b2ac,
+                        alpha: 0.40
                     });
                     puff.position.set(chimneyX, chimneyY);
+                    // A sibling in the same world-space parent as the building.
+                    // This keeps the particles aligned with the camera and avoids
+                    // the child-coordinate scaling problem.
                     this.addChild(puff);
-                    this.townSmoke.push({ sprite: puff, x: chimneyX, y: chimneyY,
-                        phase: p * 0.78 + i * 0.47 });
+                    this.townSmoke.push({ sprite: puff, x: chimneyX,
+                        y: chimneyY, phase: p / 5 + i * 0.13 });
                 }
             }
         }
