@@ -1,6 +1,7 @@
 const path = require("path");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
+const webpack = require("webpack");
 
 module.exports = {
     entry: "./src/index.ts",
@@ -26,6 +27,7 @@ module.exports = {
     },
 
     plugins: [
+        new webpack.DefinePlugin({ __UTUMNO_DEV__: JSON.stringify(process.env.NODE_ENV !== "production") }),
         new HtmlWebpackPlugin({
             template: "./public/index.html"
         }),

@@ -1,3 +1,5 @@
+import { DeveloperToolkit } from "../debug/DeveloperToolkit";
+declare const __UTUMNO_DEV__: boolean;
 import { Application, Container, Graphics } from "pixi.js";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { TownGenerator } from "../dungeon/TownGenerator";
@@ -39,6 +41,7 @@ export class Game {
     private readonly levelGeneration = new LevelGenerationSystem(this.generator, this.townGenerator);
     private readonly hud = new HudRenderer();
     private readonly debugSystem = new DebugSystem();
+    private readonly developerToolkit: DeveloperToolkit | null;
     private readonly consumableSystem = new ConsumableSystem();
     private readonly treasureChestSystem = new TreasureChestSystem(new TreasureChestRendererManager(this.world));
     private level!: DungeonLevel;
@@ -74,6 +77,11 @@ export class Game {
     constructor(
         private readonly app: Application
     ) {
+        this.developerToolkit = __UTUMNO_DEV__ ? new DeveloperToolkit(
+            () => this.player.gold,
+            amount => { this.player.addGold(amount); this.updateHud(); },
+            amount => { this.player.gold = amount; this.updateHud(); }
+        ) : null;
         this.app.stage.addChild(this.world);
         this.app.stage.addChild(this.hud);
         this.hud.onInventoryAction = (key: string) => this.handleKeyDown(new KeyboardEvent("keydown", { key }));
@@ -88,7 +96,7 @@ export class Game {
             this.app,
             this.world,
             () => this.level,
-            () => !this.isGameOver && !this.shopSystem.isOpen && !this.hud.isInventoryOpen,
+            () => !this.isGameOver && !this.shopSystem.isOpen && !this.hud.isInventoryOpen && !this.developerToolkit?.isOpen,
             event => this.handleKeyDown(event),
             (x, y) => this.handleWorldClick(x, y)
         );
@@ -286,6 +294,16 @@ export class Game {
     }
 
     private handleKeyDown(event: KeyboardEvent): void {
+        if (this.developerToolkit && event.key === "F9") {
+            event.preventDefault();
+            this.input.clear();
+            this.developerToolkit.toggle();
+            return;
+        }
+        if (this.developerToolkit?.isOpen) {
+            if (event.key === "Escape") this.developerToolkit.toggle();
+            return;
+        }
         if (this.isGameOver) {
             if (event.key === "Enter") {
                 this.restart();

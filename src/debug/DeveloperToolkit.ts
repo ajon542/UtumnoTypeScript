@@ -1,0 +1,77 @@
+/** Development-only DOM overlay. Never constructed in production builds. */
+export class DeveloperToolkit {
+    private readonly root: HTMLDivElement;
+    private readonly goldLabel: HTMLSpanElement;
+    public isOpen = false;
+
+    constructor(private readonly getGold: () => number, private readonly addGold: (amount: number) => void,
+        private readonly setGold: (amount: number) => void) {
+        this.root = document.createElement("div");
+        this.root.id = "utumno-dev-toolkit";
+        this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
+        const panel = document.createElement("div");
+        panel.style.cssText = "width:min(460px,90vw);background:#18202b;border:2px solid #9d7948;padding:22px;box-shadow:0 12px 45px #000;border-radius:8px";
+        const title = document.createElement("h2");
+        title.textContent = "UTUMNO  /  DEVELOPER TOOLKIT";
+        title.style.cssText = "font-size:18px;color:#f2c879;margin:0 0 6px";
+        panel.append(title);
+        const subtitle = document.createElement("p");
+        subtitle.textContent = "v0.1  •  Player / Gold     [F9 to close]";
+        subtitle.style.cssText = "font-size:12px;color:#9da8b8;margin:0 0 20px";
+        panel.append(subtitle);
+        this.goldLabel = document.createElement("span");
+        this.goldLabel.style.cssText = "display:block;margin-bottom:15px";
+        panel.append(this.goldLabel);
+        const buttons = document.createElement("div");
+        buttons.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px";
+        const makeButton = (label: string, action: () => void) => {
+            const button = document.createElement("button");
+            button.textContent = label;
+            button.type = "button";
+            button.style.cssText = "background:#334052;color:#fff0ce;border:1px solid #8a754f;padding:9px 12px;cursor:pointer;border-radius:4px;font:inherit";
+            button.addEventListener("click", () => { action(); this.refresh(); });
+            buttons.append(button);
+        };
+        makeButton("+1,000 gold", () => this.addGold(1000));
+        makeButton("+10,000 gold", () => this.addGold(10000));
+        makeButton("Reset to 100", () => this.setGold(100));
+        panel.append(buttons);
+        const form = document.createElement("form");
+        form.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "0";
+        input.max = String(Number.MAX_SAFE_INTEGER);
+        input.step = "1";
+        input.placeholder = "Exact gold amount";
+        input.setAttribute("aria-label", "Exact gold amount");
+        input.style.cssText = "background:#0c131c;color:white;border:1px solid #8a754f;padding:9px;min-width:0;flex:1;font:inherit";
+        const submit = document.createElement("button");
+        submit.type = "submit";
+        submit.textContent = "Set gold";
+        submit.style.cssText = "background:#6b5633;color:white;border:1px solid #b89657;padding:9px;cursor:pointer;font:inherit";
+        form.append(input, submit);
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+            const value = Number(input.value);
+            if (input.value.trim() !== "" && Number.isSafeInteger(value) && value >= 0) {
+                this.setGold(value);
+                this.refresh();
+                input.value = "";
+            }
+        });
+        panel.append(form);
+        const note = document.createElement("p");
+        note.textContent = "Development build only. More tools will be added as needed.";
+        note.style.cssText = "color:#9da8b8;font-size:11px;margin:20px 0 0";
+        panel.append(note);
+        this.root.append(panel);
+        document.body.append(this.root);
+    }
+    public toggle(): void {
+        this.isOpen = !this.isOpen;
+        this.root.style.display = this.isOpen ? "flex" : "none";
+        if (this.isOpen) this.refresh();
+    }
+    private refresh(): void { this.goldLabel.textContent = `Current gold: ${this.getGold().toLocaleString()}`; }
+}
