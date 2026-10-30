@@ -444,6 +444,8 @@ async function main(): Promise<void> {
         "assets/tiles/wall-step-left.png",
         "assets/tiles/stairs-up.png",
         "assets/tiles/stairs-down.png",
+        "assets/tiles/stair-portal-down.png",
+        "assets/tiles/stair-portal-up.png",
         "assets/sprites/rat.png",
         "assets/sprites/rat-down.png",
         "assets/sprites/rat-right.png",

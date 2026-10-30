@@ -2,6 +2,7 @@ import { Assets, Container, Graphics, Sprite } from "pixi.js";
 import { TILE_SIZE } from "../core/GameConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Tile, TileType, VisibilityState } from "../dungeon/Tile";
+import { STAIR_HALF_WIDTH } from "../systems/StairFootprint";
 
 export class DungeonRenderer extends Container {
 
@@ -484,17 +485,22 @@ export class DungeonRenderer extends Container {
                     this.wallDebug.addChild(debug);
                 }
 
-                if (tile.type === TileType.StairsUp || tile.type === TileType.StairsDown) {
-                    const stairs = new Sprite(Assets.get(tile.type === TileType.StairsUp
-                        ? "assets/tiles/stairs-up.png"
-                        : "assets/tiles/stairs-down.png"));
-                    stairs.width = TILE_SIZE;
-                    stairs.height = TILE_SIZE;
-                    container.addChild(stairs);
-                }
-
                 this.tileRenderers.set(tile, container);
                 this.addChild(container);
+            }
+        }
+        // The illustrated entrance uses the same 3-tile interaction footprint.
+        for (let sy = 1; sy < this.level.height - 1; sy++) {
+            for (let sx = 1; sx < this.level.width - 1; sx++) {
+                const tile = this.level.getTile(sx, sy);
+                if (tile?.type !== TileType.StairsDown && tile?.type !== TileType.StairsUp) continue;
+                const artwork = new Sprite(Assets.get(tile.type === TileType.StairsDown
+                    ? "assets/tiles/stair-portal-down.png"
+                    : "assets/tiles/stair-portal-up.png"));
+                artwork.position.set((sx - STAIR_HALF_WIDTH) * TILE_SIZE, (sy - 1) * TILE_SIZE);
+                artwork.width = TILE_SIZE * (STAIR_HALF_WIDTH * 2 + 1);
+                artwork.height = TILE_SIZE * 2;
+                this.addChild(artwork);
             }
         }
         // Night Variation town: complete illustrated storefronts cropped from the approved

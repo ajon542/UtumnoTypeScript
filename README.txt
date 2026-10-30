@@ -1,1 +1,1 @@
-Chimney smoke visible fix. Apply over prior smoke anchor patch. Corrects particle coordinates to world-space chimney positions. No other assets changed.
+Stair entrance patch: 3-tile-wide stone staircase art, no stair notification, E activates on the stair row within one tile horizontally. Based on chimney-smoke-visible renderer and pixel shop prompt patch. Run npm run typecheck.\n

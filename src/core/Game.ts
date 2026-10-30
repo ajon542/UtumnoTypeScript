@@ -4,7 +4,7 @@ import { TownGenerator } from "../dungeon/TownGenerator";
 import { ShopSystem } from "../systems/ShopSystem";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType, VisibilityState } from "../dungeon/Tile";
-import { getStairTransition } from "../systems/StairInteractionSystem";
+import { stairAtEntrance } from "../systems/StairFootprint";
 import { Player } from "../entities/Player";
 import { Camera } from "../rendering/Camera";
 import { DungeonRenderer } from "../rendering/DungeonRenderer";
@@ -509,22 +509,21 @@ export class Game {
     }
 
     private updateStairPrompt(): void {
-        const tile = this.level.getTile(this.player.x, this.player.y);
-        const transition = getStairTransition(tile?.type, this.depth);
-        // Keep the original staircase hint; shop hints now follow the player.
-        this.hud.setStairPrompt(
-            transition === "down" ? "Press E to descend" :
-            transition === "up" ? "Press E to ascend" : ""
-        );
-        const shop = this.depth === 0 && !this.shopSystem.isOpen && !transition
+        // A key-only hint appears on the stair footprint, never while walking past.
+        this.hud.setStairPrompt("");
+        const stairs = stairAtEntrance(this.level, this.player.x, this.player.y, this.depth);
+        const shop = this.depth === 0 && !this.shopSystem.isOpen && !stairs
             ? this.shopSystem.nearbyShop(this.player) : null;
-        this.entrancePrompt.visible = shop !== null;
-        if (!shop) return;
-        if (shop.name === this.entrancePromptShopName) return;
-        this.entrancePromptShopName = shop.name;
-        const labelWidth = this.drawPromptLetters(this.entrancePromptLabel, `Enter ${shop.name}`, 0xf3e1b8);
+        this.entrancePrompt.visible = Boolean(stairs || shop);
+        if (!stairs && !shop) return;
+        const promptId = stairs ? "__stairs__" : shop!.name;
+        if (promptId === this.entrancePromptShopName) return;
+        this.entrancePromptShopName = promptId;
+        const labelWidth = stairs ? 0 : this.drawPromptLetters(
+            this.entrancePromptLabel, `Enter ${shop!.name}`, 0xf3e1b8);
+        if (stairs) this.entrancePromptLabel.clear();
         this.drawPromptLetters(this.entrancePromptKey, "E", 0xffe5a5);
-        const totalWidth = labelWidth + 35;
+        const totalWidth = stairs ? 23 : labelWidth + 35;
         const left = -Math.round(totalWidth / 2);
         this.entrancePromptBackground.clear()
             .roundRect(left, -9, totalWidth, 19, 2)
@@ -540,8 +539,7 @@ export class Game {
     }
 
     private checkStairs(): boolean {
-        const tile = this.level.getTile(this.player.x, this.player.y);
-        const transition = getStairTransition(tile?.type, this.depth);
+        const transition = stairAtEntrance(this.level, this.player.x, this.player.y, this.depth);
 
         if (transition === "down") {
             this.returnPortalDepth = null;
