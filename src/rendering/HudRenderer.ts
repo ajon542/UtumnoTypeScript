@@ -12,6 +12,11 @@ export class HudRenderer extends Container {
     private readonly levelText: Text;
     private readonly experienceText: Text;
     private readonly inventoryText: Text;
+    private readonly inventoryWindow = new Container();
+    private readonly inventoryBackdrop = new Graphics();
+    private selectedInventoryIndex = 0;
+    public onInventoryAction?: (key: string) => void;
+    private inventoryHero: Sprite | null = null;
     private readonly attackText: Text;
     private readonly defenseText: Text;
     private readonly goldText: Text;
@@ -59,6 +64,12 @@ export class HudRenderer extends Container {
         this.inventoryText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 18 } });
         this.inventoryText.position.set(16, 234);
         this.inventoryText.visible = false;
+        this.inventoryWindow.visible = false;
+        this.inventoryWindow.addChild(this.inventoryBackdrop);
+        void Assets.load<Texture>("assets/sprites/player-walk/down-0.png").then(texture => {
+            this.inventoryHero = new Sprite(texture);
+            if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor);
+        }).catch(() => {});
         this.shopText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20, lineHeight: 30 } });
         this.shopText.visible = false;
         this.shopWindow.visible = false;
@@ -97,6 +108,7 @@ export class HudRenderer extends Container {
             this.gameOverText,
             this.restartText,
             this.inventoryText,
+            this.inventoryWindow,
             this.shopWindow,
             this.stairPromptText,
             this.lootNotificationText
@@ -148,19 +160,22 @@ export class HudRenderer extends Container {
         this.restartText.visible = false;
     }
 
-    public get isInventoryOpen(): boolean {
-        return this.inventoryText.visible;
-    }
+    private lastInventoryItems: Item[] = [];
+    private lastInventoryWeapon?: Item;
+    private lastInventoryArmor?: Item;
+
+    public get isInventoryOpen(): boolean { return this.inventoryWindow.visible; }
 
     public toggleInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
-        this.inventoryText.visible = !this.inventoryText.visible;
-        if (this.inventoryText.visible) {
-            this.inventoryPage = 0;
-            this.updateInventory(items, equippedWeapon, equippedArmor);
-        }
+        if (this.isInventoryOpen) { this.hideInventory(); return; }
+        this.inventoryWindow.visible = true;
+        this.inventoryPage = 0;
+        this.selectedInventoryIndex = 0;
+        this.updateInventory(items, equippedWeapon, equippedArmor);
     }
 
     public hideInventory(): void {
+        this.inventoryWindow.visible = false;
         this.inventoryText.visible = false;
         this.inventoryPage = 0;
         this.droppingItem = false;
@@ -170,41 +185,121 @@ export class HudRenderer extends Container {
         if (!this.isInventoryOpen) return;
         const maxPage = Math.max(0, Math.ceil(items.length / 9) - 1);
         this.inventoryPage = Math.max(0, Math.min(maxPage, this.inventoryPage + change));
+        this.selectedInventoryIndex = this.inventoryPage * 9;
         this.updateInventory(items, equippedWeapon, equippedArmor);
     }
 
+    private invText(value: string, x: number, y: number, size = 16, color = 0xf1d4a0, center = false): void {
+        const t = new Text({ text: value, style: { fontFamily: "Georgia, serif", fontSize: size, fill: color } });
+        t.position.set(x, y);
+        if (center) t.anchor.set(0.5, 0);
+        this.inventoryWindow.addChild(t);
+    }
+
+    private invButton(value: string, x: number, y: number, w: number, h: number, action: () => void, enabled = true, green = false): void {
+        const g = new Graphics().roundRect(x, y, w, h, 4).fill(enabled ? (green ? 0x265e39 : 0x62402b) : 0x352b24)
+            .roundRect(x, y, w, h, 4).stroke({ color: enabled ? 0xb98b52 : 0x584635, width: 2 });
+        if (enabled) { g.eventMode = "static"; g.cursor = "pointer"; g.on("pointertap", action); }
+        this.inventoryWindow.addChild(g);
+        this.invText(value, x + w / 2, y + (h - 19) / 2, 17, enabled ? 0xffe4b3 : 0x80715d, true);
+    }
+
     public updateInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
-        if (!this.inventoryText.visible) return;
-        const totalPages = Math.max(1, Math.ceil(items.length / 9));
-        const pageCount = Math.max(1, Math.ceil(items.length / 9));
-        this.inventoryPage = Math.min(this.inventoryPage, pageCount - 1);
-        if (items.length === 0) {
-            this.inventoryText.text = "INVENTORY\n\nEmpty";
-            return;
+        if (!this.isInventoryOpen) return;
+        this.lastInventoryItems = items;
+        this.lastInventoryWeapon = equippedWeapon;
+        this.lastInventoryArmor = equippedArmor;
+        const w = 790, h = 525;
+        const scale = Math.min(1, (this.shopScreenWidth - 24) / w, (this.shopScreenHeight - 24) / h);
+        this.inventoryWindow.scale.set(scale);
+        this.inventoryWindow.position.set((this.shopScreenWidth - w * scale) / 2, (this.shopScreenHeight - h * scale) / 2);
+        // Only retain the persistent backdrop; destroy the previous dynamic controls.
+        while (this.inventoryWindow.children.length > 1) this.inventoryWindow.removeChildAt(1).destroy({ children: true });
+        this.inventoryBackdrop.clear().rect(-1800, -1800, 4400, 4400).fill({ color: 0x000000, alpha: 0.68 });
+        const bg = new Graphics().roundRect(0, 0, w, h, 12).fill(0x51301b)
+            .roundRect(6, 6, w - 12, h - 12, 8).stroke({ color: 0xb8874a, width: 5 })
+            .roundRect(15, 16, 760, 55, 4).fill(0x2b1c15)
+            .roundRect(18, 82, 334, 335, 4).fill(0x211b18)
+            .roundRect(362, 82, 410, 335, 4).fill(0x181f23)
+            .roundRect(18, 428, 754, 82, 4).fill(0x141d22);
+        this.inventoryWindow.addChild(bg);
+        this.invText("ADVENTURER'S PACK", 35, 29, 27, 0xffd58a);
+        this.invButton("×", 725, 25, 38, 34, () => this.hideInventory());
+        this.invText("EQUIPMENT", 34, 91, 17);
+        this.invText("BACKPACK", 379, 91, 17);
+        this.invText(`${items.length} items`, 671, 92, 14);
+        // Equipment area: use actual character sprite, not an image of a different hero.
+        const portrait = new Graphics().roundRect(99, 131, 169, 239, 7).fill(0x33261e)
+            .roundRect(99, 131, 169, 239, 7).stroke({ color: 0x725034, width: 2 });
+        this.inventoryWindow.addChild(portrait);
+        if (this.inventoryHero) {
+            const hero = new Sprite(this.inventoryHero.texture);
+            hero.anchor.set(0.5);
+            const factor = Math.min(2.7, 135 / hero.texture.width, 210 / hero.texture.height);
+            hero.scale.set(factor);
+            hero.position.set(183, 248);
+            this.inventoryWindow.addChild(hero);
+        } else this.invText("ADVENTURER", 183, 235, 15, 0xc5a87e, true);
+        const equipment = [
+            { item: equippedArmor, x: 36, y: 156, symbol: "▣", label: "ARMOUR" },
+            { item: equippedWeapon, x: 276, y: 156, symbol: "⚔", label: "WEAPON" }
+        ];
+        for (const e of equipment) {
+            const g = new Graphics().roundRect(e.x, e.y, 64, 66, 4).fill(0x172025)
+                .roundRect(e.x, e.y, 64, 66, 4).stroke({ color: 0x926b3d, width: 2 });
+            g.eventMode = "static"; g.cursor = "pointer";
+            g.on("pointertap", () => { if (e.item) { const idx = items.indexOf(e.item); if (idx >= 0) { this.inventoryPage = Math.floor(idx / 9); this.selectedInventoryIndex = idx; this.updateInventory(items, equippedWeapon, equippedArmor); } } });
+            this.inventoryWindow.addChild(g);
+            // Display the actual equipped item, not just the generic slot symbol.
+            this.invText(e.symbol, e.x + 32, e.y + (e.item ? 5 : 8), 26,
+                e.item ? 0xffdc82 : 0x806c55, true);
+            this.invText(e.item ? e.item.name : e.label, e.x + 32,
+                e.y + 42, e.item ? 9 : 10, e.item ? 0xffe0a1 : 0x9c8b75, true);
+            if (e.item) {
+                const indicator = new Graphics().roundRect(e.x + 3, e.y + 3, 58, 60, 3)
+                    .stroke({ color: 0xffd36b, width: 2 });
+                this.inventoryWindow.addChild(indicator);
+            }
         }
-        const pageItems = items.slice(this.inventoryPage * 9, (this.inventoryPage + 1) * 9);
-        const itemLines = pageItems.map((item, index) => {
-            const equipped = item === equippedWeapon || item === equippedArmor ? " [EQUIPPED]" : "";
-            const quantity = item.quantity > 1 ? ` x${item.quantity}` : "";
-            const details = item.type === ItemType.Consumable
-                ? item.effect === ConsumableEffect.Heal
-                    ? ` - Heals ${item.strength} HP`
-                    : ""
-                : item.type === ItemType.Armor
-                    ? ` - Defense ${item.defense}`
-                    : item.damage
-                        ? ` - Damage ${item.damage.count}d${item.damage.sides}${item.damage.bonus > 0 ? `+${item.damage.bonus}` : ""}`
-                        : "";
-            return `${index + 1}. ${item.name}${quantity}${details}${equipped}`;
-        });
-        const action = this.droppingItem ? "DROP ITEM" : "USE / EQUIP";
-        this.inventoryText.text =
-            `INVENTORY - ${action}\n` +
-            `Page ${this.inventoryPage + 1} / ${totalPages}\n\n` +
-            `${itemLines.join("\n")}\n\n` +
-            `[ / ] - Change page\n` +
-            `D - ${this.droppingItem ? "Cancel drop" : "Drop item"}\n` +
-            `1-9 - ${this.droppingItem ? "Drop selected item" : "Select item"}`;
+        this.invText(equippedWeapon?.name ?? "No weapon", 183, 376, 13, 0xd4b68a, true);
+        this.invText(equippedArmor?.name ?? "No armour", 183, 395, 13, 0xd4b68a, true);
+        const totalPages = Math.max(1, Math.ceil(items.length / 9));
+        this.inventoryPage = Math.max(0, Math.min(totalPages - 1, this.inventoryPage));
+        if (this.selectedInventoryIndex >= items.length) this.selectedInventoryIndex = Math.max(0, items.length - 1);
+        for (let i = 0; i < 9; i++) {
+            const index = this.inventoryPage * 9 + i;
+            const item = items[index];
+            const x = 385 + (i % 3) * 126, y = 124 + Math.floor(i / 3) * 83;
+            const selected = item && index === this.selectedInventoryIndex;
+            const g = new Graphics().roundRect(x, y, 115, 73, 5).fill(0x222b30)
+                .roundRect(x, y, 115, 73, 5).stroke({ color: selected ? 0xffd479 : 0x705236, width: selected ? 3 : 1 });
+            if (item) { g.eventMode = "static"; g.cursor = "pointer"; g.on("pointertap", () => { this.selectedInventoryIndex = index; this.updateInventory(items, equippedWeapon, equippedArmor); }); }
+            this.inventoryWindow.addChild(g);
+            if (!item) continue;
+            const symbol = item.type === ItemType.Weapon ? "⚔" : item.type === ItemType.Armor ? "▣" : item.effect === ConsumableEffect.Heal ? "♥" : "✦";
+            this.invText(symbol, x + 57, y + 4, 23, item.type === ItemType.Consumable ? 0xf27a83 : 0xe3bb73, true);
+            const shortName = item.name.length > 17 ? item.name.slice(0, 16) + "…" : item.name;
+            this.invText(shortName, x + 57, y + 36, 12, 0xf5dbb1, true);
+            if (item.quantity > 1) this.invText(`×${item.quantity}`, x + 100, y + 53, 11, 0xffd57b, true);
+        }
+        this.invText(`Page ${this.inventoryPage + 1} / ${totalPages}`, 572, 379, 15, 0xe0c392, true);
+        this.invButton("◀", 477, 372, 40, 32, () => this.changeInventoryPage(-1, items, equippedWeapon, equippedArmor), this.inventoryPage > 0);
+        this.invButton("▶", 635, 372, 40, 32, () => this.changeInventoryPage(1, items, equippedWeapon, equippedArmor), this.inventoryPage < totalPages - 1);
+        const item = items[this.selectedInventoryIndex];
+        if (item) {
+            this.invText(item.name, 36, 440, 20, 0xffe2ad);
+            const detail = item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
+                : item.type === ItemType.Armor ? `Defense: ${item.defense}`
+                : item.effect === ConsumableEffect.Heal ? `Restores ${item.strength} health` : "Returns you to town";
+            this.invText(`${detail}    •    Value: ${item.value} gold`, 36, 476, 15, 0xcbb69b);
+            const equipped = item === equippedWeapon || item === equippedArmor;
+            this.invButton(item.type === ItemType.Consumable ? "USE" : equipped ? "UNEQUIP" : "EQUIP", 515, 448, 110, 44,
+                () => this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)), true, true);
+            this.invButton("DROP", 641, 448, 112, 44, () => {
+                this.onInventoryAction?.("d");
+                this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1));
+            });
+        } else this.invText("Your backpack is empty", 36, 457, 19, 0xd9b98a);
     }
 
     public setGold(gold: number): void {
@@ -218,6 +313,7 @@ export class HudRenderer extends Container {
     public resizeShop(screenWidth: number, screenHeight: number): void {
         this.shopScreenWidth = screenWidth;
         this.shopScreenHeight = screenHeight;
+        if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor);
         if (this.shopWindow.visible && this.currentShop) {
             this.updateShop(this.currentShop, this.currentGold, this.currentItems, this.currentMode,
                 this.currentWeapon, this.currentArmor);

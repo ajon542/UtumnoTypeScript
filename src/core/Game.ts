@@ -70,6 +70,7 @@ export class Game {
     ) {
         this.app.stage.addChild(this.world);
         this.app.stage.addChild(this.hud);
+        this.hud.onInventoryAction = (key: string) => this.handleKeyDown(new KeyboardEvent("keydown", { key }));
         this.input = new InputSystem(
             this.app,
             this.world,
