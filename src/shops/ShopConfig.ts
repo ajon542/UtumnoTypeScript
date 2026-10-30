@@ -1,3 +1,5 @@
+import { WEARABLE_ARMOR_DEFINITIONS } from "../data/ArmorConfig";
+import { EquipmentSlot } from "../items/EquipmentSlot";
 
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "./Shop";
@@ -28,17 +30,13 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
     {
         name: "Armoury",
         acceptedTypes: [ItemType.Armor],
-        inventory: [
-            new Item("Iron Armor", ItemType.Armor, {
-                defense: 2
-            }),
-            new Item("Steel Armor", ItemType.Armor, {
-                defense: 5
-            }),
-            new Item("Mithril Armor", ItemType.Armor, {
-                defense: 8
-            })
-        ]
+        inventory: WEARABLE_ARMOR_DEFINITIONS
+            .filter(definition => definition.minDepth <= 10 && definition.maxDepth >= 1)
+            .map(definition => new Item(definition.name, ItemType.Armor, {
+                equipmentSlot: definition.slot,
+                defense: definition.defense,
+                baseValue: definition.basePrice
+            }))
     },
     {
         name: "General Store",
@@ -51,8 +49,9 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
             new Item("Rusty Sword", ItemType.Weapon, {
                 damage: { count: 1, sides: 4, bonus: 0 }
             }),
-            new Item("Rusty Armor", ItemType.Armor, {
-                defense: 1
+            new Item("Ragged Tunic", ItemType.Armor, {
+                equipmentSlot: EquipmentSlot.Chest,
+                defense: 1, baseValue: 5
             })
         ]
     },
@@ -102,7 +101,9 @@ export function cloneItem(item: Item): Item {
         baseValue: item.baseValue,
         damage: item.damage ? { ...item.damage } : undefined,
         defense: item.defense,
-        strength: item.strength
+        strength: item.strength,
+        equipmentSlot: item.equipmentSlot,
+        visualId: item.visualId
     });
 }
 

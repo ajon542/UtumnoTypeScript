@@ -66,7 +66,7 @@ export class GroundItemSystem {
     public dropItem(player: Player, item: Item): boolean {
         if (!player.inventory.includes(item)) return false;
 
-        if (player.equippedWeapon === item || player.equippedArmor === item) {
+        if (player.isEquipped(item)) {
             return false;
         }
 

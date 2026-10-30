@@ -3,7 +3,7 @@ import { EquipmentSlot } from "./EquipmentSlot";
 import { DiceRoll } from "../core/DiceRoll";
 import { DiceSystem } from "../systems/DiceSystem";
 import { WEAPON_DEFINITIONS } from "../data/WeaponConfig";
-import { ARMOR_DEFINITIONS } from "../data/ArmorConfig";
+import { ARMOR_DEFINITIONS, WEARABLE_ARMOR_DEFINITIONS } from "../data/ArmorConfig";
 
 export enum ItemType {
     Weapon,
@@ -73,7 +73,7 @@ export class Item {
         }
 
         if (this.type === ItemType.Armor) {
-            const definition = ARMOR_DEFINITIONS.find(
+            const definition = [...ARMOR_DEFINITIONS, ...WEARABLE_ARMOR_DEFINITIONS].find(
                 armor => armor.name === this.name
             );
 

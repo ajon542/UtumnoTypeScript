@@ -31,7 +31,7 @@ export class Shop {
     }
 
     public sell(player: Player, item: Item): boolean {
-        if (player.equippedWeapon === item || player.equippedArmor === item) {
+        if (player.isEquipped(item)) {
             return false;
         }
 
