@@ -15,8 +15,11 @@ export class HudRenderer extends Container {
     private readonly inventoryWindow = new Container();
     private readonly inventoryBackdrop = new Graphics();
     private selectedInventoryIndex = 0;
+    private selectedEquipment: "weapon" | "armor" | null = null;
+    public onEquipmentUnequip?: (slot: "weapon" | "armor") => void;
+    private readonly itemIconCache = new Map<string, Texture>();
     public onInventoryAction?: (key: string) => void;
-    private inventoryHero: Sprite | null = null;
+    private inventoryHeroFrames: Texture[] = [];
     private readonly attackText: Text;
     private readonly defenseText: Text;
     private readonly goldText: Text;
@@ -66,10 +69,18 @@ export class HudRenderer extends Container {
         this.inventoryText.visible = false;
         this.inventoryWindow.visible = false;
         this.inventoryWindow.addChild(this.inventoryBackdrop);
-        void Assets.load<Texture>("assets/sprites/player-walk/down-0.png").then(texture => {
-            this.inventoryHero = new Sprite(texture);
+        void Promise.all(Array.from({ length: 6 }, (_, i) =>
+            Assets.load<Texture>(`assets/sprites/player-walk/down-${i}.png`)
+        )).then(textures => {
+            this.inventoryHeroFrames = textures;
             if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor);
         }).catch(() => {});
+        for (const [kind, file] of [["weapon", "sword"], ["armor", "armor"], ["heal", "potion"], ["scroll", "scroll"]] as const) {
+            void Assets.load<Texture>(`assets/items/${file}.png`).then(texture => {
+                this.itemIconCache.set(kind, texture);
+                if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor);
+            }).catch(() => {});
+        }
         this.shopText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20, lineHeight: 30 } });
         this.shopText.visible = false;
         this.shopWindow.visible = false;
@@ -171,6 +182,7 @@ export class HudRenderer extends Container {
         this.inventoryWindow.visible = true;
         this.inventoryPage = 0;
         this.selectedInventoryIndex = 0;
+        this.selectedEquipment = null;
         this.updateInventory(items, equippedWeapon, equippedArmor);
     }
 
@@ -178,6 +190,7 @@ export class HudRenderer extends Container {
         this.inventoryWindow.visible = false;
         this.inventoryText.visible = false;
         this.inventoryPage = 0;
+        this.selectedEquipment = null;
         this.droppingItem = false;
     }
 
@@ -186,6 +199,7 @@ export class HudRenderer extends Container {
         const maxPage = Math.max(0, Math.ceil(items.length / 9) - 1);
         this.inventoryPage = Math.max(0, Math.min(maxPage, this.inventoryPage + change));
         this.selectedInventoryIndex = this.inventoryPage * 9;
+        this.selectedEquipment = null;
         this.updateInventory(items, equippedWeapon, equippedArmor);
     }
 
@@ -202,6 +216,20 @@ export class HudRenderer extends Container {
         if (enabled) { g.eventMode = "static"; g.cursor = "pointer"; g.on("pointertap", action); }
         this.inventoryWindow.addChild(g);
         this.invText(value, x + w / 2, y + (h - 19) / 2, 17, enabled ? 0xffe4b3 : 0x80715d, true);
+    }
+
+    private invIcon(item: Item, x: number, y: number, size: number): void {
+        const kind = item.type === ItemType.Weapon ? "weapon" : item.type === ItemType.Armor ? "armor"
+            : item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
+        const texture = this.itemIconCache.get(kind);
+        if (!texture) { this.invText(kind === "weapon" ? "⚔" : kind === "armor" ? "▣" : kind === "heal" ? "♥" : "✦", x, y - size / 2, size * .65, 0xe3bb73, true); return; }
+        const sprite = new Sprite(texture);
+        sprite.anchor.set(0.5);
+        sprite.position.set(x, y);
+        sprite.width = size;
+        sprite.height = size;
+        sprite.eventMode = "none";
+        this.inventoryWindow.addChild(sprite);
     }
 
     public updateInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item): void {
@@ -229,11 +257,12 @@ export class HudRenderer extends Container {
         this.invText("BACKPACK", 379, 91, 17);
         this.invText(`${items.length} items`, 671, 92, 14);
         // Equipment area: use actual character sprite, not an image of a different hero.
-        const portrait = new Graphics().roundRect(99, 131, 169, 239, 7).fill(0x33261e)
-            .roundRect(99, 131, 169, 239, 7).stroke({ color: 0x725034, width: 2 });
+        const portrait = new Graphics().roundRect(106, 131, 162, 239, 7).fill(0x33261e)
+            .roundRect(106, 131, 162, 239, 7).stroke({ color: 0x725034, width: 2 });
         this.inventoryWindow.addChild(portrait);
-        if (this.inventoryHero) {
-            const hero = new Sprite(this.inventoryHero.texture);
+        if (this.inventoryHeroFrames.length) {
+            // Static downward-facing pose; animation can be added during final polish.
+            const hero = new Sprite(this.inventoryHeroFrames[0]);
             hero.anchor.set(0.5);
             const factor = Math.min(2.7, 135 / hero.texture.width, 210 / hero.texture.height);
             hero.scale.set(factor);
@@ -241,28 +270,26 @@ export class HudRenderer extends Container {
             this.inventoryWindow.addChild(hero);
         } else this.invText("ADVENTURER", 183, 235, 15, 0xc5a87e, true);
         const equipment = [
-            { item: equippedArmor, x: 36, y: 156, symbol: "▣", label: "ARMOUR" },
-            { item: equippedWeapon, x: 276, y: 156, symbol: "⚔", label: "WEAPON" }
+            { item: equippedArmor, x: 37, y: 156, symbol: "▣", label: "ARMOUR" },
+            { item: equippedWeapon, x: 273, y: 156, symbol: "⚔", label: "WEAPON" }
         ];
         for (const e of equipment) {
             const g = new Graphics().roundRect(e.x, e.y, 64, 66, 4).fill(0x172025)
                 .roundRect(e.x, e.y, 64, 66, 4).stroke({ color: 0x926b3d, width: 2 });
             g.eventMode = "static"; g.cursor = "pointer";
-            g.on("pointertap", () => { if (e.item) { const idx = items.indexOf(e.item); if (idx >= 0) { this.inventoryPage = Math.floor(idx / 9); this.selectedInventoryIndex = idx; this.updateInventory(items, equippedWeapon, equippedArmor); } } });
+            g.on("pointertap", () => {
+                if (!e.item) return;
+                this.selectedEquipment = e.item.type === ItemType.Armor ? "armor" : "weapon";
+                this.updateInventory(items, equippedWeapon, equippedArmor);
+            });
             this.inventoryWindow.addChild(g);
-            // Display the actual equipped item, not just the generic slot symbol.
-            this.invText(e.symbol, e.x + 32, e.y + (e.item ? 5 : 8), 26,
-                e.item ? 0xffdc82 : 0x806c55, true);
-            this.invText(e.item ? e.item.name : e.label, e.x + 32,
-                e.y + 42, e.item ? 9 : 10, e.item ? 0xffe0a1 : 0x9c8b75, true);
             if (e.item) {
+                this.invIcon(e.item, e.x + 32, e.y + 33, 46);
                 const indicator = new Graphics().roundRect(e.x + 3, e.y + 3, 58, 60, 3)
-                    .stroke({ color: 0xffd36b, width: 2 });
+                    .stroke({ color: 0xffd36b, width: this.selectedEquipment === (e.item.type === ItemType.Armor ? "armor" : "weapon") ? 3 : 1 });
                 this.inventoryWindow.addChild(indicator);
-            }
+            } else this.invText(e.symbol, e.x + 32, e.y + 17, 26, 0x806c55, true);
         }
-        this.invText(equippedWeapon?.name ?? "No weapon", 183, 376, 13, 0xd4b68a, true);
-        this.invText(equippedArmor?.name ?? "No armour", 183, 395, 13, 0xd4b68a, true);
         const totalPages = Math.max(1, Math.ceil(items.length / 9));
         this.inventoryPage = Math.max(0, Math.min(totalPages - 1, this.inventoryPage));
         if (this.selectedInventoryIndex >= items.length) this.selectedInventoryIndex = Math.max(0, items.length - 1);
@@ -273,32 +300,33 @@ export class HudRenderer extends Container {
             const selected = item && index === this.selectedInventoryIndex;
             const g = new Graphics().roundRect(x, y, 115, 73, 5).fill(0x222b30)
                 .roundRect(x, y, 115, 73, 5).stroke({ color: selected ? 0xffd479 : 0x705236, width: selected ? 3 : 1 });
-            if (item) { g.eventMode = "static"; g.cursor = "pointer"; g.on("pointertap", () => { this.selectedInventoryIndex = index; this.updateInventory(items, equippedWeapon, equippedArmor); }); }
+            if (item) { g.eventMode = "static"; g.cursor = "pointer"; g.on("pointertap", () => { this.selectedInventoryIndex = index; this.selectedEquipment = null; this.updateInventory(items, equippedWeapon, equippedArmor); }); }
             this.inventoryWindow.addChild(g);
             if (!item) continue;
-            const symbol = item.type === ItemType.Weapon ? "⚔" : item.type === ItemType.Armor ? "▣" : item.effect === ConsumableEffect.Heal ? "♥" : "✦";
-            this.invText(symbol, x + 57, y + 4, 23, item.type === ItemType.Consumable ? 0xf27a83 : 0xe3bb73, true);
-            const shortName = item.name.length > 17 ? item.name.slice(0, 16) + "…" : item.name;
-            this.invText(shortName, x + 57, y + 36, 12, 0xf5dbb1, true);
+            this.invIcon(item, x + 57, y + 36, 53);
             if (item.quantity > 1) this.invText(`×${item.quantity}`, x + 100, y + 53, 11, 0xffd57b, true);
         }
         this.invText(`Page ${this.inventoryPage + 1} / ${totalPages}`, 572, 379, 15, 0xe0c392, true);
         this.invButton("◀", 477, 372, 40, 32, () => this.changeInventoryPage(-1, items, equippedWeapon, equippedArmor), this.inventoryPage > 0);
         this.invButton("▶", 635, 372, 40, 32, () => this.changeInventoryPage(1, items, equippedWeapon, equippedArmor), this.inventoryPage < totalPages - 1);
-        const item = items[this.selectedInventoryIndex];
+        const item = this.selectedEquipment === "weapon" ? equippedWeapon : this.selectedEquipment === "armor" ? equippedArmor : items[this.selectedInventoryIndex];
         if (item) {
             this.invText(item.name, 36, 440, 20, 0xffe2ad);
             const detail = item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
                 : item.type === ItemType.Armor ? `Defense: ${item.defense}`
                 : item.effect === ConsumableEffect.Heal ? `Restores ${item.strength} health` : "Returns you to town";
             this.invText(`${detail}    •    Value: ${item.value} gold`, 36, 476, 15, 0xcbb69b);
-            const equipped = item === equippedWeapon || item === equippedArmor;
-            this.invButton(item.type === ItemType.Consumable ? "USE" : equipped ? "UNEQUIP" : "EQUIP", 515, 448, 110, 44,
-                () => this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)), true, true);
-            this.invButton("DROP", 641, 448, 112, 44, () => {
-                this.onInventoryAction?.("d");
-                this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1));
-            });
+            if (this.selectedEquipment) {
+                const slot = this.selectedEquipment;
+                this.invButton("UNEQUIP", 515, 448, 110, 44, () => this.onEquipmentUnequip?.(slot), true, true);
+            } else {
+                this.invButton(item.type === ItemType.Consumable ? "USE" : "EQUIP", 515, 448, 110, 44,
+                    () => this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)), true, true);
+                this.invButton("DROP", 641, 448, 112, 44, () => {
+                    this.onInventoryAction?.("d");
+                    this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1));
+                });
+            }
         } else this.invText("Your backpack is empty", 36, 457, 19, 0xd9b98a);
     }
 
@@ -544,5 +572,6 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
         this.lootNotificationRemaining = 0;
     }
 }
+
 
 

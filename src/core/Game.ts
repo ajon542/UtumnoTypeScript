@@ -71,6 +71,13 @@ export class Game {
         this.app.stage.addChild(this.world);
         this.app.stage.addChild(this.hud);
         this.hud.onInventoryAction = (key: string) => this.handleKeyDown(new KeyboardEvent("keydown", { key }));
+        this.hud.onEquipmentUnequip = slot => {
+            const item = slot === "weapon" ? this.player.equippedWeapon : this.player.equippedArmor;
+            if (!item) return;
+            this.player.unequipItem(item);
+            this.updateHud();
+            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor);
+        };
         this.input = new InputSystem(
             this.app,
             this.world,

@@ -141,51 +141,33 @@ export class Player extends Entity {
     }
 
     public equipItem(item: Item): void {
-        if (!this.inventory.includes(item)) {
-            return;
-        }
-
+        const index = this.inventory.indexOf(item);
+        if (index < 0) return;
         if (item.type === ItemType.Weapon) {
+            if (this.equippedWeapon) this.inventory.push(this.equippedWeapon);
+            this.inventory.splice(index, 1);
             this.equippedWeapon = item;
-            return;
-        }
-
-        if (item.type === ItemType.Armor) {
+        } else if (item.type === ItemType.Armor) {
+            if (this.equippedArmor) this.inventory.push(this.equippedArmor);
+            this.inventory.splice(index, 1);
             this.equippedArmor = item;
         }
     }
 
     public unequipItem(item: Item): void {
-        if (this.equippedWeapon === item) {
-            this.equippedWeapon = undefined;
-        }
-
-        if (this.equippedArmor === item) {
-            this.equippedArmor = undefined;
-        }
+        if (this.equippedWeapon === item) this.equippedWeapon = undefined;
+        else if (this.equippedArmor === item) this.equippedArmor = undefined;
+        else return;
+        this.inventory.push(item);
     }
 
     public equipIfBetter(item: Item): void {
         if (item.type === ItemType.Weapon) {
-            const newDamage = item.damage
-                ? DiceSystem.average(item.damage)
-                : 0;
-
-            const equippedDamage = this.equippedWeapon?.damage
-                ? DiceSystem.average(this.equippedWeapon.damage)
-                : 0;
-
-            if (!this.equippedWeapon || newDamage > equippedDamage) {
-                this.equippedWeapon = item;
-            }
-
-            return;
-        }
-
-        if (item.type === ItemType.Armor) {
-            if (!this.equippedArmor || item.defense > this.equippedArmor.defense) {
-                this.equippedArmor = item;
-            }
+            const damage = item.damage ? DiceSystem.average(item.damage) : 0;
+            const current = this.equippedWeapon?.damage ? DiceSystem.average(this.equippedWeapon.damage) : 0;
+            if (!this.equippedWeapon || damage > current) this.equipItem(item);
+        } else if (item.type === ItemType.Armor) {
+            if (!this.equippedArmor || item.defense > this.equippedArmor.defense) this.equipItem(item);
         }
     }
 
