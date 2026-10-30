@@ -311,12 +311,7 @@ export class Game {
         }
         if (this.hud.isInventoryOpen) {
             if (event.key === "Escape") {
-                this.hud.cancelDropMode();
-                this.hud.updateInventory(
-                    this.player.inventory,
-                    this.player.equippedWeapon,
-                    this.player.equippedArmor
-                );
+                this.hud.hideInventory();
                 return;
             }
             if (event.key === "[" || event.key === "]") {
