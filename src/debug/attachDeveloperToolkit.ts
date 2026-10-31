@@ -1,16 +1,68 @@
-﻿import type { Application } from "pixi.js";
+import type { Application } from "pixi.js";
 import type { Game } from "../core/Game";
+import { RoomType } from "../dungeon/Room";
+import { TILE_SIZE } from "../core/GameConfig";
 import { DeveloperToolkit } from "./DeveloperToolkit";
 import { GameAdapter } from "./GameAdapter";
 
 /** Development-only overlay. The game never imports or owns this module. */
 export function attachDeveloperToolkit(game: Game, app: Application): () => void {
     const adapter = new GameAdapter(game);
+    const overlay = document.createElement("div");
+    overlay.id = "utumno-debug-room-labels";
+    overlay.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:9000;overflow:hidden;display:none";
+    document.body.append(overlay);
+    let labelsEnabled = false;
+    let lastLevel = adapter.getLevel();
+    const roomLabels: HTMLDivElement[] = [];
+    const names: Record<RoomType, string> = {
+        [RoomType.Ordinary]: "Ordinary Chamber",
+        [RoomType.MonsterDen]: "Monster Den",
+        [RoomType.Guardroom]: "Guardroom",
+        [RoomType.TreasureChamber]: "Treasure Chamber"
+    };
+    const rebuildLabels = (): void => {
+        overlay.replaceChildren();
+        roomLabels.length = 0;
+        for (const room of lastLevel.rooms) {
+            const label = document.createElement("div");
+            label.textContent = names[room.type] ?? room.type;
+            label.style.cssText = "position:absolute;white-space:nowrap;transform:translate(-50%,-50%);background:#0b1429e8;color:#ffdf90;border:1px solid #b99552;border-radius:4px;padding:3px 6px;font:600 11px monospace;text-shadow:0 1px 2px #000";
+            overlay.append(label);
+            roomLabels.push(label);
+        }
+    };
+    const updateLabels = (): void => {
+        if (!labelsEnabled) return;
+        const level = adapter.getLevel();
+        if (level !== lastLevel) { lastLevel = level; rebuildLabels(); }
+        const rect = app.canvas.getBoundingClientRect();
+        const sx = rect.width / app.screen.width;
+        const sy = rect.height / app.screen.height;
+        level.rooms.forEach((room, i) => {
+            const point = (game as unknown as { world: import("pixi.js").Container }).world.toGlobal({
+                x: (room.centerX + 0.5) * TILE_SIZE,
+                y: (room.centerY + 0.5) * TILE_SIZE
+            });
+            const x = rect.left + point.x * sx;
+            const y = rect.top + point.y * sy;
+            roomLabels[i].style.left = `${x}px`;
+            roomLabels[i].style.top = `${y}px`;
+            roomLabels[i].style.display = x < rect.left || x > rect.right || y < rect.top || y > rect.bottom ? "none" : "block";
+        });
+    };
     const toolkit = new DeveloperToolkit(
         () => adapter.getGold(),
         amount => adapter.addGold(amount),
-        amount => adapter.setGold(amount)
+        amount => adapter.setGold(amount),
+        () => labelsEnabled,
+        enabled => {
+            labelsEnabled = enabled;
+            overlay.style.display = enabled ? "block" : "none";
+            if (enabled) { lastLevel = adapter.getLevel(); rebuildLabels(); updateLabels(); }
+        }
     );
+    app.ticker.add(updateLabels);
     let wasRunning = false;
     const onKeyDown = (event: KeyboardEvent): void => {
         if (event.key === "F9" || (toolkit.isOpen && event.key === "Escape")) {
@@ -55,6 +107,8 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         window.removeEventListener("keyup", onKeyUp, true);
         window.removeEventListener("blur", onBlur, true);
         if (toolkit.isOpen && wasRunning) app.ticker.start();
+        app.ticker.remove(updateLabels);
+        overlay.remove();
         toolkit.destroy();
     };
 }

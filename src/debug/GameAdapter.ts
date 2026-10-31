@@ -1,9 +1,11 @@
 import type { Game } from "../core/Game";
+import type { DungeonLevel } from "../dungeon/DungeonLevel";
 import type { Player } from "../entities/Player";
 
 // Debug-only view of existing internal state. No changes to Game or Player APIs.
 type GameInternals = {
     player: Player;
+    level: DungeonLevel;
     input: { clear(): void };
     updateHud(): void;
 };
@@ -13,6 +15,7 @@ export class GameAdapter {
     constructor(game: Game) {
         this.internals = game as unknown as GameInternals;
     }
+    getLevel(): DungeonLevel { return this.internals.level; }
     getGold(): number { return this.internals.player.gold; }
     addGold(amount: number): void {
         this.internals.player.addGold(amount);

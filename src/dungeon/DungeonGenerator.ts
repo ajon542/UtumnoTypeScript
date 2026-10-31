@@ -1,5 +1,5 @@
 import { DungeonLevel } from "./DungeonLevel";
-import { Room } from "./Room";
+import { Room, RoomType } from "./Room";
 import { TileType } from "./Tile";
 
 export class DungeonGenerator {
@@ -40,9 +40,26 @@ export class DungeonGenerator {
             level.rooms.push(room);
         }
 
+        this.assignRoomTypes(level);
         this.placeStairs(level);
 
         return level;
+    }
+
+    private assignRoomTypes(level: DungeonLevel): void {
+        // Reserve the entry and exit chambers for safe staircase access.
+        const eligible = level.rooms.slice(1, -1);
+        for (const room of eligible) {
+            const roll = Math.random();
+            room.type = roll < 0.42 ? RoomType.Ordinary
+                : roll < 0.70 ? RoomType.MonsterDen
+                : roll < 0.90 ? RoomType.Guardroom
+                : RoomType.TreasureChamber;
+        }
+        // A dungeon with enough rooms should have at least one meaningful find.
+        if (eligible.length >= 4 && !eligible.some(room => room.type === RoomType.TreasureChamber)) {
+            eligible[Math.floor(Math.random() * eligible.length)].type = RoomType.TreasureChamber;
+        }
     }
 
     private createRandomRoom(

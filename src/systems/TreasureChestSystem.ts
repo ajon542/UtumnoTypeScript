@@ -1,5 +1,7 @@
 import { ROOM_CHEST_SPAWN_CHANCE } from "../core/GameConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
+import { RoomType } from "../dungeon/Room";
+import { canWalkAt } from "./StairCollision";
 import { TileType } from "../dungeon/Tile";
 import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
@@ -29,13 +31,17 @@ export class TreasureChestSystem {
         if (level.depth === 0) return;
 
         for (const room of level.rooms) {
-            if (Math.random() >= ROOM_CHEST_SPAWN_CHANCE) continue;
+            const chance = room.type === RoomType.TreasureChamber ? 1
+                : room.type === RoomType.MonsterDen ? 0.05
+                : room.type === RoomType.Guardroom ? 0.15
+                : ROOM_CHEST_SPAWN_CHANCE;
+            if (Math.random() >= chance) continue;
 
             const positions: { x: number; y: number }[] = [];
 
             for (let y = room.y; y < room.y + room.height; y++) {
                 for (let x = room.x; x < room.x + room.width; x++) {
-                    if (level.getTile(x, y)?.type !== TileType.Floor) continue;
+                    if (level.getTile(x, y)?.type !== TileType.Floor || !canWalkAt(level, x, y)) continue;
                     if (player.x === x && player.y === y) continue;
                     if (monsters.some(monster => monster.x === x && monster.y === y)) continue;
                     if (this.chests.some(chest => chest.x === x && chest.y === y)) continue;

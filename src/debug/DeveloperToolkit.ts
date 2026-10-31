@@ -1,11 +1,13 @@
-﻿/** Development-only DOM overlay. Never constructed in production builds. */
+/** Development-only DOM overlay. Never constructed in production builds. */
 export class DeveloperToolkit {
     private readonly root: HTMLDivElement;
     private readonly goldLabel: HTMLSpanElement;
     public isOpen = false;
 
     constructor(private readonly getGold: () => number, private readonly addGold: (amount: number) => void,
-        private readonly setGold: (amount: number) => void) {
+        private readonly setGold: (amount: number) => void,
+        private readonly getRoomLabelsEnabled: () => boolean,
+        private readonly setRoomLabelsEnabled: (enabled: boolean) => void) {
         this.root = document.createElement("div");
         this.root.id = "utumno-dev-toolkit";
         this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
@@ -36,6 +38,14 @@ export class DeveloperToolkit {
         makeButton("+10,000 gold", () => this.addGold(10000));
         makeButton("Reset to 100", () => this.setGold(100));
         panel.append(buttons);
+        const roomRow = document.createElement("label");
+        roomRow.style.cssText = "display:flex;gap:10px;align-items:center;margin:12px 0 18px;cursor:pointer";
+        const roomToggle = document.createElement("input");
+        roomToggle.type = "checkbox";
+        roomToggle.checked = this.getRoomLabelsEnabled();
+        roomToggle.addEventListener("change", () => this.setRoomLabelsEnabled(roomToggle.checked));
+        roomRow.append(roomToggle, document.createTextNode("Show room type labels (close F9 to inspect)"));
+        panel.append(roomRow);
         const form = document.createElement("form");
         form.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
         const input = document.createElement("input");

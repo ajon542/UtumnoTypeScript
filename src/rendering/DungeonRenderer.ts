@@ -1,4 +1,4 @@
-import { Assets, Container, Graphics, Sprite } from "pixi.js";
+import { Assets, Container, Graphics, Sprite, Texture } from "pixi.js";
 import { TILE_SIZE } from "../core/GameConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Tile, TileType, VisibilityState } from "../dungeon/Tile";
@@ -37,7 +37,7 @@ export class DungeonRenderer extends Container {
 
     // Per-light animation uses the existing frame update, with no new ticker or timers.
     private torchTimeMs = 0;
-    private readonly torchGlowLayers: Array<{ sprite: Graphics; phase: number }> = [];
+    private readonly torchGlowLayers: Array<{ sprite: Sprite; phase: number }> = [];
     private readonly townSmoke: Array<{ sprite: Graphics; x: number; y: number; phase: number }> = [];
 
     private readonly visibilityTargets = new Map<Tile, number>();
@@ -433,9 +433,9 @@ export class DungeonRenderer extends Container {
                 }
 
 
-                // Warm torch lighting: wider, gently fading amber pools.
-                // Amber illumination is attached to individual tile containers,
-                // so existing exploration/fog visibility applies automatically.
+                // Continuous wall-occluded lighting, rasterized at sub-tile resolution.
+                // A linear-filtered alpha texture removes the hard-edged Graphics rectangles
+                // while preserving actual masonry occlusion and the established falloff.
                 const cx = x + 0.5;
                 const cy = y + 0.5;
                 const near = lanternSources.filter(t => {
@@ -444,34 +444,70 @@ export class DungeonRenderer extends Container {
                     return dx * dx + dy * dy < 49;
                 });
                 if (near.length > 0) {
-                    const glow = new Graphics();
-                    const steps = 6;
-                    const cell = TILE_SIZE / steps;
-                    for (let gy = 0; gy < steps; gy++) {
-                        for (let gx = 0; gx < steps; gx++) {
-                            const wx = x + (gx + 0.5) / steps;
-                            const wy = y + (gy + 0.5) / steps;
-                            let strength = 0;
-                            for (const t of near) {
-                                const dist = Math.hypot(wx - t.sx, wy - t.sy);
-                                if (dist < 6.2 && lightReaches(t, wx, wy)) {
-                                    strength += Math.max(0, 1 - dist / 6.2) ** 1.5;
-                                }
-                            }
-                            const alpha = Math.min(0.28, strength * 0.32);
-                            if (alpha > 0.006) {
-                                glow.rect(gx * cell, gy * cell, cell, cell)
-                                    .fill({ color: 0xffc078, alpha });
+                    const resolution = 32;
+                    const canvas = document.createElement("canvas");
+                    canvas.width = resolution;
+                    canvas.height = resolution;
+                    const context = canvas.getContext("2d");
+                    if (context) {
+                        const pixels = context.createImageData(resolution, resolution);
+                        let lit = false;
+                        for (let py = 0; py < resolution; py++) {
+                            for (let px = 0; px < resolution; px++) {
+                                const wx = x + (px + 0.5) / resolution;
+                                const wy = y + (py + 0.5) / resolution;
+                                let strength = 0;
+                                // Sample the fractional visibility of each lantern at the
+                                // pixel boundary. A 3x3 filter is used only at partial
+                                // shadows; fully lit or blocked pixels retain the cheaper
+                                // 2x2 filter. All samples stay inside their source pixel,
+                                // avoiding blur across the actual wall geometry.
+                                const sampleLight = (offsets: readonly number[]): { sum: number; hits: number } => {
+                                    let sum = 0;
+                                    let hits = 0;
+                                    for (const ox of offsets) for (const oy of offsets) {
+                                        const sampleX = wx + ox / resolution;
+                                        const sampleY = wy + oy / resolution;
+                                        for (const t of near) {
+                                            const dist = Math.hypot(sampleX - t.sx, sampleY - t.sy);
+                                            if (dist < 6.2 && lightReaches(t, sampleX, sampleY)) {
+                                                sum += Math.max(0, 1 - dist / 6.2) ** 1.5;
+                                                hits++;
+                                            }
+                                        }
+                                    }
+                                    return { sum, hits };
+                                };
+                                const coarse = sampleLight([-0.35, 0.35]);
+                                // A partial shadow is where at least one but not every
+                                // sub-sample reaches the lantern; refine only those pixels.
+                                const partiallyOccluded = coarse.hits > 0 &&
+                                    coarse.hits < 4 * near.length;
+                                const refined = partiallyOccluded
+                                    ? sampleLight([-0.42, 0, 0.42]) : null;
+                                strength = refined ? refined.sum * (4 / 9) : coarse.sum;
+                                const alpha = Math.min(0.28, strength * 0.08);
+                                const offset = (py * resolution + px) * 4;
+                                pixels.data[offset] = 255;
+                                pixels.data[offset + 1] = 192;
+                                pixels.data[offset + 2] = 120;
+                                pixels.data[offset + 3] = Math.round(alpha * 255);
+                                if (alpha > 0.006) lit = true;
                             }
                         }
+                        if (lit) {
+                            context.putImageData(pixels, 0, 0);
+                            const glow = new Sprite(Texture.from(canvas));
+                            glow.width = TILE_SIZE;
+                            glow.height = TILE_SIZE;
+                            container.addChild(glow);
+                            const source = near.reduce((best, t) =>
+                                (cx - t.x - 0.5) ** 2 + (cy - t.y - 0.5) ** 2 <
+                                (cx - best.x - 0.5) ** 2 + (cy - best.y - 0.5) ** 2 ? t : best);
+                            this.torchGlowLayers.push({ sprite: glow,
+                                phase: source.x * 1.37 + source.y * 2.17 });
+                        }
                     }
-                    container.addChild(glow);
-                    // Nearest torch gives nearby tiles the same coherent flicker.
-                    const source = near.reduce((best, t) =>
-                        (cx - t.x - 0.5) ** 2 + (cy - t.y - 0.5) ** 2 <
-                        (cx - best.x - 0.5) ** 2 + (cy - best.y - 0.5) ** 2 ? t : best);
-                    this.torchGlowLayers.push({ sprite: glow,
-                        phase: source.x * 1.37 + source.y * 2.17 });
                 }
                 if (town && townAmbientPools.length > 0 && townGround) {
                     const ambient = new Graphics();

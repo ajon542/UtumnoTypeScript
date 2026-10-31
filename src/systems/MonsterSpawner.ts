@@ -2,7 +2,7 @@ import { canWalkAt } from "./StairCollision";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType } from "../dungeon/Tile";
 import { Monster, MonsterType } from "../entities/Monster";
-import { Room } from "../dungeon/Room";
+import { Room, RoomType } from "../dungeon/Room";
 import {
     GOBLIN_MIN_DEPTH,
     GOBLIN_SPAWN_CHANCE,
@@ -22,12 +22,22 @@ export class MonsterSpawner {
         for (let i = 1; i < level.rooms.length; i++) {
             const room = level.rooms[i];
 
-            // Not every room contains monsters.
-            if (Math.random() > ROOM_MONSTER_SPAWN_CHANCE) {
-                continue;
+            let monsterCount: number;
+            switch (room.type) {
+                case RoomType.MonsterDen:
+                    monsterCount = 3 + Math.floor(Math.random() * 2);
+                    break;
+                case RoomType.Guardroom:
+                    monsterCount = 1 + Math.floor(Math.random() * 2);
+                    break;
+                case RoomType.TreasureChamber:
+                    monsterCount = Math.random() < 0.65 ? 1 + Math.floor(Math.random() * 2) : 0;
+                    break;
+                default:
+                    if (Math.random() > ROOM_MONSTER_SPAWN_CHANCE) continue;
+                    monsterCount = MIN_MONSTERS_PER_ROOM + Math.floor(
+                        Math.random() * (MAX_MONSTERS_PER_ROOM - MIN_MONSTERS_PER_ROOM + 1));
             }
-
-            const monsterCount = MIN_MONSTERS_PER_ROOM + Math.floor(Math.random() * (MAX_MONSTERS_PER_ROOM - MIN_MONSTERS_PER_ROOM + 1));
 
             for (let j = 0; j < monsterCount; j++) {
                 const position = this.findSpawnPosition(level, room, monsters, playerX, playerY);
