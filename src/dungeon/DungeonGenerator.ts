@@ -42,6 +42,7 @@ export class DungeonGenerator {
 
         this.assignRoomTypes(level);
         this.placeStairs(level);
+        this.placeDenProps(level);
 
         return level;
     }
@@ -59,6 +60,34 @@ export class DungeonGenerator {
         // A dungeon with enough rooms should have at least one meaningful find.
         if (eligible.length >= 4 && !eligible.some(room => room.type === RoomType.TreasureChamber)) {
             eligible[Math.floor(Math.random() * eligible.length)].type = RoomType.TreasureChamber;
+        }
+    }
+
+    /** One solid piece of abandoned storage at most per den, tucked into a corner.
+     * Never occupies the centre routes or staircase approach areas. */
+    private placeDenProps(level: DungeonLevel): void {
+        for (const room of level.rooms) {
+            if (room.type !== RoomType.MonsterDen || room.width < 6 || room.height < 6) continue;
+            const choices = [
+                [room.x + 1, room.y + 1],
+                [room.x + room.width - 2, room.y + 1],
+                [room.x + 1, room.y + room.height - 2],
+                [room.x + room.width - 2, room.y + room.height - 2]
+            ];
+            const start = Math.floor(Math.random() * choices.length);
+            for (let i = 0; i < choices.length; i++) {
+                const [x, y] = choices[(start + i) % choices.length];
+                if (level.getTile(x, y)?.type !== TileType.Floor) continue;
+                // Require the immediate surrounding 3x3 area to be ordinary floor.
+                // This keeps props away from corridor cuts and special tiles.
+                let clear = true;
+                for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                    if (level.getTile(x + dx, y + dy)?.type !== TileType.Floor) clear = false;
+                }
+                if (!clear) continue;
+                level.solidProps.set(`${x},${y}`, Math.random() < 0.5 ? "storage-crates" : "storage-barrel");
+                break;
+            }
         }
     }
 

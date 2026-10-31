@@ -18,5 +18,5 @@ export function isStairOpening(level: DungeonLevel, x: number, y: number): boole
 }
 
 export function canWalkAt(level: DungeonLevel, x: number, y: number): boolean {
-    return Boolean(level.getTile(x, y)?.isWalkable) && !isStairOpening(level, x, y);
+    return Boolean(level.getTile(x, y)?.isWalkable) && !isStairOpening(level, x, y) && !level.solidProps.has(`${x},${y}`);
 }
