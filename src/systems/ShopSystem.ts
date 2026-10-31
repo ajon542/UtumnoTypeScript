@@ -4,6 +4,7 @@ import { HudRenderer } from "../rendering/HudRenderer";
 import { Shop } from "../shops/Shop";
 import { cloneItem, createTownShops, generateShopInventory, SHOP_DEFINITIONS } from "../shops/ShopConfig";
 import { ConsumableEffect, ItemType } from "../items/Item";
+import { shopListings, sameShopListingItem } from "../shops/ShopListings";
 
 export class ShopSystem {
     private activeShop: Shop | null = null;
@@ -72,7 +73,7 @@ export class ShopSystem {
         this.activeShop = shop;
         this.currentPlayer = player;
         this.mode = "buy";
-        this.hud.showShop(shop, player.gold, player.inventory, this.mode);
+        this.hud.showShop(shop, player.gold, player.inventory, this.mode, player.equippedWeapon, player.equippedArmor, player.equippedArmorSlots);
         console.log(`[BALANCE][SHOP] Opened ${shop.name}`);
     }
 
@@ -107,7 +108,7 @@ export class ShopSystem {
             return;
         }
         if (key === "[" || key === "]") {
-            this.hud.changeShopPage(key === "]" ? 1 : -1, shop, player.gold, player.inventory, this.mode, player.equippedWeapon, player.equippedArmor);
+            this.hud.changeShopPage(key === "]" ? 1 : -1, shop, player.gold, player.inventory, this.mode, player.equippedWeapon, player.equippedArmor, player.equippedArmorSlots);
             return;
         }
         if (!/^[1-9]$/.test(key)) return;
@@ -123,18 +124,30 @@ export class ShopSystem {
         const shop = this.activeShop;
         if (!shop) return;
         if (this.mode === "buy") {
-            const item = shop.inventory[index];
+            const listing = shopListings(shop.inventory)[index];
+            // Buy the LAST matching instance so the first one remains the
+            // stable position anchor until the entire stack is sold.
+            const item = listing && [...shop.inventory].reverse().find(candidate =>
+                sameShopListingItem(candidate, listing.item));
             if (item) {
                 const purchased = shop.buy(player, item);
+                this.hud.setShopNotice(purchased
+                    ? `Purchased ${item.name} for ${item.value} gold.`
+                    : player.gold < item.value
+                        ? `Not enough gold! Need ${item.value - player.gold} more.`
+                        : `Unable to purchase ${item.name}.`, !purchased);
                 console.log(purchased
                     ? `[BALANCE][SHOP] Purchased ${item.name}`
-                    : "[BALANCE][SHOP] Not enough gold");
+                    : "[BALANCE][SHOP] Purchase failed");
             }
         } else {
-            const sellableItems = player.inventory.filter(item => shop.acceptedTypes.includes(item.type));
-            const item = sellableItems[index];
+            const sellableItems = shopListings(player.inventory.filter(item => shop.acceptedTypes.includes(item.type)));
+            const item = sellableItems[index]?.item;
             if (item) {
                 const sold = shop.sell(player, item);
+                this.hud.setShopNotice(sold
+                    ? `Sold ${item.name} for ${item.sellValue} gold.`
+                    : `Unable to sell ${item.name}.`, !sold);
                 console.log(sold
                     ? `[BALANCE][SHOP] Sold ${item.name} for ${item.sellValue} gold`
                     : "[BALANCE][SHOP] Unable to sell item");
@@ -147,7 +160,7 @@ export class ShopSystem {
         if (!this.activeShop) return;
         this.hud.updateShop(
             this.activeShop, player.gold, player.inventory, this.mode,
-            player.equippedWeapon, player.equippedArmor
+            player.equippedWeapon, player.equippedArmor, player.equippedArmorSlots
         );
     }
 }

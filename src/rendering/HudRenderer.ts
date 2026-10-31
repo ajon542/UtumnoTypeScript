@@ -2,6 +2,7 @@ import { ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
 import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
+import { shopListings, equipmentComparison } from "../shops/ShopListings";
 
 export class HudRenderer extends Container {
     private readonly depthText: Text;
@@ -96,7 +97,7 @@ export class HudRenderer extends Container {
             if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
                 if (this.shopWindow.visible && this.currentShop) {
                     this.updateShop(this.currentShop, this.currentGold, this.currentItems,
-                        this.currentMode, this.currentWeapon, this.currentArmor);
+                        this.currentMode, this.currentWeapon, this.currentArmor, this.currentArmorSlots);
                 }
         }).catch(() => {});
         for (const [kind, file] of [["weapon", "sword"], ["armor", "armor"], ["heal", "potion"], ["scroll", "scroll"]] as const) {
@@ -113,7 +114,7 @@ export class HudRenderer extends Container {
                     if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
                     if (this.shopWindow.visible && this.currentShop) {
                         this.updateShop(this.currentShop, this.currentGold, this.currentItems,
-                            this.currentMode, this.currentWeapon, this.currentArmor);
+                            this.currentMode, this.currentWeapon, this.currentArmor, this.currentArmorSlots);
                     }
                 }).catch(() => {});
             }
@@ -360,6 +361,23 @@ export class HudRenderer extends Container {
                 : item.type === ItemType.Armor ? `Defense: ${item.defense}`
                 : item.effect === ConsumableEffect.Heal ? `Restores ${item.strength} health` : "Returns you to town";
             this.invText(`${detail}    •    Value: ${item.value} gold`, 36, 476, 15, 0xcbb69b);
+            if (!this.selectedEquipment && item.type !== ItemType.Consumable) {
+                const worn = item.type === ItemType.Weapon ? equippedWeapon
+                    : ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
+                        ? armorSlots[item.equipmentSlot as ArmorSlot] : undefined;
+                // Match shop comparison wording and keep it on the detail row,
+                // in the free space before the action buttons.
+                const comparison = equipmentComparison(item, worn);
+                if (comparison) {
+                    const match = comparison.match(/([+-]?\d+(?:\.\d+)?)\s+(avg damage|defence)$/);
+                    if (match) {
+                        const difference = Number(match[1]);
+                        const label = `${difference > 0 ? "+" : ""}${difference} ${item.type === ItemType.Weapon ? "avg DMG" : "DEF"}`;
+                        this.invText(label, 390, 476, 14,
+                            difference > 0 ? 0x9de1a3 : difference < 0 ? 0xf18b83 : 0xcbb69b);
+                    }
+                }
+            }
             if (this.selectedEquipment) {
                 const slot = this.selectedEquipment;
                 this.invButton("UNEQUIP", 515, 448, 110, 44, () => this.onEquipmentUnequip?.(slot), true, true);
@@ -388,7 +406,7 @@ export class HudRenderer extends Container {
         if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
         if (this.shopWindow.visible && this.currentShop) {
             this.updateShop(this.currentShop, this.currentGold, this.currentItems, this.currentMode,
-                this.currentWeapon, this.currentArmor);
+                this.currentWeapon, this.currentArmor, this.currentArmorSlots);
         }
     }
 
@@ -398,20 +416,30 @@ export class HudRenderer extends Container {
     private currentMode: "buy" | "sell" = "buy";
     private currentWeapon?: Item;
     private currentArmor?: Item;
+    private currentArmorSlots: Partial<Record<ArmorSlot, Item>> = {};
+    private shopNotice = "";
+    private shopNoticeError = false;
 
-    public showShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell"): void {
+    public setShopNotice(message: string, isError = false): void {
+        this.shopNotice = message;
+        this.shopNoticeError = isError;
+    }
+
+
+    public showShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = {}): void {
         this.inventoryText.visible = false;
         this.shopWindow.visible = true;
         this.shopPage = 0;
+        this.shopNotice = "";
         this.selectedShopIndex = 0;
-        this.updateShop(shop, gold, playerItems, mode);
+        this.updateShop(shop, gold, playerItems, mode, equippedWeapon, equippedArmor, armorSlots);
     }
 
-    public changeShopPage(change: number, shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item): void {
-        const items = mode === "buy" ? shop.inventory : playerItems.filter(item => shop.acceptedTypes.includes(item.type));
+    public changeShopPage(change: number, shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = {}): void {
+        const items = mode === "buy" ? shopListings(shop.inventory) : shopListings(playerItems.filter(item => shop.acceptedTypes.includes(item.type)));
         this.shopPage = Math.max(0, Math.min(Math.max(0, Math.ceil(items.length / 5) - 1), this.shopPage + change));
         this.selectedShopIndex = this.shopPage * 5;
-        this.updateShop(shop, gold, playerItems, mode, equippedWeapon, equippedArmor);
+        this.updateShop(shop, gold, playerItems, mode, equippedWeapon, equippedArmor, armorSlots);
     }
 
     public resetShopSelection(): void { this.selectedShopIndex = 0; }
@@ -420,10 +448,10 @@ export class HudRenderer extends Container {
 
     public selectShopItem(index: number): void {
         this.selectedShopIndex = index;
-        if (this.currentShop) this.updateShop(this.currentShop, this.currentGold, this.currentItems, this.currentMode, this.currentWeapon, this.currentArmor);
+        if (this.currentShop) this.updateShop(this.currentShop, this.currentGold, this.currentItems, this.currentMode, this.currentWeapon, this.currentArmor, this.currentArmorSlots);
     }
 
-    public updateShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item): void {
+    public updateShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = {}): void {
         const shopArtNames: Record<string, string> = {
     "General Store": "general-store",
     "GeneralStore": "general-store",
@@ -451,10 +479,11 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
         this.currentMode = mode;
         this.currentWeapon = equippedWeapon;
         this.currentArmor = equippedArmor;
-        const items = mode === "buy" ? shop.inventory : playerItems.filter(item => shop.acceptedTypes.includes(item.type));
+        this.currentArmorSlots = armorSlots;
+        const items = mode === "buy" ? shopListings(shop.inventory) : shopListings(playerItems.filter(item => shop.acceptedTypes.includes(item.type)));
         const pages = Math.max(1, Math.ceil(items.length / 5));
         this.shopPage = Math.min(this.shopPage, pages - 1);
-        const pageItems = items.slice(this.shopPage * 5, this.shopPage * 5 + 5);
+        const pageItems = items.slice(this.shopPage * 5, this.shopPage * 5 + 5).map(entry => "item" in entry ? entry.item : entry);
         if (this.selectedShopIndex >= items.length || this.selectedShopIndex < this.shopPage * 5 || this.selectedShopIndex >= (this.shopPage + 1) * 5) {
             this.selectedShopIndex = this.shopPage * 5;
         }
@@ -481,10 +510,10 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
         this.button("SELL", 151, 288, 102, 31, mode === "sell", () => this.onShopAction?.("s"));
         this.drawLabel(`GOLD  ${gold}`, 675, 295, 18, 0xffd55c, true);
         // Shop UI v3: tall cards with large item artwork, readable stats, and no detail panel.
-        const cols = 5, tileW = 133, tileH = 231, gap = 8;
+        const cols = 5, tileW = 133, tileH = 226, gap = 8;
         pageItems.forEach((item, i) => {
             const x = 43 + (i % cols) * (tileW + gap);
-            const y = 326;
+            const y = 320;
             const equipped = mode === "sell" && (item === equippedWeapon || item === equippedArmor);
             const g = new Graphics().roundRect(0, 0, tileW, tileH, 5).fill(0x382c26)
                 .roundRect(2, 2, tileW - 4, tileH - 4, 4).fill(0x111d23)
@@ -525,21 +554,43 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
             const visibleName = nameLines.length > 2
                 ? [nameLines[0], nameLines.slice(1).join(" ").slice(0, 15) + "…"]
                 : nameLines;
-            this.drawLabel(visibleName.join("\n"), x + tileW / 2, y + 132, 15, 0xffe6bf, true);
+            this.drawLabel(visibleName.join("\n"), x + tileW / 2, y + 125, 15, 0xffe6bf, true);
             const stat = item.type === ItemType.Armor ? `DEF ${item.defense}`
                 : item.type === ItemType.Weapon && item.damage
                     ? `DMG ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
                     : item.effect === ConsumableEffect.Heal ? `HEAL ${item.strength}` : "CONSUMABLE";
-            this.drawLabel(stat, x + tileW / 2, y + 179, 15, 0xc4c5bc, true);
+            const isSelected = this.selectedShopIndex === this.shopPage * 5 + i;
+            // Keep equipment comparisons inside the selected card, not over the transaction controls.
+            // Unselected cards retain the original positions and spacing.
+            const worn = item.type === ItemType.Weapon ? equippedWeapon
+                : item.type === ItemType.Armor ? armorSlots[(item.equipmentSlot ?? EquipmentSlot.Chest) as ArmorSlot] ?? (item.equipmentSlot === EquipmentSlot.Chest ? equippedArmor : undefined) : undefined;
+            const delta = isSelected && item.type !== ItemType.Consumable
+                ? (item.type === ItemType.Weapon
+                    ? (item.damage ? item.damage.count * (item.damage.sides + 1) / 2 + item.damage.bonus : 0)
+                        - (worn?.damage ? worn.damage.count * (worn.damage.sides + 1) / 2 + worn.damage.bonus : 0)
+                    : item.defense - (worn?.defense ?? 0))
+                : null;
+            this.drawLabel(stat, x + tileW / 2, y + (delta === null ? 175 : 165), 15, 0xc4c5bc, true);
+            if (delta !== null) {
+                const value = Number(delta.toFixed(2));
+                const sign = value > 0 ? "+" : "";
+                this.drawLabel(`${sign}${value} ${item.type === ItemType.Weapon ? "avg DMG" : "DEF"}`,
+                    x + tileW / 2, y + 184, 12, value > 0 ? 0x9de1a3 : value < 0 ? 0xff9e91 : 0xc4c5bc, true);
+            }
+            const listing = items[this.shopPage * 5 + i];
+            if (listing && listing.quantity > 1) this.drawLabel(`×${listing.quantity}`, x + tileW - 20, y + 12, 16, 0xffd55c, true);
             this.drawLabel(equipped ? "EQUIPPED" : `${mode === "buy" ? item.value : item.sellValue} gold`,
-                x + tileW / 2, y + 199, 16, equipped ? 0xf08e80 : 0xffd35c, true);
+                x + tileW / 2, y + (delta === null ? 202 : 202), 16, equipped ? 0xf08e80 : 0xffd35c, true);
         });
         if (!pageItems.length) this.drawLabel("No items available", 390, 420, 20, 0xd5bea4, true);
-        this.button(mode === "buy" ? "BUY" : "SELL", 300, 566, 180, 48, false,
+        this.button(mode === "buy" ? "BUY" : "SELL", 300, 552, 180, 43, false,
             () => this.onShopAction?.("purchase"));
-        this.drawLabel(`Page ${this.shopPage + 1} / ${pages}`, 390, 620, 16, 0xf0d3a5, true);
-        if (this.shopPage > 0) this.button("◀", 264, 616, 45, 30, false, () => this.onShopAction?.("["));
-        if (this.shopPage < pages - 1) this.button("▶", 471, 616, 45, 30, false, () => this.onShopAction?.("]"));
+        // Reserved feedback line between the transaction button and pagination.
+        if (this.shopNotice) this.drawLabel(this.shopNotice, 390, 603, 13,
+            this.shopNoticeError ? 0xff9e91 : 0x9de1a3, true);
+        this.drawLabel(`Page ${this.shopPage + 1} / ${pages}`, 390, 632, 16, 0xf0d3a5, true);
+        if (this.shopPage > 0) this.button("◀", 264, 628, 45, 30, false, () => this.onShopAction?.("["));
+        if (this.shopPage < pages - 1) this.button("▶", 471, 628, 45, 30, false, () => this.onShopAction?.("]"));
         // Single close button anchored to the top-right wooden frame; old embedded icon removed from assets.
         this.button("×", 723, 27, 34, 32, false, () => this.onShopAction?.("Escape"));
         // Mouse wheel scrolls the horizontal inventory, not the dungeon.
@@ -587,6 +638,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
     public hideShop(): void {
         this.shopWindow.visible = false;
         this.shopPage = 0;
+        this.shopNotice = "";
     }
 
     public get isDroppingItem(): boolean {

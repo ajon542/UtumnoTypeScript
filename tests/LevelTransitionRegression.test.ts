@@ -4,28 +4,31 @@ import { TileType } from "../src/dungeon/Tile";
 import { Player } from "../src/entities/Player";
 import { LevelGenerationSystem } from "../src/systems/LevelGenerationSystem";
 import { getStairTransition } from "../src/systems/StairInteractionSystem";
+import { stairAtEntrance } from "../src/systems/StairFootprint";
 
 describe("level transition regression", () => {
     const createSystem = () => new LevelGenerationSystem(new DungeonGenerator(), new TownGenerator());
 
-    test("descending into a dungeon places the player on the upward stairs", () => {
+    test("descending into a dungeon places the player beside usable upward stairs", () => {
         const system = createSystem();
         const player = new Player(0, 0);
 
         const result = system.generate(1, "up", player);
 
         expect(result.player).toBe(player);
-        expect(result.level.getTile(player.x, player.y)?.type).toBe(TileType.StairsUp);
+        expect(result.level.getTile(player.x, player.y)?.type).toBe(TileType.Floor);
+        expect(stairAtEntrance(result.level, player.x, player.y, 1)).toBe("up");
     });
 
-    test("ascending from a deeper floor places the player on downward stairs", () => {
+    test("ascending from a deeper floor places the player beside usable downward stairs", () => {
         const system = createSystem();
         const player = new Player(0, 0);
 
         const result = system.generate(2, "down", player);
 
         expect(result.player).toBe(player);
-        expect(result.level.getTile(player.x, player.y)?.type).toBe(TileType.StairsDown);
+        expect(result.level.getTile(player.x, player.y)?.type).toBe(TileType.Floor);
+        expect(stairAtEntrance(result.level, player.x, player.y, 2)).toBe("down");
     });
 
     test("revisiting a depth generates a new level rather than restoring the previous instance", () => {

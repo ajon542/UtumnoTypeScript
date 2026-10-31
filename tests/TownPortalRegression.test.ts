@@ -22,7 +22,7 @@ type PortalHarness = {
     depth: number;
     returnPortalDepth: number | null;
     player: { x: number; y: number };
-    level: { getTile: (x: number, y: number) => { type: TileType } };
+    level: { getTile: (x: number, y: number) => { type: TileType; isWalkable: boolean } };
     hud: { hideInventory: jest.Mock };
     loadLevel: jest.Mock;
     teleportToTown: () => boolean;
@@ -35,7 +35,7 @@ function makeHarness(depth = 4): PortalHarness {
     game.depth = depth;
     game.returnPortalDepth = null;
     game.player = { x: 10, y: 10 };
-    game.level = { getTile: () => ({ type: TileType.Floor }) };
+    game.level = { getTile: () => ({ type: TileType.Floor, isWalkable: true }) };
     game.hud = { hideInventory: jest.fn() };
     game.loadLevel = jest.fn();
     return game;
@@ -88,14 +88,20 @@ describe("Town portal gameplay regression", () => {
     test("ascending stairs preserves the portal destination; descending clears it", () => {
         const game = makeHarness(1);
         game.returnPortalDepth = 7;
-        game.level.getTile = () => ({ type: TileType.StairsUp });
+        game.level.getTile = (x, y) => ({
+            type: x === 12 && y === 10 ? TileType.StairsUp : TileType.Floor,
+            isWalkable: x !== 12 || y !== 10
+        });
 
         expect(game.checkStairs()).toBe(true);
         expect(game.depth).toBe(0);
         expect(game.returnPortalDepth).toBe(7);
         expect(game.loadLevel).toHaveBeenCalledWith(0, "down");
 
-        game.level.getTile = () => ({ type: TileType.StairsDown });
+        game.level.getTile = (x, y) => ({
+            type: x === 11 && y === 10 ? TileType.StairsDown : TileType.Floor,
+            isWalkable: true
+        });
         expect(game.checkStairs()).toBe(true);
         expect(game.depth).toBe(1);
         expect(game.returnPortalDepth).toBeNull();
