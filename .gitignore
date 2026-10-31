@@ -2,3 +2,5 @@ node_modules/
 dist/
 coverage/
 .env
+# Utumno Balance Lab - generated simulation output
+/simulation-results/
