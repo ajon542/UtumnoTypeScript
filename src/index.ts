@@ -27,6 +27,8 @@ async function main(): Promise<void> {
         "assets/dungeon/lantern-right.png",
         "assets/dungeon/lantern-top.png",
         "assets/dungeon/lantern-bottom.png",
+        "assets/tiles/stairs-down-final.png",
+        "assets/tiles/stairs-up-final.png",
         "assets/dungeon/column-intact.png",
         "assets/dungeon/column-damaged.png",
         "assets/dungeon/rubble-small.png",

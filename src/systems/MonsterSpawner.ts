@@ -1,3 +1,4 @@
+import { canWalkAt } from "./StairCollision";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType } from "../dungeon/Tile";
 import { Monster, MonsterType } from "../entities/Monster";
@@ -73,7 +74,7 @@ export class MonsterSpawner {
 
             const tile = level.getTile(x, y);
 
-            if (!tile || tile.type !== TileType.Floor) {
+            if (!tile || tile.type !== TileType.Floor || !canWalkAt(level, x, y)) {
                 continue;
             }
 

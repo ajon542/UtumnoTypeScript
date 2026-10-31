@@ -1,3 +1,4 @@
+import { canWalkAt } from "./StairCollision";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
@@ -32,6 +33,24 @@ export class LevelGenerationSystem {
         } else {
             player.x = depth === 0 ? 20 : spawnRoom.centerX;
             player.y = depth === 0 ? 19 : spawnRoom.centerY;
+        }
+        // Spawn outside the visible stairwell, within E interaction range.
+        if (depth > 0) {
+            const stair = level.getTile(player.x, player.y);
+            if (stair?.type === TileType.StairsUp || stair?.type === TileType.StairsDown) {
+                const y = player.y - 2;
+                if (canWalkAt(level, player.x, y)) {
+                    player.y = y;
+                } else {
+                    // Keep entry valid for unusual room layouts.
+                    const candidates = [
+                        [player.x - 2, player.y], [player.x + 2, player.y],
+                        [player.x, player.y + 2], [player.x, player.y - 3]
+                    ];
+                    const candidate = candidates.find(([x, y]) => canWalkAt(level, x, y));
+                    if (candidate) { player.x = candidate[0]; player.y = candidate[1]; }
+                }
+            }
         }
         return { level, player };
     }

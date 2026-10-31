@@ -1,3 +1,4 @@
+import { canWalkAt } from "./StairCollision";
 
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Monster, MonsterType } from "../entities/Monster";
@@ -135,7 +136,7 @@ export class MonsterSystem {
             .filter(position => {
                 const tile = this.level.getTile(position.x, position.y);
 
-                if (!tile?.isWalkable) {
+                if (!tile?.isWalkable || !canWalkAt(this.level, position.x, position.y)) {
                     return false;
                 }
 
@@ -204,7 +205,7 @@ export class MonsterSystem {
         }
 
         const tile = this.level.getTile(nextX, nextY);
-        if (!tile?.isWalkable) {
+        if (!tile?.isWalkable || !canWalkAt(this.level, nextX, nextY)) {
             return;
         }
 

@@ -604,11 +604,13 @@ export class DungeonRenderer extends Container {
                 const tile = this.level.getTile(sx, sy);
                 if (tile?.type !== TileType.StairsDown && tile?.type !== TileType.StairsUp) continue;
                 const artwork = new Sprite(Assets.get(tile.type === TileType.StairsDown
-                    ? "assets/tiles/stair-portal-down.png"
-                    : "assets/tiles/stair-portal-up.png"));
+                    ? "assets/tiles/stairs-down-final.png"
+                    : "assets/tiles/stairs-up-final.png"));
+                // 3x3 artwork is centred on the existing stair interaction tile.
+                // Only the illustration changes; the interaction footprint is unchanged.
                 artwork.position.set((sx - STAIR_HALF_WIDTH) * TILE_SIZE, (sy - 1) * TILE_SIZE);
                 artwork.width = TILE_SIZE * (STAIR_HALF_WIDTH * 2 + 1);
-                artwork.height = TILE_SIZE * 2;
+                artwork.height = TILE_SIZE * 3;
                 // Draw the whole illustration above the terrain tile containers.
                 // Parenting it to one tile lets neighboring tiles overdraw its edges.
                 // Its alpha/visibility is instead synchronized with the anchor tile.

@@ -1,3 +1,4 @@
+import { canWalkAt } from "./StairCollision";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Entity } from "../entities/Entity";
 
@@ -19,7 +20,7 @@ export class MovementSystem {
             targetY
         );
 
-        if (!targetTile?.isWalkable) {
+        if (!targetTile?.isWalkable || !canWalkAt(this.level, targetX, targetY)) {
             return false;
         }
 
