@@ -123,12 +123,14 @@ export class Game {
             () => this.followAutomaticMovement()
         );
         this.player.updateRegeneration(Math.min(deltaMs, 100));
+        // Keep AI steps on a stable 500 ms clock instead of accumulating
+        // frame-dependent delays. Never discard the leftover frame time.
         this.monsterUpdateTimer += deltaMs;
-        if (this.monsterUpdateTimer < 500) {
-            return;
+        if (this.monsterUpdateTimer >= 500) {
+            this.monsterUpdateTimer %= 500;
+            this.updateMonsters();
         }
-        this.monsterUpdateTimer = 0;
-        this.updateMonsters();
+        this.monsterRenderers.updateTweens(deltaMs);
     }
 
     private loadLevel(

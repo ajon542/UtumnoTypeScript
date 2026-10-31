@@ -44,10 +44,27 @@ export class MonsterRendererManager {
                 else if (monster.y < previous.y) direction = "up";
                 if (direction) renderer.setDirection(direction);
             }
-            renderer.updatePosition();
+            if (previous && (monster.x !== previous.x || monster.y !== previous.y)) {
+                const distance = Math.abs(monster.x - previous.x) + Math.abs(monster.y - previous.y);
+                if (distance === 1) {
+                    // A monster may act only every N AI ticks (rats: 2).
+                    // Match the visual travel time to its actual action cadence,
+                    // not the global 500 ms AI tick, to avoid a stop-start gait.
+                    renderer.tweenToEntity(500 * monster.actionInterval);
+                } else {
+                    // Teleports should not slide across the dungeon.
+                    renderer.updatePosition();
+                }
+            }
             renderer.zIndex = monster.y;
         }
         this.updateVisibility(monsters, level);
+    }
+
+    public updateTweens(deltaMs: number): void {
+        for (const renderer of this.renderers.values()) {
+            renderer.updateTween(deltaMs);
+        }
     }
 
     public updateVisibility(monsters: Monster[], level: DungeonLevel): void {
