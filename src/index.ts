@@ -23,6 +23,10 @@ async function main(): Promise<void> {
         Array.from({ length: 6 }, (_, i) => `assets/sprites/player-attack/${direction}-${i}.png`)
     );
     await Assets.load([...walkingFrames, ...attackFrames,
+        "assets/dungeon/column-intact.png",
+        "assets/dungeon/column-damaged.png",
+        "assets/dungeon/rubble-small.png",
+        "assets/dungeon/rubble-large.png",
         ...Array.from({length: 511}, (_, i) => `assets/town/path-blend-${i+1}.png`),
         "assets/sprites/player.png",
         "assets/town/illustrated-grass-0.png",

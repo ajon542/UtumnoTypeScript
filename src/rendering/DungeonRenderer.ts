@@ -129,6 +129,58 @@ export class DungeonRenderer extends Container {
         });
     }
 
+    /** Select visible architectural ruins on room edges, without blocking the centre. */
+    private dungeonRuins(): Map<string, string> {
+        const placements = new Map<string, string>();
+        if (this.level.depth === 0) return placements;
+        const floor = (x: number, y: number): boolean =>
+            this.level.getTile(x, y)?.type === TileType.Floor;
+        const wall = (x: number, y: number): boolean =>
+            this.level.getTile(x, y)?.type === TileType.Wall;
+        const safe = (x: number, y: number): boolean => {
+            if (!floor(x, y)) return false;
+            for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+                const t = this.level.getTile(x + dx, y + dy);
+                if (t?.type === TileType.StairsUp || t?.type === TileType.StairsDown) return false;
+            }
+            return true;
+        };
+        this.level.rooms.forEach((room, index) => {
+            if (room.width < 5 || room.height < 5) return;
+            const hash = (Math.imul(room.x + 29, 73856093) ^
+                Math.imul(room.y + 13, 19349663) ^
+                Math.imul(this.level.depth + index + 1, 83492791)) >>> 0;
+            // Roughly two thirds of rooms receive one small ruin grouping.
+            if (hash % 3 === 0) return;
+            // Anchor the artwork fully inside the room. A tall column extends
+            // upward from its base, so it needs more clearance above than rubble.
+            const isColumn = (hash >>> 9) % 5 === 0;
+            const candidates = [
+                { x: room.x + 1, y: room.y + (isColumn ? 3 : 1), dx: 1, dy: 1 },
+                { x: room.x + room.width - 2, y: room.y + (isColumn ? 3 : 1), dx: -1, dy: 1 },
+                { x: room.x + 1, y: room.y + room.height - 2, dx: 1, dy: -1 },
+                { x: room.x + room.width - 2, y: room.y + room.height - 2, dx: -1, dy: -1 },
+            ];
+            const clearFootprint = (x: number, y: number): boolean => {
+                const top = isColumn ? 2 : 0;
+                for (let yy = y - top; yy <= y; yy++) {
+                    for (let xx = x - 1; xx <= x + 1; xx++) {
+                        if (!safe(xx, yy)) return false;
+                    }
+                }
+                return true;
+            };
+            const eligible = candidates.filter(c => clearFootprint(c.x, c.y));
+            if (!eligible.length) return;
+            const c = eligible[(hash >>> 5) % eligible.length];
+            placements.set(`${c.x},${c.y}`,
+                isColumn ? 'column-damaged' :
+                (hash >>> 11) % 2 === 0 ? 'rubble-small' : 'rubble-large');
+            // Keep one carefully positioned object per decorated room.
+        });
+        return placements;
+    }
+
     private createTiles(): void {
         const floorTexture = Assets.get("assets/tiles/floor.png");
         // Brick masonry texture; floor contact shadows provide depth without outlines.
@@ -210,6 +262,8 @@ export class DungeonRenderer extends Container {
                 torches.push({ x: shop.x - 2, y: shop.y }, { x: shop.x + 2, y: shop.y });
             }
         }
+
+        const ruins = this.dungeonRuins();
 
         for (let y = 0; y < this.level.height; y++) {
             for (let x = 0; x < this.level.width; x++) {
@@ -499,6 +553,21 @@ export class DungeonRenderer extends Container {
                     mark(4, x, y + 1, 2);
                     mark(8, x - 1, y, 3);
                     this.wallDebug.addChild(debug);
+                }
+
+                // The illustration is anchored to the floor tile so the existing
+                // tile visibility/fog fades apply without a new visibility system.
+                if (!town && tile.type === TileType.Floor) {
+                    const ruin = ruins.get(`${x},${y}`);
+                    if (ruin) {
+                        const prop = new Sprite(Assets.get(`assets/dungeon/${ruin}.png`));
+                        const isColumn = ruin.startsWith("column-");
+                        prop.width = TILE_SIZE * (isColumn ? 1.2 : 1.35);
+                        prop.height = TILE_SIZE * (isColumn ? 2.2 : 0.85);
+                        prop.anchor.set(0.5, 1);
+                        prop.position.set(TILE_SIZE * 0.5, TILE_SIZE * 0.97);
+                        container.addChild(prop);
+                    }
                 }
 
                 this.tileRenderers.set(tile, container);
