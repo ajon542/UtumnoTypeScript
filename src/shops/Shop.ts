@@ -45,6 +45,7 @@ export class Shop {
 
         player.addGold(item.sellValue);
 
+        // Sold items always join the back of the shop inventory.
         if (item.type === ItemType.Consumable) {
             this.inventory.push(new Item(item.name, item.type, {
                 effect: item.effect,

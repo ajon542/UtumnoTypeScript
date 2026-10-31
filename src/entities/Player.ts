@@ -127,11 +127,13 @@ export class Player extends Entity {
 
             if (existing) {
                 existing.quantity += item.quantity;
+                this.inventory.splice(this.inventory.indexOf(existing), 1);
+                this.inventory.unshift(existing);
                 return;
             }
         }
 
-        this.inventory.push(item);
+        this.inventory.unshift(item);
     }
 
     public removeItem(item: Item): boolean {
@@ -165,7 +167,7 @@ export class Player extends Entity {
         if (item.type === ItemType.Weapon) {
             const previous = this.equippedWeapon;
             this.inventory.splice(index, 1);
-            if (previous) this.inventory.push(previous);
+            if (previous) this.inventory.unshift(previous);
             this.equippedWeapon = item;
         } else if (item.type === ItemType.Armor) {
             const slot = item.equipmentSlot;
@@ -173,7 +175,7 @@ export class Player extends Entity {
             const armorSlot = slot as ArmorSlot;
             const previous = this.equippedArmorSlots[armorSlot];
             this.inventory.splice(index, 1);
-            if (previous) this.inventory.push(previous);
+            if (previous) this.inventory.unshift(previous);
             this.equippedArmorSlots[armorSlot] = item;
         }
     }
@@ -186,7 +188,7 @@ export class Player extends Entity {
             if (!slot) return;
             delete this.equippedArmorSlots[slot];
         }
-        this.inventory.push(item);
+        this.inventory.unshift(item);
     }
 
     public equipIfBetter(item: Item): void {

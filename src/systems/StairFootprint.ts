@@ -6,19 +6,23 @@ export const STAIR_HALF_WIDTH = 1;
 export const STAIR_APPROACH_TILES = 2;
 
 /**
- * One shared footprint for both the E hint and the E action.
- * The three-column entrance includes the stair row and the two rows
- * immediately in front (north on the top-down map). Walking alongside
- * or behind the staircase does not trigger a prompt.
+ * The dungeon stair artwork occupies a solid 3x3 footprint. Interaction is
+ * allowed from any walkable tile immediately bordering that footprint.
+ * Town stairs retain their existing walk-on interaction.
  */
 export function stairAtEntrance(level: DungeonLevel, x: number, y: number, depth: number) {
     const standing = level.getTile(x, y);
-    if (!standing || (standing.type !== TileType.Floor &&
-        standing.type !== TileType.StairsDown && standing.type !== TileType.StairsUp)) return null;
+    if (!standing?.isWalkable) return null;
 
-    for (let forward = 0; forward <= STAIR_APPROACH_TILES; forward++) {
-        for (let dx = -STAIR_HALF_WIDTH; dx <= STAIR_HALF_WIDTH; dx++) {
-            const stair = level.getTile(x + dx, y + forward);
+    if (depth === 0) {
+        return getStairTransition(standing.type, depth);
+    }
+
+    for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+            // Adjacent to the 3x3 artwork, but not inside its blocked footprint.
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== 2) continue;
+            const stair = level.getTile(x + dx, y + dy);
             const transition = getStairTransition(stair?.type, depth);
             if (transition) return transition;
         }
