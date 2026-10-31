@@ -1,80 +1,10 @@
 import { Assets, Container, Graphics, Sprite, Texture } from "pixi.js";
 import { TILE_SIZE } from "../core/GameConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { RoomType } from "../dungeon/Room";
 import { Tile, TileType, VisibilityState } from "../dungeon/Tile";
 import { STAIR_HALF_WIDTH } from "../systems/StairFootprint";
 
 export class DungeonRenderer extends Container {
-
-    /** Room-composed floor details rather than independent tile noise. */
-    private composeDenDetails(ruins: Map<string, string>): Map<string, Array<{ name: string; dx: number; dy: number; scale: number }>> {
-        type Detail = { name: string; dx: number; dy: number; scale: number };
-        const placed = new Map<string, Detail[]>();
-        const hash = (n: number): number => {
-            let v = n | 0;
-            v = Math.imul(v ^ (v >>> 16), 0x7feb352d);
-            v = Math.imul(v ^ (v >>> 15), 0x846ca68b);
-            return (v ^ (v >>> 16)) >>> 0;
-        };
-        for (const room of this.level.rooms) {
-            if (room.type !== RoomType.MonsterDen) continue;
-            const seed = hash(room.x * 9176 + room.y * 1367 + this.level.depth * 313);
-            const random = (i: number) => hash(seed + i * 7919) / 4294967296;
-            const valid = (x: number, y: number): boolean =>
-                x > room.x && x < room.x + room.width - 1 &&
-                y > room.y && y < room.y + room.height - 1 &&
-                this.level.getTile(x, y)?.type === TileType.Floor &&
-                !this.level.solidProps.has(`${x},${y}`) && !ruins.has(`${x},${y}`);
-            const add = (x: number, y: number, name: string, index: number, scale = 0.85): boolean => {
-                if (!valid(x, y)) return false;
-                const key = `${x},${y}`;
-                const entries = placed.get(key) ?? [];
-                // A small number of deliberately overlapping details form one coherent patch.
-                if (entries.length >= 2) return false;
-                entries.push({
-                    name,
-                    dx: (random(index * 2 + 101) - 0.5) * TILE_SIZE * 0.42,
-                    dy: (random(index * 2 + 102) - 0.5) * TILE_SIZE * 0.42,
-                    scale
-                });
-                placed.set(key, entries);
-                return true;
-            };
-            // Choose a sheltered interior corner, keeping the room centre clear.
-            const corners = [
-                [room.x + 2, room.y + 2],
-                [room.x + room.width - 3, room.y + 2],
-                [room.x + 2, room.y + room.height - 3],
-                [room.x + room.width - 3, room.y + room.height - 3]
-            ];
-            const start = Math.floor(random(1) * corners.length);
-            let anchor: number[] | undefined;
-            for (let j = 0; j < corners.length; j++) {
-                const candidate = corners[(start + j) % corners.length];
-                if (valid(candidate[0], candidate[1])) { anchor = candidate; break; }
-            }
-            if (!anchor) continue;
-            const [cx, cy] = anchor;
-            const theme = Math.floor(random(2) * 3); // straw / bones / sparse
-            add(cx, cy, "rat_nest", 3, 1.02);
-            const neighbors = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]];
-            const straw = ["hay_small", "hay_large", "straw_spread"];
-            const bones = ["bones_scatter", "skull_pile"];
-            const count = theme === 2 ? 2 : 3 + Math.floor(random(4) * 2);
-            for (let i = 0; i < count; i++) {
-                const [ox, oy] = neighbors[(i + Math.floor(random(5) * 8)) % neighbors.length];
-                const choices = theme === 1 ? bones : straw;
-                const name = choices[Math.floor(random(i + 10) * choices.length)];
-                add(cx + ox, cy + oy, name, i + 20, name === "hay_large" ? 0.96 : 0.78);
-            }
-            // Rare secondary traces, near the nest rather than spread evenly across the room.
-            if (random(30) < 0.35) add(cx, cy + (cy < room.centerY ? 1 : -1), "blood_small", 40, 0.67);
-            if (random(31) < 0.35) add(cx + (cx < room.centerX ? 1 : -1), cy, "dirt", 41, 0.72);
-            if (random(32) < 0.25) add(cx, cy, "bones_scatter", 42, 0.67);
-        }
-        return placed;
-    }
 
     private readonly tileRenderers = new Map<Tile, Container>();
     // Stair illustrations render above terrain, but inherit their anchor tile's fog state.
@@ -356,7 +286,6 @@ export class DungeonRenderer extends Container {
         }
 
         const ruins = this.dungeonRuins();
-        const denDetails = town ? new Map<string, Array<{ name: string; dx: number; dy: number; scale: number }>>() : this.composeDenDetails(ruins);
 
         for (let y = 0; y < this.level.height; y++) {
             for (let x = 0; x < this.level.width; x++) {
@@ -689,24 +618,6 @@ export class DungeonRenderer extends Container {
                 // The illustration is anchored to the floor tile so the existing
                 // tile visibility/fog fades apply without a new visibility system.
                 if (!town && tile.type === TileType.Floor) {
-                    // Clustered, room-specific details use the approved sprite artwork.
-                    for (const detail of denDetails.get(`${x},${y}`) ?? []) {
-                        const sprite = new Sprite(Assets.get(`assets/dungeon/den/${detail.name}.png`));
-                        sprite.width = TILE_SIZE * detail.scale;
-                        sprite.height = TILE_SIZE * detail.scale;
-                        sprite.anchor.set(0.5);
-                        sprite.position.set(TILE_SIZE * 0.5 + detail.dx, TILE_SIZE * 0.5 + detail.dy);
-                        container.addChild(sprite);
-                    }
-                    const solid = this.level.solidProps.get(`${x},${y}`);
-                    if (solid) {
-                        const furniture = new Sprite(Assets.get(`assets/dungeon/${solid}.png`));
-                        furniture.width = TILE_SIZE * 0.94;
-                        furniture.height = TILE_SIZE * 0.94;
-                        furniture.anchor.set(0.5, 0.5);
-                        furniture.position.set(TILE_SIZE / 2, TILE_SIZE / 2);
-                        container.addChild(furniture);
-                    }
                     const ruin = ruins.get(`${x},${y}`);
                     if (ruin) {
                         const prop = new Sprite(Assets.get(`assets/dungeon/${ruin}.png`));

@@ -4,8 +4,6 @@ import { Tile, TileType } from "./Tile";
 export class DungeonLevel {
     public readonly tiles: Tile[][];
     public readonly rooms: Room[] = [];
-    /** Solid furniture tiles, shared by rendering, movement, and AI. */
-    public readonly solidProps = new Map<string, "storage-crates" | "storage-barrel">();
 
     constructor(
         public readonly width: number,
