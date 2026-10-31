@@ -39,7 +39,6 @@ export class DungeonRenderer extends Container {
     private torchTimeMs = 0;
     private readonly torchGlowLayers: Array<{ sprite: Graphics; phase: number }> = [];
     private readonly townSmoke: Array<{ sprite: Graphics; x: number; y: number; phase: number }> = [];
-    private readonly torchFlames: Array<{ sprite: Graphics; phase: number }> = [];
 
     private readonly visibilityTargets = new Map<Tile, number>();
     private readonly visibilityFadeMs = 140;
@@ -79,16 +78,11 @@ export class DungeonRenderer extends Container {
             const wave = 0.55 * Math.sin(seconds * 2.1 + phase)
                 + 0.30 * Math.sin(seconds * 3.7 + phase * 1.41)
                 + 0.15 * Math.sin(seconds * 5.3 + phase * 0.67);
-            return 0.86 + 0.14 * wave; // 72%-100% of original glow
+            return 0.92 + 0.08 * wave; // subtle firelight flicker
         };
         for (const layer of this.torchGlowLayers) {
             layer.sprite.alpha = intensity(layer.phase);
         }
-        for (const flame of this.torchFlames) {
-            const glow = intensity(flame.phase);
-            flame.sprite.alpha = 0.80 + 0.20 * glow;
-        }
-
         for (const puff of this.townSmoke) {
             const cycle = ((seconds * 0.24 + puff.phase) % 1 + 1) % 1;
             puff.sprite.position.set(puff.x + Math.sin(seconds * 0.8 + puff.phase * 5) * 2 + cycle * 3,
@@ -209,6 +203,34 @@ export class DungeonRenderer extends Container {
                 torches.push({ x: tx, y: ty });
             }
         }
+
+        // Cast from the exposed face of each lantern, not the centre of its wall.
+        // This prevents a sconce from illuminating the room behind its masonry.
+        const lanternSources = torches.map(t => {
+            const face = ([[0, 1], [0, -1], [1, 0], [-1, 0]] as const).find(([dx, dy]) => {
+                const neighbor = this.level.getTile(t.x + dx, t.y + dy);
+                return neighbor != null && neighbor.type !== TileType.Wall;
+            }) ?? [0, 1] as const;
+            return { x: t.x, y: t.y, dx: face[0], dy: face[1],
+                sx: t.x + 0.5 + face[0] * 0.51,
+                sy: t.y + 0.5 + face[1] * 0.51 };
+        });
+        const lightReaches = (source: typeof lanternSources[number], wx: number, wy: number): boolean => {
+            const vx = wx - source.sx;
+            const vy = wy - source.sy;
+            // Only light the exposed side of the wall.
+            if (vx * source.dx + vy * source.dy < -0.01) return false;
+            const distance = Math.hypot(vx, vy);
+            const steps = Math.ceil(distance * 5);
+            for (let step = 1; step < steps; step++) {
+                const fraction = step / steps;
+                const tile = this.level.getTile(
+                    Math.floor(source.sx + vx * fraction),
+                    Math.floor(source.sy + vy * fraction));
+                if (!tile || tile.type === TileType.Wall) return false;
+            }
+            return true;
+        };
 
         // Town-only welcoming shop lighting and signposted routes. Dungeon visuals stay untouched.
         const town = this.level.depth === 0;
@@ -416,7 +438,7 @@ export class DungeonRenderer extends Container {
                 // so existing exploration/fog visibility applies automatically.
                 const cx = x + 0.5;
                 const cy = y + 0.5;
-                const near = torches.filter(t => {
+                const near = lanternSources.filter(t => {
                     const dx = cx - (t.x + 0.5);
                     const dy = cy - (t.y + 0.5);
                     return dx * dx + dy * dy < 49;
@@ -431,10 +453,12 @@ export class DungeonRenderer extends Container {
                             const wy = y + (gy + 0.5) / steps;
                             let strength = 0;
                             for (const t of near) {
-                                const dist = Math.hypot(wx - (t.x + 0.5), wy - (t.y + 0.5));
-                                strength += Math.max(0, 1 - dist / 6.7) ** 1.45;
+                                const dist = Math.hypot(wx - t.sx, wy - t.sy);
+                                if (dist < 6.2 && lightReaches(t, wx, wy)) {
+                                    strength += Math.max(0, 1 - dist / 6.2) ** 1.5;
+                                }
                             }
-                            const alpha = Math.min(0.36, strength * 0.39);
+                            const alpha = Math.min(0.28, strength * 0.32);
                             if (alpha > 0.006) {
                                 glow.rect(gx * cell, gy * cell, cell, cell)
                                     .fill({ color: 0xffc078, alpha });
@@ -467,24 +491,24 @@ export class DungeonRenderer extends Container {
                     }
                     container.addChild(ambient);
                 }
-                // No flames are drawn in the middle of town paths.
+                // Directional iron lanterns, using the existing torch positions and light pools.
                 if (tile.type === TileType.Wall && torches.some(t => t.x === x && t.y === y)) {
-                    const flame = new Graphics();
-                    const t = TILE_SIZE;
-                    // A dark wrought-iron holder and a compact pixel-art flame.
-                    flame.rect(t * 0.39, t * 0.61, t * 0.22, t * 0.20).fill(0x171719);
-                    flame.rect(t * 0.34, t * 0.60, t * 0.32, t * 0.07).fill(0x75665a);
-                    flame.poly([t * 0.50, t * 0.22, t * 0.67, t * 0.49,
-                        t * 0.58, t * 0.64, t * 0.41, t * 0.64, t * 0.33, t * 0.46])
-                        .fill(0xe56a25);
-                    flame.poly([t * 0.50, t * 0.34, t * 0.58, t * 0.53,
-                        t * 0.52, t * 0.61, t * 0.43, t * 0.55])
-                        .fill(0xffd77b);
-                    container.addChild(flame);
-                    this.torchFlames.push({ sprite: flame, phase: x * 1.37 + y * 2.17 });
+                    const facing = ([
+                        { dx: 0, dy: 1, side: "top" },
+                        { dx: 0, dy: -1, side: "bottom" },
+                        { dx: 1, dy: 0, side: "left" },
+                        { dx: -1, dy: 0, side: "right" },
+                    ] as const).find(({ dx, dy }) => {
+                        const neighbor = this.level.getTile(x + dx, y + dy);
+                        return neighbor != null && neighbor.type !== TileType.Wall;
+                    })?.side ?? "top";
+                    const lantern = new Sprite(Assets.get(`assets/dungeon/lantern-${facing}.png`));
+                    lantern.anchor.set(0.5, 0.5);
+                    lantern.width = TILE_SIZE * 0.9;
+                    lantern.height = TILE_SIZE * 1.2;
+                    lantern.position.set(TILE_SIZE * 0.5, TILE_SIZE * 0.5);
+                    container.addChild(lantern);
                 }
-
-
 
                 // A small silhouette bevel only at masonry corners facing the
                 // black void. Do not touch floor-facing corners or internal joins.
