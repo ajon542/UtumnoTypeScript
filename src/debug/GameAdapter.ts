@@ -8,6 +8,8 @@ type GameInternals = {
     level: DungeonLevel;
     input: { clear(): void };
     updateHud(): void;
+    depth: number;
+    debugChangeDepth(change: number): void;
 };
 
 export class GameAdapter {
@@ -16,6 +18,11 @@ export class GameAdapter {
         this.internals = game as unknown as GameInternals;
     }
     getLevel(): DungeonLevel { return this.internals.level; }
+    getDepth(): number { return this.internals.depth; }
+    changeDepth(change: number): void {
+        if (change !== 1 && change !== -1) return;
+        this.internals.debugChangeDepth(change);
+    }
     getGold(): number { return this.internals.player.gold; }
     addGold(amount: number): void {
         this.internals.player.addGold(amount);

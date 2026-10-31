@@ -60,7 +60,9 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
             labelsEnabled = enabled;
             overlay.style.display = enabled ? "block" : "none";
             if (enabled) { lastLevel = adapter.getLevel(); rebuildLabels(); updateLabels(); }
-        }
+        },
+        () => adapter.getDepth(),
+        change => adapter.changeDepth(change)
     );
     app.ticker.add(updateLabels);
     let wasRunning = false;

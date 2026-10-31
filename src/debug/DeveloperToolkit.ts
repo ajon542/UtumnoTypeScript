@@ -2,12 +2,16 @@
 export class DeveloperToolkit {
     private readonly root: HTMLDivElement;
     private readonly goldLabel: HTMLSpanElement;
+    private readonly depthLabel: HTMLSpanElement;
+    private readonly upButton: HTMLButtonElement;
     public isOpen = false;
 
     constructor(private readonly getGold: () => number, private readonly addGold: (amount: number) => void,
         private readonly setGold: (amount: number) => void,
         private readonly getRoomLabelsEnabled: () => boolean,
-        private readonly setRoomLabelsEnabled: (enabled: boolean) => void) {
+        private readonly setRoomLabelsEnabled: (enabled: boolean) => void,
+        private readonly getDepth: () => number,
+        private readonly changeDepth: (change: number) => void) {
         this.root = document.createElement("div");
         this.root.id = "utumno-dev-toolkit";
         this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
@@ -24,6 +28,23 @@ export class DeveloperToolkit {
         this.goldLabel = document.createElement("span");
         this.goldLabel.style.cssText = "display:block;margin-bottom:15px";
         panel.append(this.goldLabel);
+        this.depthLabel = document.createElement("span");
+        this.depthLabel.style.cssText = "display:block;margin-bottom:10px";
+        panel.append(this.depthLabel);
+        const depthButtons = document.createElement("div");
+        depthButtons.style.cssText = "display:flex;gap:8px;margin-bottom:16px";
+        const makeDepthButton = (label: string, change: number): HTMLButtonElement => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = label;
+            button.style.cssText = "background:#334052;color:#fff0ce;border:1px solid #8a754f;padding:9px 12px;cursor:pointer;border-radius:4px;font:inherit";
+            button.addEventListener("click", () => { this.changeDepth(change); this.refresh(); });
+            depthButtons.append(button);
+            return button;
+        };
+        this.upButton = makeDepthButton("Go Up One Level", -1);
+        makeDepthButton("Go Down One Level", 1);
+        panel.append(depthButtons);
         const buttons = document.createElement("div");
         buttons.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px";
         const makeButton = (label: string, action: () => void) => {
@@ -83,6 +104,11 @@ export class DeveloperToolkit {
         this.root.style.display = this.isOpen ? "flex" : "none";
         if (this.isOpen) this.refresh();
     }
-    private refresh(): void { this.goldLabel.textContent = `Current gold: ${this.getGold().toLocaleString()}`; }
+    private refresh(): void {
+        this.goldLabel.textContent = `Current gold: ${this.getGold().toLocaleString()}`;
+        this.depthLabel.textContent = `Current dungeon depth: ${this.getDepth()}`;
+        this.upButton.disabled = this.getDepth() <= 1;
+        this.upButton.style.opacity = this.upButton.disabled ? "0.45" : "1";
+    }
 }
 
