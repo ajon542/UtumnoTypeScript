@@ -1,0 +1,31 @@
+UTUMNO BALANCE LAB — M2.3 (PARTIAL GAMEPLAY INTEGRATION)
+
+This patch replaces ONLY scripts/simulate-dungeon.cjs.
+It does not overwrite package.json, src/, or debug/.
+
+Install from project root:
+  Expand-Archive -Path "$env:USERPROFILE\Downloads\Utumno-Balance-Lab-M2.3-Partial-Parity.zip" -DestinationPath "." -Force
+
+Run (works even if the npm script is missing):
+  node scripts/simulate-dungeon.cjs --runs 10 --max-depth 5 --seed 12345 --detailed-runs 10
+
+Optional restore npm alias:
+  npm pkg set 'scripts.simulate:dungeon=node scripts/simulate-dungeon.cjs'
+
+Results are ZIPped automatically as before. Upload the resulting ZIP to ChatGPT.
+
+WHAT IS INTEGRATED:
+  * MovementSystem.move instead of directly updating coordinates while exploring.
+  * PlayerCombatSystem.attack and cooldown update instead of raw CombatSystem.attack.
+  * GroundItemSystem.drop/pickup for monster loot and XP, via PlayerCombatSystem.
+  * TreasureChestSystem.spawn/open on encountered chest tiles.
+  * Player regeneration in 100ms chunks, matching Game's frame clamp for 500ms total.
+
+KNOWN GAPS — NOT A CERTIFIED GAMEPLAY SIMULATOR:
+  * Every bot decision still represents 500ms, unlike real input and animation timing.
+  * Stairs use the existing approximate exit-target approach, not Game.checkStairs.
+  * The full-clear bot does not simulate realistic exploration decisions or strategy variants.
+  * The bot only picks up loot it physically walks onto, and may not seek all drops.
+  * This is an integration increment, not proof of runtime parity. Do not tune game balance from its statistics yet.
+
+TESTED: 2-run, depth-2 smoke test against the source snapshot from 2026-10-31 17:39.

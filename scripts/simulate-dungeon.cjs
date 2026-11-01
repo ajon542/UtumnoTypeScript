@@ -11,8 +11,11 @@ const load=p=>require(path.join(root,'src',p));
 const {DungeonGenerator}=load('dungeon/DungeonGenerator.ts');
 const {MonsterSpawner}=load('systems/MonsterSpawner.ts');
 const {MonsterSystem}=load('systems/MonsterSystem.ts');
-const {CombatSystem}=load('systems/CombatSystem.ts');
-const {LootSystem}=load('systems/LootSystem.ts');
+const {PlayerCombatSystem}=load('systems/PlayerCombatSystem.ts');
+const {MovementSystem}=load('systems/MovementSystem.ts');
+const {GroundItemSystem}=load('systems/GroundItemSystem.ts');
+const {TreasureChestSystem}=load('systems/TreasureChestSystem.ts');
+
 const {Player}=load('entities/Player.ts');
 const {MonsterType}=load('entities/Monster.ts');
 const {TileType}=load('dungeon/Tile.ts');
@@ -34,7 +37,10 @@ try{
  console.log=()=>{};
  for(let run=0;run<runs;run++){
   const runSeed=(seed+run)>>>0;Math.random=rng(runSeed);
-  const player=new Player(0,0),generator=new DungeonGenerator(),spawner=new MonsterSpawner(),combat=new CombatSystem(),loot=new LootSystem();
+  const player=new Player(0,0),generator=new DungeonGenerator(),spawner=new MonsterSpawner();
+  // Render-free adapters: production systems own all loot and chest state.
+  const noRender={add(){},remove(){},clear(){},updateVisibility(){}};
+  const ground=new GroundItemSystem(noRender),combat=new PlayerCombatSystem(ground),chests=new TreasureChestSystem(noRender);
   let totalTicks=0,kills=0,damageTaken=0,healed=0,items=0,attacks=0,monsterAttacks=0,depthReached=0,reason='max-depth',stuck=0;
   const event=(kind,extra={})=>{if(run<detail)events.push({run,seed:runSeed,tick:totalTicks,depth:depthReached,kind,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,...extra});};
   for(let depth=1;depth<=maxDepth&&!player.isDead;depth++){
@@ -42,17 +48,18 @@ try{
    const level=generator.generate(60,40,depth),entry=level.rooms[0];if(!entry){reason='generation-failure';break;}
    player.x=entry.centerX;player.y=entry.centerY-2;
    if(!canWalkAt(level,player.x,player.y)){const pos=dirs.map(([dx,dy])=>({x:entry.centerX+dx*2,y:entry.centerY+dy*2})).find(p=>canWalkAt(level,p.x,p.y));if(!pos){reason='invalid-entry';break;}player.x=pos.x;player.y=pos.y;}
-   const monsters=spawner.spawn(level,player.x,player.y),ai=new MonsterSystem(level);
+   const monsters=spawner.spawn(level,player.x,player.y),ai=new MonsterSystem(level),movement=new MovementSystem(level);
+   ground.clear();chests.clear();chests.spawn(level,player,monsters);
    const exitRoom=level.rooms[level.rooms.length-1],exit={x:exitRoom.centerX,y:exitRoom.centerY};
    const exitPositions=dirs.map(([dx,dy])=>({x:exit.x+dx*2,y:exit.y+dy*2})).filter(p=>canWalkAt(level,p.x,p.y));
-   let depthKills=0,depthDamage=0,depthTicks=0,visited=new Set(),unreachable=0;
+   let depthKills=0,depthDamage=0,depthTicks=0,visited=new Set(),unreachable=0,monsterClock=0;
    event('depth-enter',{monsters:monsters.length});
    while(!player.isDead&&depthTicks<maxTicks){
     totalTicks++;depthTicks++;const beforeHp=player.health;
     // Each step represents 500 ms; real monster AI is invoked every step.
     const alive=monsters.filter(m=>!m.isDead),adjacent=alive.filter(m=>dist(m,player)===1);
-    if(adjacent.length){const target=adjacent.sort((a,b)=>a.health-b.health)[0];const hp=target.health;combat.attack(player,target);attacks++;event('attack',{monster:MonsterType[target.type],damage:hp-target.health});
-      if(target.isDead){kills++;depthKills++;player.gainExperience(target.experienceReward);const drop=loot.generateLoot(depth,target.type);player.addGold(drop.gold);for(const item of drop.items){player.addItem(item);player.equipIfBetter(item);items++;}event('kill',{monster:MonsterType[target.type],xp:target.experienceReward,loot:drop.items.map(i=>i.name)});}
+    if(adjacent.length){const target=adjacent.sort((a,b)=>a.health-b.health)[0];const hp=target.health;const killed=combat.attack(player,target,depth);if(target.health<hp){attacks++;event('attack',{monster:MonsterType[target.type],damage:hp-target.health});}
+      if(killed){kills++;depthKills++;event('kill',{monster:MonsterType[target.type],xp:target.experienceReward});}
     }else{
       // Explore toward nearest living monster, then toward an accessible stair approach.
       // Pathing uses actual dungeon walkability, not the game's interactive navigation controls.
@@ -63,18 +70,29 @@ try{
       goals.sort((a,b)=>dist(a.p,player)-dist(b.p,player));
       let best=null;
       for(const goal of goals){const p=pathTo(level,player,goal.p,occupied);if(p&&(!best||p.length<best.path.length))best={path:p,kind:goal.kind};if(best&&best.path.length<=1)break;}
-      if(best){if(best.path.length){player.x=best.path[0].x;player.y=best.path[0].y;}else if(best.kind==='exit'){reason='max-depth';break;}unreachable=0;}
+      if(best){if(best.path.length){
+        const next=best.path[0],dx=next.x-player.x,dy=next.y-player.y;
+        const chest=chests.getChestAt(next.x,next.y);
+        if(chest){const found=chests.open(chest,player,depth);for(const item of found.items){player.equipIfBetter(item);items++;}event('chest',{gold:found.gold,items:found.items.map(i=>i.name)});}
+        else if(!movement.move(player,dx,dy)){reason='invalid-movement';break;}
+        const found=ground.pickup(player,depth);
+        if(found){for(const item of found.items){player.equipIfBetter(item);items++;}event('pickup',{gold:found.gold,items:found.items.map(i=>i.name)});}
+       }else if(best.kind==='exit'){reason='max-depth';break;}unreachable=0;}
       else {unreachable++;if(unreachable>8){reason='unreachable-target';break;}}
     }
-    const hpBeforeAI=player.health;ai.update(monsters,player);if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}
-    if(!player.isDead){const hpBeforeRegen=player.health;player.updateRegeneration(500);if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen');}}
+    // 500ms elapsed per bot decision remains an explicit approximation.
+    // Combat cooldown, regeneration and monster clock use the production update methods.
+    combat.update(500);
+    if(!player.isDead){const hpBeforeRegen=player.health;for(let frame=0;frame<5;frame++)player.updateRegeneration(100);if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen');}}
+    monsterClock+=500;
+    if(monsterClock>=500){monsterClock%=500;const hpBeforeAI=player.health;ai.update(monsters,player);if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}}
     if(!monsters.some(m=>!m.isDead)&&exitPositions.some(p=>p.x===player.x&&p.y===player.y)){reason='max-depth';break;}
    }
    depthRows.push({run,seed:runSeed,depth,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills:depthKills,damage:depthDamage,ticks:depthTicks,monsters:monsters.length});
    event('depth-exit',{kills:depthKills,ticks:depthTicks});
    if(player.isDead){reason='death';break;}
    if(depthTicks>=maxTicks){reason='tick-limit';break;}
-   if(reason==='unreachable-target'||reason==='invalid-entry')break;
+   if(['unreachable-target','invalid-entry','invalid-movement'].includes(reason))break;
   }
   rows.push({run,seed:runSeed,strategy,depthReached,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills,items,gold:player.gold,damageTaken,healed,attacks,monsterAttacks,ticks:totalTicks,outcome:reason});
  }
@@ -82,7 +100,7 @@ try{
 function csv(data){if(!data.length)return '';const fields=Object.keys(data[0]);const cell=v=>JSON.stringify(v??'');return [fields.join(','),...data.map(row=>fields.map(f=>cell(row[f])).join(','))].join('\n')+'\n';}
 fs.writeFileSync(path.join(out,'runs.csv'),csv(rows));fs.writeFileSync(path.join(out,'depths.csv'),csv(depthRows));
 fs.writeFileSync(path.join(out,'events.jsonl'),events.map(e=>JSON.stringify(e)).join('\n')+'\n');
-const config={mode:'headless-dungeon-bot-v1',runs,maxDepth,seed,maxTicks,strategy,detailedRuns:detail,notes:['Uses actual dungeon generation, monster spawning, monster AI, combat, loot, XP, equipment and regeneration classes.','Bot controls movement and attacks; it does not reproduce UI timing, collision, chest opening, player navigation or human decisions.','All monsters are pursued before descending; this is a full-clear bot, not representative of every player.','Simulation advances one 500ms monster-AI tick per player action; this is an approximation of real-time scheduling.','Outcomes other than death/max-depth indicate incomplete runs.']};
+const config={mode:'headless-dungeon-bot-v2-partial-parity',runs,maxDepth,seed,maxTicks,strategy,detailedRuns:detail,notes:['Uses production MovementSystem, PlayerCombatSystem, GroundItemSystem and TreasureChestSystem with headless render adapters.','Combat kills now grant XP and ground loot through the same production path.','Player moves use MovementSystem; chests are opened when encountered; ground loot is collected on entry.','NOT CERTIFIED: 500ms per bot decision remains an approximation of actual input timing.','NOT CERTIFIED: stair transitions use the original simplified exit heuristic, not Game.checkStairs.','NOT CERTIFIED: bot full-clears levels, and pathfinding can choose unrealistic targets.','Run a parity audit and inspect incomplete outcomes before treating balance results as representative.']};
 const avg=k=>rows.reduce((s,r)=>s+r[k],0)/rows.length;
 const outcomes={};for(const r of rows)outcomes[r.outcome]=(outcomes[r.outcome]||0)+1;
 const summary={configuration:config,results:{averageDepth:avg('depthReached'),averageLevel:avg('level'),averageKills:avg('kills'),averageDamageTaken:avg('damageTaken'),averageHealing:avg('healed'),outcomes,elapsedSeconds:Math.round((Date.now()-start)/1000)}};
