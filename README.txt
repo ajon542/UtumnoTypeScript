@@ -1,17 +1,14 @@
-Utumno Balance Lab M2.24.2 — AI Timer Continuity Fix
+Utumno Balance Lab M2.25.7 — Monster-Aware Navigation
 
-Changed:
-  scripts/simulate-dungeon.cjs
-  scripts/validate-game-action-replay.cjs (milestone label only)
+Install by extracting this ZIP over the Utumno project root.
+Changes only scripts/simulate-dungeon.cjs.
 
-The simulator's monsterClock is now initialized once per independent run and
-retained across dungeon depth transitions, matching production Game.monsterUpdateTimer.
-No gameplay or src/debug files are modified.
+When all stair routes are blocked by living monsters, the bot searches for a reachable position adjacent to the first monster on a walkable stair route. It approaches that blocker; the existing production combat decision handles an adjacent monster. This avoids declaring unreachable-target solely because monsters temporarily occupy a corridor. Recovery and retreat priorities are unchanged.
 
-Focused test:
-  node scripts/validate-game-action-replay.cjs --runs 1 --seed 12353 --max-ticks 2000 --max-depth 5
+New behavior.csv columns: blockerApproaches, blockerAttacks, blockerNoRoute.
+Existing navigation-failures.json snapshots remain active for genuine unresolved failures.
 
-Expanded test:
-  node scripts/validate-game-action-replay.cjs --runs 100 --seed 12345 --max-ticks 2000 --max-depth 5
+Test:
+node scripts/simulate-dungeon.cjs --runs 20 --seed 12345 --max-ticks 2000 --max-depth 30 --strategy health-aware --recover-below 60 --resume-at 90 --clear-target 80 --detailed-runs 5
 
-Upload simulation-results/game-action-replay-validation.zip.
+Validation: node --check passed; 2-run short smoke test completed. Full depth-30 behavior and elimination of unreachable-target failures are not yet verified.

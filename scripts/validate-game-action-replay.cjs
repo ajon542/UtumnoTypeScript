@@ -84,12 +84,22 @@ const maxTicks=num('max-ticks',500,10,100000);
 const maxDepth=num('max-depth',3,1,25);
 const simScript=path.join(__dirname,'simulate-dungeon.cjs');
 const simOut=path.join(output,'source-simulator');
-const proc=cp.spawnSync(process.execPath,[simScript,'--runs',String(runs),'--max-depth',String(maxDepth),'--seed',String(seed),'--max-ticks',String(maxTicks),'--detailed-runs',String(runs),'--state-checkpoints','yes','--out',simOut],{encoding:'utf8',maxBuffer:20*1024*1024});
+const proc=cp.spawnSync(process.execPath,[simScript,'--runs',String(runs),'--max-depth',String(maxDepth),'--seed',String(seed),'--max-ticks',String(maxTicks),'--detailed-runs',String(runs),'--state-checkpoints','yes','--out',simOut],{encoding:'utf8',maxBuffer:20*1024*1024,stdio:['ignore','pipe','inherit'],env:{...process.env,UTUMNO_PROGRESS_SCALE:'50',UTUMNO_PROGRESS_BASE:'0'}});
 const combatTrace=[];
 let error=null,firstMismatch=null,matched=0,actionCount=0,initialized=0,frameCount=0,aiBoundaryCount=0;
 let firstAiMismatch=null;
 let firstClockMismatch=null;const depthClockTransitions=[];let aiClockFramesCompared=0;
 const records=[],originalRandom=Math.random,originalLog=console.log;
+// Replay progress is the second half of the overall two-phase operation.
+let replayProgressLast=-1;
+function showReplayProgress(completed,total){
+ const pct=Math.floor(completed/total*100);
+ if(pct===replayProgressLast)return;
+ replayProgressLast=pct;
+ const overall=50+Math.round(pct/2),width=28,fill=Math.round(overall*width/100);
+ process.stderr.write('\rReplay     ['+'#'.repeat(fill)+'-'.repeat(width-fill)+'] '+String(overall).padStart(3)+'% ('+completed+'/'+total+' runs)'+(completed===total?'\n':''));
+}
+
 // Dead monsters may remain in the simulator's historical collection while
 // Game removes them immediately. Compare active entities without erasing
 // evidence of kills or illegal resurrection.
@@ -142,7 +152,9 @@ function aiIdentityRegression(){
 }
 aiIdentityRegression();
 try{
+ if(proc.stderr)process.stderr.write(proc.stderr);
  if(proc.status!==0)throw Error('Source simulator failed: '+proc.stderr+' '+proc.stdout?.slice(-1500));
+ showReplayProgress(0,runs);
  const events=fs.readFileSync(path.join(simOut,'events.jsonl'),'utf8').split(/\r?\n/).filter(Boolean).map(JSON.parse);
  fs.writeFileSync(path.join(output,'source-events.jsonl'),events.map(e=>JSON.stringify(e)).join('\n')+'\n');
  console.log=()=>{};
@@ -279,6 +291,7 @@ try{
    }
   }
   records.push({run,seed:runSeed,actionsAttempted:actionCount,checkpointsMatched:matched});
+  showReplayProgress(run+1,runs);
  }
 }catch(e){error=String(e.stack||e)}finally{Math.random=originalRandom;console.log=originalLog}
 const report={milestone:'M2.24.2',status:error?'ERROR':firstMismatch?'MISMATCH — PARITY BLOCKER':'PASS — HEADLESS GAME ACTION REPLAY (SCOPED)',parameters:{runs,seed,maxTicks,maxDepth},initialized,actionsAttempted:actionCount,matchedCheckpoints:matched,framesReplayed:frameCount,aiBoundariesCompared:aiBoundaryCount,firstAiMismatch,firstClockMismatch,depthClockTransitions,aiClockFramesCompared,aiIdentityRegression:'PASS',monsterLifecycle:{checks:lifecycleChecks,sourceDeadEntriesObserved:simulatorDeadSeen,gameDeadEntriesObserved:gameDeadRetained},firstMismatch,attackDiagnostics:combatTrace.slice(-25),error,notTested:['Browser keyboard input and Pixi rendering','Frame boundaries are replayed with production cooldown/regen/AI calls; full Game.updateRealtime including InputSystem is NOT exercised','Simulator and Game dungeon generation may have different entry semantics','Complete end-to-end parity unless all actions and depths have been compared']};

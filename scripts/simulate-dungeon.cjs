@@ -24,8 +24,10 @@ const {stairAtEntrance}=load('systems/StairFootprint.ts');
 const args={}; for(let i=2;i<process.argv.length;i++){if(process.argv[i].startsWith('--')){const key=process.argv[i].slice(2); args[key]=process.argv[++i];}}
 const num=(key,fallback,min,max)=>{const v=args[key]===undefined?fallback:Number(args[key]);if(!Number.isSafeInteger(v)||v<min||v>max)throw Error(`Invalid --${key}: ${args[key]}`);return v;};
 const runs=num('runs',10,1,100000),maxDepth=num('max-depth',25,1,1000),seed=num('seed',12345,0,4294967295),maxTicks=num('max-ticks',6000,10,1000000);
-const strategy=args.strategy||'balanced';if(!['aggressive','balanced','cautious'].includes(strategy))throw Error('Invalid --strategy');
+const strategy=args.strategy||'balanced';if(!['aggressive','balanced','cautious','health-aware'].includes(strategy))throw Error('Invalid --strategy');
 const detail=num('detailed-runs',3,0,1000);
+const recoverBelow=num('recover-below',60,1,99),resumeAt=num('resume-at',90,recoverBelow+1,100),clearTarget=num('clear-target',80,1,100);
+const recoveryThreatRadius=num('recovery-threat-radius',2,1,20),retreatSearchRadius=num('retreat-search-radius',6,2,15);
 const actionMs=num('action-ms',150,10,5000),frameMs=num('frame-ms',50,1,100);
 const framePattern=args['frame-pattern']?args['frame-pattern'].split(',').map(Number):[frameMs];
 if(!framePattern.length||framePattern.length>1000||framePattern.some(n=>!Number.isSafeInteger(n)||n<1||n>100))throw Error('Invalid --frame-pattern: comma-separated integer frame durations 1..100ms');
@@ -38,8 +40,22 @@ const dirs=[[0,-1],[0,1],[-1,0],[1,0]];
 function pathTo(level,start,goal,blocked){const q=[start],seen=new Set([key(start.x,start.y)]),prev=new Map();let i=0,found=false;const end=key(goal.x,goal.y);while(i<q.length){const p=q[i++],pk=key(p.x,p.y);if(pk===end){found=true;break;}for(const [dx,dy] of dirs){const x=p.x+dx,y=p.y+dy,k=key(x,y);if(seen.has(k)||blocked.has(k)||!canWalkAt(level,x,y))continue;seen.add(k);prev.set(k,pk);q.push({x,y});}}if(!found)return null;const result=[];let cur=end;while(cur!==key(start.x,start.y)){const [x,y]=cur.split(',').map(Number);result.unshift({x,y});cur=prev.get(cur);if(!cur)return null;}return result;}
 const itemStats=item=>item?{name:item.name,type:item.type,damage:item.damage??null,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot??null,visualId:item.visualId??null}:null;
 const sameItemStats=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const rows=[],depthRows=[],events=[];const originalRandom=Math.random,originalLog=console.log;
+const rows=[],depthRows=[],events=[],behaviorRows=[],navigationFailures=[];const originalRandom=Math.random,originalLog=console.log;
+// Progress is written to stderr so stdout remains machine-readable JSON.
+const progressWidth=28;
+const progressScale=Math.max(1,Math.min(100,Number(process.env.UTUMNO_PROGRESS_SCALE)||100));
+const progressBase=Math.max(0,Math.min(99,Number(process.env.UTUMNO_PROGRESS_BASE)||0));
+let progressLast=-1;
+function showProgress(completed,total){
+ const pct=Math.floor(completed/total*100);
+ if(pct===progressLast)return;
+ progressLast=pct;
+ const overall=Math.min(100,progressBase+Math.round(pct*progressScale/100));
+ const fill=Math.round(overall*progressWidth/100);
+ process.stderr.write('\rSimulation ['+'#'.repeat(fill)+'-'.repeat(progressWidth-fill)+'] '+String(overall).padStart(3)+'% ('+completed+'/'+total+' runs)'+(completed===total?'\n':''));
+}
 const start=Date.now();
+showProgress(0,runs);
 try{
  console.log=()=>{};
  for(let run=0;run<runs;run++){
@@ -68,7 +84,31 @@ try{
       alive:monstersNow.filter(m=>!m.dead).length
     });
   };
+  let recoveryAudit=null;
   const event=(kind,extra={})=>{
+    // Aggregate from production frame events, even for runs without detailed logs.
+    if(recoveryAudit){
+      if(kind==='bot-decision'){
+        const next=extra.reason==='tactical-retreat'?'retreat':extra.reason==='health-recovery'?'wait':extra.reason==='forced-defense'?'defense':'other';
+        recoveryAudit.lastAction=next;
+        if(next==='retreat')recoveryAudit.retreatActions++;
+        if(next==='wait')recoveryAudit.waitActions++;
+      }else if(kind==='regen'){
+        const gain=extra.hpGained||0;
+        if(recoveryAudit.lastAction==='retreat')recoveryAudit.hpRegenRetreat+=gain;
+        else if(recoveryAudit.lastAction==='wait')recoveryAudit.hpRegenWait+=gain;
+        else if(recoveryAudit.lastAction==='defense')recoveryAudit.hpRegenDefense+=gain;
+        else recoveryAudit.hpRegenOther+=gain;
+      }else if(kind==='damage'){
+        if(recoveryAudit.lastAction==='retreat')recoveryAudit.damageDuringRetreat+=extra.damage||0;
+        if(recoveryAudit.lastAction==='wait')recoveryAudit.damageDuringWait+=extra.damage||0;
+      }else if(kind==='recovery-end' && extra.reason==='health-restored'){
+        recoveryAudit.recoveryCompleted++;
+        if(recoveryAudit.retreatActions>recoveryAudit.retreatAtRecoveryStart)recoveryAudit.recoveryCompletedWithRetreat++;
+      }else if(kind==='recovery-start'){
+        recoveryAudit.retreatAtRecoveryStart=recoveryAudit.retreatActions;
+      }
+    }
     if(! (run<detail))return;
     // Do not let event metadata override the authoritative cumulative clock.
     if(Object.prototype.hasOwnProperty.call(extra,'elapsedMs') || Object.prototype.hasOwnProperty.call(extra,'depthElapsedMs'))
@@ -89,7 +129,19 @@ try{
    for(let y=0;y<level.height;y++)for(let x=0;x<level.width;x++)
      if(canWalkAt(level,x,y)&&stairAtEntrance(level,x,y,depth)==='down')exitPositions.push({x,y});
    let depthKills=0,depthDamage=0,depthTicks=0,visited=new Set(),unreachable=0,depthElapsedMs=0,frameIndex=0,inputTimer=0;
-   let descended=false;
+   let descended=false;const initialMonsters=monsters.length;let recovering=false,recoveryWaits=0,recoveryStarts=0,recoveryInterruptions=0,lowHpEngagements=0,exitChosen=0;let recoveryLastHp=player.health,recoveryEpisodeTicks=0,recoveryThreatInterruptions=0,recoveryHpGained=0,recoveryMaxEpisodeTicks=0;let retreatSteps=0,retreatStarts=0,retreatFailures=0,retreatSuccesses=0,retreatThreatAtStart=0,retreatMode=false,forcedLowHpFights=0,healedWhileWaiting=0;
+   // Audit-only counters. No decisions, movement, AI or recovery rules are changed.
+   let retreatSafeEscapes=0,retreatRecoveredWithoutEscape=0,retreatUnresolved=0,retreatNoRouteDecisions=0,retreatDistanceGains=0,retreatDistanceLosses=0,retreatDistanceUnchanged=0,retreatPeakDistance=0,retreatEpisodeSteps=0,retreatEpisodeStartTick=0;
+   let unreachableNoGoals=0,unreachableNoPaths=0,unreachableExitGoals=0,unreachableMonsterGoals=0;let blockerApproaches=0,blockerAttacks=0,blockerNoRoute=0;
+   recoveryAudit={lastAction:'other',retreatActions:0,waitActions:0,hpRegenRetreat:0,hpRegenWait:0,hpRegenDefense:0,hpRegenOther:0,damageDuringRetreat:0,damageDuringWait:0,recoveryCompleted:0,recoveryCompletedWithRetreat:0,retreatAtRecoveryStart:0};
+   const closeRetreat=(outcome,nearestThreat,hpPercent)=>{
+     if(!retreatMode)return;
+     if(outcome==='safe-distance')retreatSafeEscapes++;
+     else if(outcome==='health-restored')retreatRecoveredWithoutEscape++;
+     else retreatUnresolved++;
+     event('retreat-audit-end',{outcome,nearestThreat,hpPercent,startThreat:retreatThreatAtStart,peakThreat:retreatPeakDistance,steps:retreatEpisodeSteps,decisions:depthTicks-retreatEpisodeStartTick});
+     retreatMode=false;
+   };
    if(scenario==='forced-stair'){
      // Controlled fixture: bypass navigation/combat ONLY to force the actual
      // production stair rule and exercise the simulator's depth-transition loop.
@@ -113,7 +165,7 @@ try{
       if(inputTimer>0){
         const hpBeforeRegen=player.health;
         player.updateRegeneration(Math.min(firstDt,100));
-        if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen',{deltaMs:firstDt});}
+        if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen',{deltaMs:firstDt,hpGained:player.health-hpBeforeRegen});}
         monsterClock+=firstDt;
         if(monsterClock>=500){monsterClock%=500;const hpBeforeAI=player.health;event('ai-before',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});ai.update(monsters,player);if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}event('ai-boundary',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});}
         event('frame-end',{dt:firstDt,frameIndex,aiClockMs:monsterClock});
@@ -124,7 +176,87 @@ try{
     stateCheckpoint('before-input');
     event('input-action',{frameMs:firstDt});
     // One bot input action every actionMs; real-time systems advance in small frames.
+    visited.add(key(player.x,player.y));
     const alive=monsters.filter(m=>!m.isDead),adjacent=alive.filter(m=>dist(m,player)===1);
+    const hpPercent=player.maxHealth>0?100*player.health/player.maxHealth:0;
+    // Recovery is a persistent objective, not a fixed-length wait budget.
+    // Threats may interrupt resting but do not cancel the recovery objective.
+    const nearestThreat=alive.length?Math.min(...alive.map(m=>dist(m,player))):Infinity;
+    if(strategy==='health-aware'){
+      if(!recovering && hpPercent<recoverBelow){
+        recovering=true;recoveryStarts++;recoveryLastHp=player.health;recoveryEpisodeTicks=0;
+        event('recovery-start',{hpPercent,nearestThreat});
+      }
+      if(recovering){
+        const gained=Math.max(0,player.health-recoveryLastHp);
+        recoveryHpGained+=gained;recoveryLastHp=player.health;
+        recoveryMaxEpisodeTicks=Math.max(recoveryMaxEpisodeTicks,recoveryEpisodeTicks);
+        if(hpPercent>=resumeAt){
+          recovering=false;
+          if(retreatMode)closeRetreat('health-restored',nearestThreat,hpPercent);
+          event('recovery-end',{hpPercent,reason:'health-restored',waitTicks:recoveryEpisodeTicks,nearestThreat});
+        }
+      }
+      if(adjacent.length && hpPercent<recoverBelow)lowHpEngagements++;
+    }
+    let retreatNext=null;
+    if(recovering && nearestThreat<=recoveryThreatRadius){
+      // Only previously visited tiles may be used as retreat destinations.
+      // A destination must increase distance from the closest current threat;
+      // the bot cannot escape through monsters, walls, or unknown terrain.
+      const occupied=new Set(alive.map(m=>key(m.x,m.y)));
+      const currentSafety=nearestThreat;
+      const options=[];
+      for(const posKey of visited){
+        const [x,y]=posKey.split(',').map(Number);
+        const p={x,y};
+        if(!canWalkAt(level,x,y)||occupied.has(posKey)||dist(p,player)>retreatSearchRadius)continue;
+        const safety=Math.min(...alive.map(m=>dist(m,p)));
+        if(safety<=currentSafety)continue;
+        const route=pathTo(level,player,p,occupied);
+        if(!route||!route.length||route.length>retreatSearchRadius)continue;
+        // Prefer safety, but penalize long routes and tight spaces.
+        const exits=dirs.filter(([dx,dy])=>canWalkAt(level,x+dx,y+dy)&&!occupied.has(key(x+dx,y+dy))).length;
+        const score=safety*10-route.length*2+Math.min(exits,3);
+        options.push({route,safety,score});
+      }
+      options.sort((a,b)=>b.score-a.score||a.route.length-b.route.length);
+      if(options.length)retreatNext=options[0].route[0];
+      if(!retreatMode){retreatStarts++;retreatThreatAtStart=nearestThreat;retreatPeakDistance=nearestThreat;retreatEpisodeSteps=0;retreatEpisodeStartTick=depthTicks;retreatMode=true;event('retreat-start',{hpPercent,nearestThreat});}
+      if(!retreatNext)retreatNoRouteDecisions++;
+    }else if(retreatMode && recovering){
+      retreatSuccesses++;closeRetreat('safe-distance',nearestThreat,hpPercent);
+      event('retreat-end',{reason:'safe-distance',hpPercent,nearestThreat});
+    }
+    if(retreatNext){
+      const dx=retreatNext.x-player.x,dy=retreatNext.y-player.y;
+      event('bot-decision',{action:'move',reason:'tactical-retreat',dx,dy,from:{x:player.x,y:player.y},target:retreatNext});
+      if(!movement.move(player,dx,dy)){reason='invalid-movement';break;}
+      retreatSteps++;retreatEpisodeSteps++;
+      const afterThreat=alive.length?Math.min(...alive.map(m=>dist(m,player))):Infinity;
+      if(afterThreat>nearestThreat)retreatDistanceGains++;
+      else if(afterThreat<nearestThreat)retreatDistanceLosses++;
+      else retreatDistanceUnchanged++;
+      retreatPeakDistance=Math.max(retreatPeakDistance,afterThreat);
+      event('retreat-audit-step',{beforeThreat:nearestThreat,afterThreat,episodeSteps:retreatEpisodeSteps});
+      event('move',{x:player.x,y:player.y,dx,dy});
+      const found=ground.pickup(player,depth);
+      if(found){for(const item of found.items){const oldWeapon=player.equippedWeapon?.name||'Unarmed',oldWeaponStats=itemStats(player.equippedWeapon),oldDefense=player.defensePower;player.equipIfBetter(item);items++;if(!sameItemStats(oldWeaponStats,itemStats(player.equippedWeapon))||oldDefense!==player.defensePower)event('equipment-change',{item:item.name,itemStats:itemStats(item),equippedWeaponStats:itemStats(player.equippedWeapon),weapon:player.equippedWeapon?.name||'Unarmed',oldWeapon,oldDefense,newDefense:player.defensePower});}event('pickup',{gold:found.gold,items:found.items.map(i=>i.name)});}
+    }else if(recovering && !adjacent.length){
+      recoveryWaits++;recoveryEpisodeTicks++;
+      event('bot-decision',{action:'wait',reason:'health-recovery',hpPercent,nearestThreat,from:{x:player.x,y:player.y}});
+    }else if(recovering && adjacent.length){
+      // Retreat is not viable from the currently known safe tiles. Fight to
+      // create an opening; do not abandon recovery after this forced combat.
+      retreatFailures++;forcedLowHpFights++;
+      const target=adjacent.sort((a,b)=>a.health-b.health)[0];
+      event('bot-decision',{action:'attack',reason:'forced-defense',target:{x:target.x,y:target.y,type:target.type},from:{x:player.x,y:player.y}});
+      const hp=target.health,attackRngBefore=rngCount,killed=combat.attack(player,target,depth);
+      event('attack-rng',{target:{x:target.x,y:target.y,type:target.type},hpBefore:hp,hpAfter:target.health,attackPower:player.attackPower,weapon:player.equippedWeapon?.name||'Unarmed',weaponDamage:player.equippedWeapon?.damage??null,rngBefore:attackRngBefore,rngAfter:rngCount,values:rngHistory.slice(attackRngBefore,rngCount),recentBefore:rngHistory.slice(Math.max(0,attackRngBefore-12),attackRngBefore)});
+      if(target.health<hp){attacks++;event('attack',{monster:MonsterType[target.type],damage:hp-target.health});}
+      if(killed){kills++;depthKills++;event('kill',{monster:MonsterType[target.type],xp:target.experienceReward});const deadIndex=monsters.indexOf(target);if(deadIndex<0)throw Error('Killed monster absent from active collection');monsters.splice(deadIndex,1);}
+    }
+    else
     if(adjacent.length){const target=adjacent.sort((a,b)=>a.health-b.health)[0];event('bot-decision',{action:'attack',target:{x:target.x,y:target.y,type:target.type},from:{x:player.x,y:player.y}});const hp=target.health;const attackRngBefore=rngCount;const killed=combat.attack(player,target,depth);event('attack-rng',{target:{x:target.x,y:target.y,type:target.type},hpBefore:hp,hpAfter:target.health,attackPower:player.attackPower,weapon:player.equippedWeapon?.name||'Unarmed',weaponDamage:player.equippedWeapon?.damage??null,rngBefore:attackRngBefore,rngAfter:rngCount,values:rngHistory.slice(attackRngBefore,rngCount),recentBefore:rngHistory.slice(Math.max(0,attackRngBefore-12),attackRngBefore)});if(target.health<hp){attacks++;event('attack',{monster:MonsterType[target.type],damage:hp-target.health});}
       if(killed){kills++;depthKills++;event('kill',{monster:MonsterType[target.type],xp:target.experienceReward});
         // Match Game.movePlayer: killed monsters leave the active collection immediately.
@@ -137,10 +269,39 @@ try{
       const occupied=new Set(alive.map(m=>key(m.x,m.y)));
       const goals=[];
       for(const m of alive){for(const [dx,dy] of dirs){const p={x:m.x+dx,y:m.y+dy};if(canWalkAt(level,p.x,p.y)&&!occupied.has(key(p.x,p.y)))goals.push({p,kind:'monster'});}}
-      if(!alive.length){for(const p of exitPositions)goals.push({p,kind:'exit'});}
+      const clearPct=initialMonsters?100*(initialMonsters-alive.length)/initialMonsters:100;
+      const readyToDescend=!alive.length || (strategy==='health-aware' && clearPct>=clearTarget);
+      if(readyToDescend){for(const p of exitPositions)goals.push({p,kind:'exit'});}
+      if(strategy==='health-aware' && readyToDescend)goals.splice(0,goals.length,...goals.filter(g=>g.kind==='exit'));
       goals.sort((a,b)=>dist(a.p,player)-dist(b.p,player));
       let best=null;
       for(const goal of goals){const p=pathTo(level,player,goal.p,occupied);if(p&&(!best||p.length<best.path.length))best={path:p,kind:goal.kind};if(best&&best.path.length<=1)break;}
+      // M2.25.7: A living monster can block every route to a staircase.
+      // Instead of giving up, find an accessible attack position next to a
+      // monster occupying an otherwise valid route. Never path through its tile.
+      if(!best && readyToDescend && alive.length){
+        const candidates=[];
+        for(const exit of exitPositions){
+          const openPath=pathTo(level,player,exit,new Set());
+          if(!openPath)continue;
+          for(const step of openPath){
+            if(!occupied.has(key(step.x,step.y)))continue;
+            const blocker=alive.find(m=>m.x===step.x&&m.y===step.y);
+            if(!blocker)continue;
+            for(const [dx,dy] of dirs){
+              const approach={x:blocker.x+dx,y:blocker.y+dy};
+              if(!canWalkAt(level,approach.x,approach.y)||occupied.has(key(approach.x,approach.y)))continue;
+              const approachPath=pathTo(level,player,approach,occupied);
+              if(approachPath)candidates.push({path:approachPath,kind:'blocker',blocker});
+            }
+            break; // Deal with the first blocker on each candidate stair route.
+          }
+        }
+        candidates.sort((a,b)=>a.path.length-b.path.length);
+        if(candidates.length){best=candidates[0];blockerApproaches++;
+          event('navigation-blocker-approach',{monster:{x:best.blocker.x,y:best.blocker.y,type:MonsterType[best.blocker.type]},steps:best.path.length});
+        }else{blockerNoRoute++;event('navigation-blocker-no-route',{alive:alive.length,exitGoals:exitPositions.length});}
+      }
       if(best){if(best.path.length){
         const next=best.path[0],dx=next.x-player.x,dy=next.y-player.y;
         const chest=chests.getChestAt(next.x,next.y);
@@ -148,8 +309,27 @@ try{
         else {event('bot-decision',{action:'move',dx,dy,from:{x:player.x,y:player.y},target:{x:next.x,y:next.y}});if(!movement.move(player,dx,dy)){reason='invalid-movement';break;}else event('move',{x:player.x,y:player.y,dx,dy});}
         const found=ground.pickup(player,depth);
         if(found){for(const item of found.items){const oldWeapon=player.equippedWeapon?.name||'Unarmed',oldWeaponStats=itemStats(player.equippedWeapon),oldDefense=player.defensePower;player.equipIfBetter(item);items++;if(!sameItemStats(oldWeaponStats,itemStats(player.equippedWeapon))||oldDefense!==player.defensePower)event('equipment-change',{item:item.name,itemStats:itemStats(item),equippedWeaponStats:itemStats(player.equippedWeapon),weapon:player.equippedWeapon?.name||'Unarmed',oldWeapon,oldDefense,newDefense:player.defensePower});}event('pickup',{gold:found.gold,items:found.items.map(i=>i.name)});}
-       }else if(best.kind==='exit'){event('bot-decision',{action:'stair-down',from:{x:player.x,y:player.y}});if(stairAtEntrance(level,player.x,player.y,depth)!=='down'){reason='invalid-stair';break;}event('stair-down',{x:player.x,y:player.y});descended=true;reason='max-depth';break;}unreachable=0;}
-      else {event('bot-decision',{action:'wait',from:{x:player.x,y:player.y}});unreachable++;if(unreachable>8){reason='unreachable-target';break;}}
+       }else if(best.kind==='blocker'){
+        // At an attack position. The adjacent-monster branch on the next
+        // decision performs the production combat action (and recovery rules).
+        blockerAttacks++;event('navigation-blocker-engage',{x:best.blocker.x,y:best.blocker.y});
+       }else if(best.kind==='exit'){exitChosen++;event('bot-decision',{action:'stair-down',from:{x:player.x,y:player.y}});if(stairAtEntrance(level,player.x,player.y,depth)!=='down'){reason='invalid-stair';break;}event('stair-down',{x:player.x,y:player.y});descended=true;reason='max-depth';break;}unreachable=0;}
+      else {if(!goals.length)unreachableNoGoals++;else unreachableNoPaths++;
+        unreachableExitGoals+=goals.filter(g=>g.kind==='exit').length;
+        unreachableMonsterGoals+=goals.filter(g=>g.kind==='monster').length;
+        event('navigation-audit',{reason:goals.length?'no-reachable-path':'no-goals',goalCount:goals.length,exitGoals:goals.filter(g=>g.kind==='exit').length,monsterGoals:goals.filter(g=>g.kind==='monster').length,alive:alive.length,clearPct,readyToDescend,position:{x:player.x,y:player.y}});
+        event('bot-decision',{action:'wait',from:{x:player.x,y:player.y}});unreachable++;if(unreachable>8){
+          // Diagnostic snapshot on terminal navigation failure, independent of --detailed-runs.
+          // No movement, pathing, RNG, or game state is changed by this audit.
+          const reachable=(blocked)=>{const queue=[{x:player.x,y:player.y}],seen=new Set([key(player.x,player.y)]);for(let i=0;i<queue.length;i++){const p=queue[i];for(const [dx,dy] of dirs){const x=p.x+dx,y=p.y+dy,k=key(x,y);if(!seen.has(k)&&!blocked.has(k)&&canWalkAt(level,x,y)){seen.add(k);queue.push({x,y});}}}return seen;};
+          const openReach=reachable(new Set()),blockedReach=reachable(occupied);
+          const goalAudit=goals.map(g=>({kind:g.kind,x:g.p.x,y:g.p.y,walkable:canWalkAt(level,g.p.x,g.p.y),occupied:occupied.has(key(g.p.x,g.p.y)),reachableWithoutMonsters:openReach.has(key(g.p.x,g.p.y)),reachableWithMonsters:blockedReach.has(key(g.p.x,g.p.y))}));
+          const tileRows=[];for(let y=0;y<level.height;y++){let line='';for(let x=0;x<level.width;x++)line+=canWalkAt(level,x,y)?'.':'#';tileRows.push(line);}
+          const snapshot={run,seed:runSeed,depth,depthTicks,reason:'unreachable-target',player:{x:player.x,y:player.y,hp:player.health,maxHp:player.maxHealth},initialMonsters,killed:depthKills,clearPercent:clearPct,readyToDescend,unreachableConsecutive:unreachable,exitPositions,monsters:alive.map(m=>({x:m.x,y:m.y,type:MonsterType[m.type],hp:m.health})),goals:goalAudit,goalSummary:{total:goalAudit.length,exit:goalAudit.filter(g=>g.kind==='exit').length,monster:goalAudit.filter(g=>g.kind==='monster').length,reachableIgnoringMonsters:goalAudit.filter(g=>g.reachableWithoutMonsters).length,reachableWithMonsters:goalAudit.filter(g=>g.reachableWithMonsters).length},reachableTileCountIgnoringMonsters:openReach.size,reachableTileCountWithMonsters:blockedReach.size,walkableTileCount:tileRows.join('').split('.').length-1,visitedTileCount:visited.size,walkabilityMap:{legend:'# blocked, . walkable; coordinates are zero-based x,y',width:level.width,height:level.height,rows:tileRows}};
+          navigationFailures.push(snapshot);
+          event('navigation-failure-snapshot',{goalSummary:snapshot.goalSummary,reachableTileCountWithMonsters:blockedReach.size});
+          reason='unreachable-target';break;
+        }}
     }
     // Complete the first frame (regeneration and AI happen AFTER input),
     // then advance remaining frames until the next input opportunity.
@@ -157,15 +337,18 @@ try{
     const finishFrame=(dt)=>{
       const hpBeforeRegen=player.health;
       player.updateRegeneration(Math.min(dt,100));
-      if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen',{deltaMs:dt});}
+      if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen',{deltaMs:dt,hpGained:player.health-hpBeforeRegen});}
       monsterClock+=dt;
       if(monsterClock>=500){monsterClock%=500;const hpBeforeAI=player.health;event('ai-before',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});ai.update(monsters,player);if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}event('ai-boundary',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});}
       event('frame-end',{dt,frameIndex,aiClockMs:monsterClock});
     };
     finishFrame(firstDt);
     stateCheckpoint('after-action');
-    if(!monsters.some(m=>!m.isDead)&&stairAtEntrance(level,player.x,player.y,depth)==='down'){event('bot-decision',{action:'stair-down',from:{x:player.x,y:player.y}});event('stair-down',{x:player.x,y:player.y});descended=true;reason='max-depth';break;}
+    if((!monsters.some(m=>!m.isDead)||(strategy==='health-aware' && initialMonsters>0 && 100*depthKills/initialMonsters>=clearTarget))&&stairAtEntrance(level,player.x,player.y,depth)==='down'){exitChosen++;event('bot-decision',{action:'stair-down',from:{x:player.x,y:player.y}});event('stair-down',{x:player.x,y:player.y});descended=true;reason='max-depth';break;}
    }
+   if(retreatMode)closeRetreat('depth-ended',monsters.filter(m=>!m.isDead).length?Math.min(...monsters.filter(m=>!m.isDead).map(m=>dist(m,player))):Infinity,player.maxHealth?100*player.health/player.maxHealth:0);
+   behaviorRows.push({run,seed:runSeed,depth,initialMonsters,killed:depthKills,clearPercent:initialMonsters?Number((100*depthKills/initialMonsters).toFixed(2)):100,recoveryStarts,recoveryWaits,recoveryInterruptions,recoveryThreatInterruptions,recoveryHpGained,recoveryMaxEpisodeTicks,retreatSteps,retreatStarts,retreatFailures,retreatSuccesses,retreatSafeEscapes,retreatRecoveredWithoutEscape,retreatUnresolved,retreatNoRouteDecisions,retreatDistanceGains,retreatDistanceLosses,retreatDistanceUnchanged,...Object.fromEntries(Object.entries(recoveryAudit).filter(([k])=>!(['lastAction','retreatAtRecoveryStart'].includes(k)))),forcedLowHpFights,lowHpEngagements,exitChosen,unreachableNoGoals,unreachableNoPaths,unreachableExitGoals,unreachableMonsterGoals,blockerApproaches,blockerAttacks,blockerNoRoute,depthTicks,depthOutcome:reason});
+   recoveryAudit=null;
    depthRows.push({run,seed:runSeed,depth,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills:depthKills,damage:depthDamage,ticks:depthTicks,elapsedMs:depthElapsedMs,monsters:monsters.length});
    stateCheckpoint('depth-exit');event('depth-exit',{kills:depthKills,ticks:depthTicks,reason,descended,aiClockMs:monsterClock});
    if(player.isDead){reason='death';break;}
@@ -174,12 +357,15 @@ try{
    if(['unreachable-target','invalid-entry','invalid-movement','invalid-stair','missing-descent'].includes(reason))break;
   }
   rows.push({run,seed:runSeed,strategy,depthReached,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills,items,gold:player.gold,damageTaken,healed,attacks,monsterAttacks,ticks:totalTicks,elapsedMs:totalElapsedMs,outcome:reason});
+  showProgress(run+1,runs);
  }
 }finally{Math.random=originalRandom;console.log=originalLog;require.extensions['.ts']=prior;}
 function csv(data){if(!data.length)return '';const fields=Object.keys(data[0]);const cell=v=>JSON.stringify(v??'');return [fields.join(','),...data.map(row=>fields.map(f=>cell(row[f])).join(','))].join('\n')+'\n';}
+fs.writeFileSync(path.join(out,'navigation-failures.json'),JSON.stringify(navigationFailures,null,2)+'\n');
+fs.writeFileSync(path.join(out,'behavior.csv'),csv(behaviorRows));
 fs.writeFileSync(path.join(out,'runs.csv'),csv(rows));fs.writeFileSync(path.join(out,'depths.csv'),csv(depthRows));
 fs.writeFileSync(path.join(out,'events.jsonl'),events.map(e=>JSON.stringify(e)).join('\n')+'\n');
-const config={mode:'headless-dungeon-bot-v2-partial-parity',runs,maxDepth,seed,maxTicks,strategy,detailedRuns:detail,scenario,actionMs,frameMs,framePattern,notes:['Uses production MovementSystem, PlayerCombatSystem, GroundItemSystem and TreasureChestSystem with headless render adapters.','Combat kills now grant XP and ground loot through the same production path.','Player moves use MovementSystem; chests are opened when encountered; ground loot is collected on entry.','Uses frame-first input at the first frame (default 50ms), then every 150ms; 500ms AI accumulator and production cooldown-before-input ordering. Supports repeatable variable frame sequences; browser ticker integration remains unverified.','Stair interaction uses the production stairAtEntrance rule; the full Game.loadLevel transition remains unverified.','NOT CERTIFIED: bot full-clears levels, and pathfinding can choose unrealistic targets.','Run a parity audit and inspect incomplete outcomes before treating balance results as representative.']};
+const config={mode:'headless-dungeon-bot-v2-partial-parity',runs,maxDepth,seed,maxTicks,strategy,recoverBelow,resumeAt,clearTarget,recoveryThreatRadius,retreatSearchRadius,detailedRuns:detail,scenario,actionMs,frameMs,framePattern,notes:['Uses production MovementSystem, PlayerCombatSystem, GroundItemSystem and TreasureChestSystem with headless render adapters.','Combat kills now grant XP and ground loot through the same production path.','Player moves use MovementSystem; chests are opened when encountered; ground loot is collected on entry.','Uses frame-first input at the first frame (default 50ms), then every 150ms; 500ms AI accumulator and production cooldown-before-input ordering. Supports repeatable variable frame sequences; browser ticker integration remains unverified.','Stair interaction uses the production stairAtEntrance rule; the full Game.loadLevel transition remains unverified.','Health-aware recovery persists until resume HP, including after forced fights. Uses visited-tile retreat when a nearby threat is present. No artificial recovery timeout or cooldown. Production AI and regeneration remain active during waits. Descends after approximate clear target if reachable.','NOT CERTIFIED: exploration pathfinding can choose unrealistic targets; retreat considers all spawned monsters and visited tiles, not true line-of-sight. Retreat does not guarantee escape or avoid all future threats.','M2.25.4 AUDIT ONLY: retreatSafeEscapes requires threat distance > recovery-threat-radius; retreatRecoveredWithoutEscape means recovery ended before verified safety; retreatUnresolved means depth ended with retreat active. retreatSuccesses is the legacy heuristic and is NOT a verified escape. retreatFailures counts forced defensive decisions, not failed retreat episodes. Distances are Manhattan measurements against all living monsters, not line-of-sight, and do not prove sustained safety.', 'M2.25.5 AUDIT ONLY: hpRegenRetreat/hpRegenWait measure actual production regeneration during frames after the last retreat/wait decision; damageDuringRetreat/damageDuringWait similarly attribute monster damage. recoveryCompletedWithRetreat counts recovery objectives that reached the resume threshold after at least one retreat action. Attribution is to the last bot action, not proof of safety or monster disengagement. No bot decision rules changed.', 'M2.25.7: when monster occupancy blocks stair paths, seek a reachable adjacent attack position on an otherwise walkable route. Production combat handles the blocker. Counts blockerApproaches, blockerAttacks, blockerNoRoute. No gameplay code changed.', 'M2.25.6: navigation-failures.json captures every terminal unreachable-target failure regardless of --detailed-runs, with full walkability map, player/monster/exit positions, and flood-fill reachability with/without monster blocking. Diagnostic only; no bot/gameplay decisions changed.']};
 const avg=k=>rows.reduce((s,r)=>s+r[k],0)/rows.length;
 const outcomes={};for(const r of rows)outcomes[r.outcome]=(outcomes[r.outcome]||0)+1;
 const summary={configuration:config,results:{averageDepth:avg('depthReached'),averageLevel:avg('level'),averageKills:avg('kills'),averageDamageTaken:avg('damageTaken'),averageHealing:avg('healed'),outcomes,elapsedSeconds:Math.round((Date.now()-start)/1000)}};
