@@ -1,14 +1,13 @@
-Utumno Balance Lab M2.25.7 — Monster-Aware Navigation
+Utumno Balance Lab M2.25.13 - Retreat Destination Stability
 
-Install by extracting this ZIP over the Utumno project root.
-Changes only scripts/simulate-dungeon.cjs.
+Install: Expand-Archive -Path "$env:USERPROFILE\Downloads\Utumno-Balance-Lab-M2.25.13-Retreat-Destination-Stability.zip" -DestinationPath "." -Force
 
-When all stair routes are blocked by living monsters, the bot searches for a reachable position adjacent to the first monster on a walkable stair route. It approaches that blocker; the existing production combat decision handles an adjacent monster. This avoids declaring unreachable-target solely because monsters temporarily occupy a corridor. Recovery and retreat priorities are unchanged.
+Changes: Bot-only. Keep retreat destination while its recomputed path remains walkable, unoccupied, safer than current position and within 12 score points of best alternative. Replan immediately if unsafe, unreachable or clearly worse. No changes to core gameplay, AI, combat, regeneration, or src/debug.
 
-New behavior.csv columns: blockerApproaches, blockerAttacks, blockerNoRoute.
-Existing navigation-failures.json snapshots remain active for genuine unresolved failures.
+Test targeted (2000 ticks):
+node scripts/simulate-dungeon.cjs --target-seeds 12349,12356,12368,12408,12421 --runs 5 --seed 12345 --max-ticks 2000 --max-depth 30 --strategy health-aware --recover-below 60 --resume-at 90 --clear-target 80 --detailed-runs 0 --failure-tail-events 5000 --out simulation-results/m2513-targeted
 
-Test:
-node scripts/simulate-dungeon.cjs --runs 20 --seed 12345 --max-ticks 2000 --max-depth 30 --strategy health-aware --recover-below 60 --resume-at 90 --clear-target 80 --detailed-runs 5
+Test extended (6000 ticks):
+node scripts/simulate-dungeon.cjs --target-seeds 12356,12368 --runs 2 --seed 12345 --max-ticks 6000 --max-depth 30 --strategy health-aware --recover-below 60 --resume-at 90 --clear-target 80 --detailed-runs 0 --failure-tail-events 5000 --out simulation-results/m2513-extended
 
-Validation: node --check passed; 2-run short smoke test completed. Full depth-30 behavior and elimination of unreachable-target failures are not yet verified.
+Upload both resulting ZIPs. Compare outcomes, reversals and retreatGoalReuses / retreatGoalSwitches / retreatGoalInvalidations.
