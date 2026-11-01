@@ -9,7 +9,11 @@
     "test": "jest --runInBand --silent",
     "typecheck": "tsc --noEmit",
     "simulate": "node scripts/simulate.cjs",
-    "validate:simulation": "node scripts/validate-simulation.cjs"
+    "validate:simulation": "node scripts/validate-simulation.cjs",
+    "validate:quick": "node scripts/validate-all.cjs quick",
+    "validate:parity": "node scripts/validate-all.cjs parity",
+    "validate:full": "node scripts/validate-all.cjs full",
+    "validate:baseline": "node scripts/compare-simulation-baseline.cjs"
   },
   "keywords": [],
   "author": "",

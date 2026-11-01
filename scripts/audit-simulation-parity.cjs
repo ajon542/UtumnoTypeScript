@@ -12,7 +12,21 @@ check('game.player-attack-cooldown',includes(src('systems/PlayerCombatSystem.ts'
 check('sim.uses-game-player-combat',includes(sim,/PlayerCombatSystem/) && includes(sim,/\.attack\(player,\s*target,\s*depth\)/),'Simulator must use PlayerCombatSystem, not bypass it with CombatSystem');
 check('sim.uses-game-movement',includes(sim,/MovementSystem/) && includes(sim,/\.move\(player,/),'Simulator must move through MovementSystem rather than direct coordinate writes (except spawn)');
 check('sim.uses-ground-item-flow',includes(sim,/GroundItemSystem/) && includes(sim,/\.pickup\(player,/),'Simulator must model ground drops and pickups rather than auto-equipping kill loot');
-check('sim.models-frame-time',!includes(sim,/updateRegeneration\(500\)/) && !includes(sim,/ai\.update\(monsters,player\)/),'Simulator must not equate every player decision with 500ms AI and regeneration updates');
+// The old M2.2 check rejected any ai.update call, including the correct
+// frame-accumulator implementation introduced in later milestones.
+// This is a static wiring check only; behavioural parity is tested separately.
+const simFrameTime =
+  includes(sim, /framePattern\[frameIndex\+\+%framePattern\.length\]/) &&
+  includes(sim, /combat\.update\(firstDt\)/) &&
+  includes(sim, /inputTimer\s*=\s*Math\.max\(0,\s*inputTimer-firstDt\)/) &&
+  includes(sim, /player\.updateRegeneration\(Math\.min\(firstDt,\s*100\)\)/) &&
+  includes(sim, /player\.updateRegeneration\(Math\.min\(dt,\s*100\)\)/) &&
+  includes(sim, /monsterClock\s*\+=\s*firstDt/) &&
+  includes(sim, /monsterClock\s*\+=\s*dt/) &&
+  includes(sim, /if\s*\(monsterClock\s*>=\s*500\)\s*\{\s*monsterClock\s*%=\s*500/) &&
+  !includes(sim, /updateRegeneration\(500\)/);
+check('sim.models-frame-time', simFrameTime,
+  'Simulator advances production combat, regeneration and AI using frame deltas and a 500ms AI accumulator; static wiring only');
 check('sim.models-interactions',includes(sim,/TreasureChestSystem/) && includes(sim,/Stair/),'Simulator must model chest and stair interaction rules');
 const out=path.resolve(process.argv.includes('--out')?process.argv[process.argv.indexOf('--out')+1]:path.join(root,'simulation-results','parity-audit'));
 fs.mkdirSync(out,{recursive:true});
