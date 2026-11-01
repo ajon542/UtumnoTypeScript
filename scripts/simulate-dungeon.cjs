@@ -50,6 +50,9 @@ try{
   const ground=new GroundItemSystem(noRender),combat=new PlayerCombatSystem(ground),chests=new TreasureChestSystem(noRender);
   let totalTicks=0,totalElapsedMs=0,kills=0,damageTaken=0,healed=0,items=0,attacks=0,monsterAttacks=0,depthReached=0,reason='max-depth',stuck=0;
   let depthClockStartMs=0;
+  // Production Game.monsterUpdateTimer survives ordinary depth transitions.
+  // Reset only when starting a new independent simulation run.
+  let monsterClock=0;
   // Optional deterministic state snapshots from the SAME simulator execution path.
   // Snapshots are emitted at every action and depth boundary; no gameplay changes.
   let snapshotLevel=null,snapshotMonsters=null,snapshotGround=null,snapshotChests=null;
@@ -85,7 +88,7 @@ try{
    const exitPositions=[];
    for(let y=0;y<level.height;y++)for(let x=0;x<level.width;x++)
      if(canWalkAt(level,x,y)&&stairAtEntrance(level,x,y,depth)==='down')exitPositions.push({x,y});
-   let depthKills=0,depthDamage=0,depthTicks=0,visited=new Set(),unreachable=0,monsterClock=0,depthElapsedMs=0,frameIndex=0,inputTimer=0;
+   let depthKills=0,depthDamage=0,depthTicks=0,visited=new Set(),unreachable=0,depthElapsedMs=0,frameIndex=0,inputTimer=0;
    let descended=false;
    if(scenario==='forced-stair'){
      // Controlled fixture: bypass navigation/combat ONLY to force the actual
@@ -94,7 +97,7 @@ try{
      for(const m of monsters)m.health=0;
      if(exitPositions.length){player.x=exitPositions[0].x;player.y=exitPositions[0].y;}
    }
-   event('depth-enter',{monsters:monsters.length,x:player.x,y:player.y});stateCheckpoint('depth-enter');
+   event('depth-enter',{monsters:monsters.length,x:player.x,y:player.y,aiClockMs:monsterClock});stateCheckpoint('depth-enter');
    while(!player.isDead&&depthTicks<maxTicks){
     totalTicks++;depthTicks++;const beforeHp=player.health;
     // Production Game.updateRealtime: combat cooldown is advanced BEFORE input.
@@ -113,7 +116,7 @@ try{
         if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen',{deltaMs:firstDt});}
         monsterClock+=firstDt;
         if(monsterClock>=500){monsterClock%=500;const hpBeforeAI=player.health;event('ai-before',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});ai.update(monsters,player);if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}event('ai-boundary',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});}
-        event('frame-end',{dt:firstDt,frameIndex});
+        event('frame-end',{dt:firstDt,frameIndex,aiClockMs:monsterClock});
       }
     } while(inputTimer>0&&!player.isDead);
     if(player.isDead)break;
@@ -157,14 +160,14 @@ try{
       if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen',{deltaMs:dt});}
       monsterClock+=dt;
       if(monsterClock>=500){monsterClock%=500;const hpBeforeAI=player.health;event('ai-before',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});ai.update(monsters,player);if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}event('ai-boundary',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});}
-      event('frame-end',{dt,frameIndex});
+      event('frame-end',{dt,frameIndex,aiClockMs:monsterClock});
     };
     finishFrame(firstDt);
     stateCheckpoint('after-action');
     if(!monsters.some(m=>!m.isDead)&&stairAtEntrance(level,player.x,player.y,depth)==='down'){event('bot-decision',{action:'stair-down',from:{x:player.x,y:player.y}});event('stair-down',{x:player.x,y:player.y});descended=true;reason='max-depth';break;}
    }
    depthRows.push({run,seed:runSeed,depth,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills:depthKills,damage:depthDamage,ticks:depthTicks,elapsedMs:depthElapsedMs,monsters:monsters.length});
-   stateCheckpoint('depth-exit');event('depth-exit',{kills:depthKills,ticks:depthTicks,reason,descended});
+   stateCheckpoint('depth-exit');event('depth-exit',{kills:depthKills,ticks:depthTicks,reason,descended,aiClockMs:monsterClock});
    if(player.isDead){reason='death';break;}
    if(depthTicks>=maxTicks){reason='tick-limit';break;}
    if(!descended && !player.isDead && depthTicks<maxTicks && reason==='max-depth'){reason='missing-descent';break;}

@@ -1,14 +1,17 @@
-Utumno Balance Lab M2.23.11 — Dungeon Transition Parity
+Utumno Balance Lab M2.24.2 — AI Timer Continuity Fix
 
-Changes only scripts/validate-game-action-replay.cjs.
-- Treat stair-down and depth-exit as events on the departing floor, while the actual Game.checkStairs() has already loaded the next floor.
-- Compare the next floor's depth-enter state checkpoint against the production Game.loadLevel result.
-- Reapply headless renderer adapters after loadLevel replaces renderers.
-- Preserve strict comparison for normal events, AI, player state, monsters and equipment.
+Changed:
+  scripts/simulate-dungeon.cjs
+  scripts/validate-game-action-replay.cjs (milestone label only)
 
-Run:
-node scripts/validate-game-action-replay.cjs --runs 5 --seed 12345 --max-ticks 500
+The simulator's monsterClock is now initialized once per independent run and
+retained across dungeon depth transitions, matching production Game.monsterUpdateTimer.
+No gameplay or src/debug files are modified.
 
-Upload: simulation-results/game-action-replay-validation.zip
+Focused test:
+  node scripts/validate-game-action-replay.cjs --runs 1 --seed 12353 --max-ticks 2000 --max-depth 5
 
-Local test: 5 runs initialized, 891 matched checkpoints, 2630 frames, 263 AI boundaries, no mismatch or execution error. This is a headless partial-parity test, not full browser gameplay certification.
+Expanded test:
+  node scripts/validate-game-action-replay.cjs --runs 100 --seed 12345 --max-ticks 2000 --max-depth 5
+
+Upload simulation-results/game-action-replay-validation.zip.
