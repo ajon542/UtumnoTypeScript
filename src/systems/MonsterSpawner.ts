@@ -2,14 +2,11 @@ import { canWalkAt } from "./StairCollision";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType } from "../dungeon/Tile";
 import { Monster, MonsterType } from "../entities/Monster";
+import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { Room, RoomType } from "../dungeon/Room";
 import {
-    GOBLIN_MIN_DEPTH,
-    GOBLIN_SPAWN_CHANCE,
     MAX_MONSTERS_PER_ROOM,
     MIN_MONSTERS_PER_ROOM,
-    ORC_MIN_DEPTH,
-    ORC_SPAWN_CHANCE,
     ROOM_MONSTER_SPAWN_CHANCE
 } from "../core/GameConfig";
 
@@ -109,17 +106,22 @@ export class MonsterSpawner {
     }
 
     private selectMonsterType(depth: number): MonsterType {
-        if (depth < GOBLIN_MIN_DEPTH) {
+        // Preserve the legacy no-RNG path for shallow floors.
+        if (depth < MONSTER_DEFINITIONS[MonsterType.Goblin].spawn.minDepth) {
             return MonsterType.Rat;
         }
 
+        // Exactly one roll for eligible floors. Preserve the legacy priority
+        // and cumulative thresholds, including the orc chance at depths 3-5.
         const roll = Math.random();
+        const orc = MONSTER_DEFINITIONS[MonsterType.Orc].spawn;
+        const goblin = MONSTER_DEFINITIONS[MonsterType.Goblin].spawn;
 
-        if (depth >= ORC_MIN_DEPTH && roll < ORC_SPAWN_CHANCE) {
+        if (depth >= orc.minDepth && roll < orc.chance) {
             return MonsterType.Orc;
         }
 
-        if (roll < ORC_SPAWN_CHANCE + GOBLIN_SPAWN_CHANCE) {
+        if (roll < orc.chance + goblin.chance) {
             return MonsterType.Goblin;
         }
 
