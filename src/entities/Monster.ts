@@ -1,26 +1,8 @@
 import { Entity } from "./Entity";
-import {
-    GOBLIN_ACTION_INTERVAL,
-    GOBLIN_BASE_DAMAGE,
-    GOBLIN_BASE_EXPERIENCE,
-    GOBLIN_BASE_HEALTH,
-    MONSTER_DEPTH_SCALING_INTERVAL,
-    MONSTER_HEALTH_PER_DEPTH,
-    RAT_ACTION_INTERVAL,
-    RAT_BASE_DAMAGE,
-    RAT_BASE_EXPERIENCE,
-    RAT_BASE_HEALTH,
-    ORC_ACTION_INTERVAL,
-    ORC_BASE_DAMAGE,
-    ORC_BASE_EXPERIENCE,
-    ORC_BASE_HEALTH
-} from "../core/GameConfig";
+import { MONSTER_DEPTH_SCALING_INTERVAL, MONSTER_HEALTH_PER_DEPTH } from "../core/GameConfig";
 
-export enum MonsterType {
-    Rat,
-    Goblin,
-    Orc
-}
+export { MonsterType } from "../data/MonsterConfig";
+import { MonsterType, MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 
 export class Monster extends Entity {
     public health: number;
@@ -46,27 +28,11 @@ export class Monster extends Entity {
         const depthTier = Math.floor((depth - 1) / MONSTER_DEPTH_SCALING_INTERVAL);
         const depthHealthBonus = Math.floor((depth - 1) * MONSTER_HEALTH_PER_DEPTH);
 
-        switch (type) {
-            case MonsterType.Rat:
-                this.maxHealth = RAT_BASE_HEALTH + depthHealthBonus;
-                this.damage = RAT_BASE_DAMAGE + Math.floor(depthTier / 2);
-                this.experienceReward = RAT_BASE_EXPERIENCE + depthTier;
-                this.actionInterval = RAT_ACTION_INTERVAL;
-                break;
-
-            case MonsterType.Goblin:
-                this.maxHealth = GOBLIN_BASE_HEALTH + depthHealthBonus;
-                this.damage = GOBLIN_BASE_DAMAGE + Math.floor(depthTier / 2);
-                this.experienceReward = GOBLIN_BASE_EXPERIENCE + depthTier;
-                this.actionInterval = GOBLIN_ACTION_INTERVAL;
-                break;
-            case MonsterType.Orc:
-                this.maxHealth = ORC_BASE_HEALTH + depthHealthBonus;
-                this.damage = ORC_BASE_DAMAGE + Math.floor(depthTier / 2);
-                this.experienceReward = ORC_BASE_EXPERIENCE + depthTier;
-                this.actionInterval = ORC_ACTION_INTERVAL;
-                break;
-        }
+        const definition = MONSTER_DEFINITIONS[type];
+        this.maxHealth = definition.baseHealth + depthHealthBonus;
+        this.damage = definition.baseDamage + Math.floor(depthTier / 2);
+        this.experienceReward = definition.baseExperience + depthTier;
+        this.actionInterval = definition.actionInterval;
 
         this.health = this.maxHealth;
     }

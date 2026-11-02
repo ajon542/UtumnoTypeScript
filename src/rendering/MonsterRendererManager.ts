@@ -1,8 +1,8 @@
 import { Container } from "pixi.js";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { VisibilityState } from "../dungeon/Tile";
-import { Monster, MonsterType } from "../entities/Monster";
-import { TILE_SIZE } from "../core/GameConfig";
+import { Monster } from "../entities/Monster";
+import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { Direction, EntityRenderer } from "./EntityRenderer";
 
 export class MonsterRendererManager {
@@ -13,13 +13,8 @@ export class MonsterRendererManager {
     public initialize(monsters: Monster[], level: DungeonLevel): void {
         this.renderers.clear();
         for (const monster of monsters) {
-            const spritePath = `assets/sprites/${MonsterType[monster.type].toLowerCase()}-down.png`;
-            const size = monster.type === MonsterType.Rat
-                ? TILE_SIZE
-                : monster.type === MonsterType.Goblin
-                    ? TILE_SIZE * 1.5
-                    : TILE_SIZE * 2;
-            const renderer = new EntityRenderer(monster, this.getMonsterColor(monster), spritePath, size, size);
+            const definition = MONSTER_DEFINITIONS[monster.type];
+            const renderer = new EntityRenderer(monster, definition.color, definition.spritePath, definition.spriteSize, definition.spriteSize);
             renderer.zIndex = monster.y;
             this.renderers.set(monster, renderer);
             this.world.addChild(renderer);
@@ -94,13 +89,5 @@ export class MonsterRendererManager {
         this.world.removeChild(renderer);
         renderer.destroy();
         this.renderers.delete(monster);
-    }
-
-    private getMonsterColor(monster: Monster): number {
-        switch (monster.type) {
-            case MonsterType.Rat: return 0xcc3333;
-            case MonsterType.Goblin: return 0x33aa44;
-            case MonsterType.Orc: return 0x8b4513;
-        }
     }
 }
