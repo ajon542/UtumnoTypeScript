@@ -43,8 +43,21 @@ function compareJson(file){
   const a=JSON.parse(fs.readFileSync(left,'utf8')),b=JSON.parse(fs.readFileSync(right,'utf8'));
   // JSON serialization is stable for this simulator; ignore only object key ordering.
   const normalize=v=>Array.isArray(v)?v.map(normalize):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,normalize(v[k])])):v;
+  // Execution duration is nondeterministic metadata, not gameplay state.
+  // Exclude this exact path only; preserve the original values in the report.
+  let ignoredMetadata;
+  if(file==='summary.json' && a && b && typeof a==='object' && typeof b==='object' &&
+     a.results && b.results && typeof a.results==='object' && typeof b.results==='object' &&
+     !Array.isArray(a.results) && !Array.isArray(b.results)){
+   const av=a.results.elapsedSeconds, bv=b.results.elapsedSeconds;
+   if(Object.hasOwn(a.results,'elapsedSeconds') && Object.hasOwn(b.results,'elapsedSeconds')){
+    ignoredMetadata={path:'results.elapsedSeconds',baseline:av,candidate:bv};
+    a.results={...a.results}; b.results={...b.results};
+    delete a.results.elapsedSeconds; delete b.results.elapsedSeconds;
+   }
+  }
   const x=JSON.stringify(normalize(a)),y=JSON.stringify(normalize(b));
-  if(x===y)record(file,'PASS',{});
+  if(x===y)record(file,'PASS',ignoredMetadata?{ignoredMetadata}:{});
   else record(file,'FAIL',{message:'JSON differs',firstCharacter:firstDiff(x,y),baselineExcerpt:x.slice(Math.max(0,firstDiff(x,y)-100),firstDiff(x,y)+250),candidateExcerpt:y.slice(Math.max(0,firstDiff(x,y)-100),firstDiff(x,y)+250)});
  }catch(e){record(file,'FAIL',{message:'invalid JSON: '+e.message})}
 }
