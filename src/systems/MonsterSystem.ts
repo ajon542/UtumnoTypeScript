@@ -1,7 +1,8 @@
 import { canWalkAt } from "./StairCollision";
 
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { Monster, MonsterType } from "../entities/Monster";
+import { Monster } from "../entities/Monster";
+import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { Player } from "../entities/Player";
 import { PathfindingSystem } from "./PathfindingSystem";
 import { MONSTER_DETECTION_RANGE } from "../core/GameConfig";
@@ -11,7 +12,6 @@ export class MonsterSystem {
     private readonly spawnPositions = new Map<Monster, { x: number; y: number }>();
     private readonly wanderChance = 0.3;
     private readonly wanderRange = 4;
-    private readonly fleeHealthThreshold = 0.7;
 
     constructor(
         private readonly level: DungeonLevel
@@ -37,39 +37,32 @@ export class MonsterSystem {
                 continue;
             }
 
+            const behavior = MONSTER_DEFINITIONS[monster.type].behavior;
             const healthPercentage = monster.health / monster.maxHealth;
 
-            if (monster.type === MonsterType.Rat) {
-                if (healthPercentage < 0.25) {
-                    monster.isFleeing = true;
-                }
-            } else if (monster.type === MonsterType.Goblin) {
-                if (!monster.hasDecidedToFlee && healthPercentage < 0.4) {
+            if (behavior.fleeDecision === "chance-once") {
+                if (!monster.hasDecidedToFlee && healthPercentage < behavior.fleeBelowHealth) {
                     monster.hasDecidedToFlee = true;
-                    monster.isFleeing = Math.random() < 0.3;
+                    monster.isFleeing = Math.random() < behavior.fleeChance;
                 }
-            } else if (healthPercentage < this.fleeHealthThreshold) {
+            } else if (healthPercentage < behavior.fleeBelowHealth) {
                 monster.isFleeing = true;
             }
 
             if (monster.isFleeing) {
-                if (monster.type === MonsterType.Goblin) {
+                if (behavior.regenerationEveryFleeActions > 1) {
                     monster.regenerationCounter++;
 
-                    if (monster.regenerationCounter >= 3) {
+                    if (monster.regenerationCounter >= behavior.regenerationEveryFleeActions) {
                         monster.regenerate();
                         monster.regenerationCounter = 0;
                     }
-                } else if (monster.type !== MonsterType.Rat) {
+                } else if (behavior.regenerationEveryFleeActions === 1) {
                     monster.regenerate();
                 }
 
-                const recoveryThreshold = monster.type === MonsterType.Goblin
-                    ? 0.7
-                    : 0.9;
-
-                if (monster.type !== MonsterType.Rat &&
-                    monster.health / monster.maxHealth >= recoveryThreshold) {
+                if (behavior.recoverAtHealth !== null &&
+                    monster.health / monster.maxHealth >= behavior.recoverAtHealth) {
                     monster.isFleeing = false;
                 } else {
                     const distance = this.getDistance(

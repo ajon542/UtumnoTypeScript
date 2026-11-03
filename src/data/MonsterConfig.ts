@@ -12,6 +12,16 @@ export enum MonsterType {
     Orc
 }
 
+export interface MonsterBehavior {
+    // "always" never consumes an RNG draw; "chance-once" rolls once per monster.
+    readonly fleeDecision: "always" | "chance-once";
+    readonly fleeBelowHealth: number;
+    readonly fleeChance: number;
+    // Zero disables regeneration. Positive values count fleeing actions.
+    readonly regenerationEveryFleeActions: number;
+    readonly recoverAtHealth: number | null;
+}
+
 export interface MonsterDefinition {
     readonly baseHealth: number;
     readonly baseDamage: number;
@@ -21,6 +31,7 @@ export interface MonsterDefinition {
     readonly spriteSize: number;
     readonly color: number;
     readonly spawn: Readonly<{ minDepth: number; chance: number }>;
+    readonly behavior: Readonly<MonsterBehavior>;
 }
 
 // The existing constants remain authoritative during this behavior-preserving migration.
@@ -29,18 +40,21 @@ export const MONSTER_DEFINITIONS: Readonly<Record<MonsterType, Readonly<MonsterD
         baseHealth: RAT_BASE_HEALTH, baseDamage: RAT_BASE_DAMAGE,
         baseExperience: RAT_BASE_EXPERIENCE, actionInterval: RAT_ACTION_INTERVAL,
         spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcc3333,
-        spawn: { minDepth: 1, chance: 1 }
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0.25, fleeChance: 1, regenerationEveryFleeActions: 0, recoverAtHealth: null }
     },
     [MonsterType.Goblin]: {
         baseHealth: GOBLIN_BASE_HEALTH, baseDamage: GOBLIN_BASE_DAMAGE,
         baseExperience: GOBLIN_BASE_EXPERIENCE, actionInterval: GOBLIN_ACTION_INTERVAL,
         spritePath: "assets/sprites/goblin-down.png", spriteSize: TILE_SIZE * 1.5, color: 0x33aa44,
-        spawn: { minDepth: GOBLIN_MIN_DEPTH, chance: GOBLIN_SPAWN_CHANCE }
+        spawn: { minDepth: GOBLIN_MIN_DEPTH, chance: GOBLIN_SPAWN_CHANCE },
+        behavior: { fleeDecision: "chance-once", fleeBelowHealth: 0.4, fleeChance: 0.3, regenerationEveryFleeActions: 3, recoverAtHealth: 0.7 }
     },
     [MonsterType.Orc]: {
         baseHealth: ORC_BASE_HEALTH, baseDamage: ORC_BASE_DAMAGE,
         baseExperience: ORC_BASE_EXPERIENCE, actionInterval: ORC_ACTION_INTERVAL,
         spritePath: "assets/sprites/orc-down.png", spriteSize: TILE_SIZE * 2, color: 0x8b4513,
-        spawn: { minDepth: ORC_MIN_DEPTH, chance: ORC_SPAWN_CHANCE }
+        spawn: { minDepth: ORC_MIN_DEPTH, chance: ORC_SPAWN_CHANCE },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0.7, fleeChance: 1, regenerationEveryFleeActions: 1, recoverAtHealth: 0.9 }
     }
 };

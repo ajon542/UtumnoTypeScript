@@ -18,6 +18,22 @@ const names=[
  'validation-s12345-n3'
 ];
 if(!fs.existsSync(results))process.exit(0);
+if(!fs.existsSync(results))process.exit(0);
+// A failed validation may have produced a ZIP explicitly requested by its
+// validator. Keep all artifacts on failure so the user can investigate.
+const reportPath=path.join(results,'validation-m226','report.json');
+if(fs.existsSync(reportPath)){
+ try {
+  const report=JSON.parse(fs.readFileSync(reportPath,'utf8'));
+  if(report.status!=='PASS'){
+   console.log('Validation cleanup: skipped because validation did not pass; diagnostic artifacts preserved.');
+   process.exit(0);
+  }
+ } catch(error) {
+  console.warn('Validation cleanup: skipped because report could not be read:',error.message);
+  process.exit(0);
+ }
+}
 let count=0;
 for(const name of names){
  for(const suffix of ['', '.zip']){
