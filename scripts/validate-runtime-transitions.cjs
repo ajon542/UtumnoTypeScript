@@ -1,3 +1,4 @@
+const {wireDungeonLifecycle}=require('./validation/game-lifecycle-fixture.cjs');
 /* M2.20: Execute actual Game.loadLevel with headless renderer adapters.
    Real level generation, monsters, visibility, movement, loot and chest systems.
    Rendering, HUD, camera and shop are test doubles, NOT full Pixi runtime parity. */
@@ -41,11 +42,8 @@ function createGame(){
  const fakeRenderer=()=>({clear(){},add(){},remove(){},updateVisibility(){}});
  g.world=world;g.app={screen:{width:1024,height:768}};g.levelGeneration=new LevelGenerationSystem(new DungeonGenerator(),new TownGenerator());g.monsterSpawner=new MonsterSpawner();
  g.groundItemSystem=new GroundItemSystem(fakeRenderer());g.treasureChestSystem=new TreasureChestSystem(fakeRenderer());
-  // Object.create(Game.prototype) bypasses Game field initializers. Rebuild the production lifecycle wiring.
-  const {DungeonContentOrchestrator}=load('systems/DungeonContentOrchestrator.ts');
-  const {DungeonLevelLifecycle}=load('systems/DungeonLevelLifecycle.ts');
-  g.dungeonContent=new DungeonContentOrchestrator(g.monsterSpawner,g.treasureChestSystem);
-  g.dungeonLifecycle=new DungeonLevelLifecycle(g.levelGeneration,g.dungeonContent);
+
+ wireDungeonLifecycle(g,load);
  for(const [obj,key] of [[g.groundItemSystem,'groundClear'],[g.treasureChestSystem,'chestClear']]){const f=obj.clear.bind(obj);obj.clear=()=>{counters[key]++;f()}};
  g.monsterRenderers={initialize(){counters.monsterInit++}};
  g.shopSystem={close(){counters.shopClose++},restockAll(){},replenishHealthPotions(){}};
