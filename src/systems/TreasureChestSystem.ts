@@ -1,7 +1,5 @@
 import { chestSpawnChance } from "../data/RoomContentConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { canWalkAt } from "./StairCollision";
-import { TileType } from "../dungeon/Tile";
 import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { TreasureChest } from "../entities/TreasureChest";
@@ -9,6 +7,7 @@ import { TreasureChestRendererManager } from "../rendering/TreasureChestRenderer
 import { LootDrop } from "../items/LootDrop";
 import { rollChestGold, rollChestEquipment } from "../data/ChestRewardConfig";
 import { LootSystem } from "./LootSystem";
+import { listChestSpawnPositions } from "./DungeonContentPlacement";
 
 export class TreasureChestSystem {
     private chests: TreasureChest[] = [];
@@ -28,17 +27,7 @@ export class TreasureChestSystem {
             const chance = chestSpawnChance(room.type);
             if (Math.random() >= chance) continue;
 
-            const positions: { x: number; y: number }[] = [];
-
-            for (let y = room.y; y < room.y + room.height; y++) {
-                for (let x = room.x; x < room.x + room.width; x++) {
-                    if (level.getTile(x, y)?.type !== TileType.Floor || !canWalkAt(level, x, y)) continue;
-                    if (player.x === x && player.y === y) continue;
-                    if (monsters.some(monster => monster.x === x && monster.y === y)) continue;
-                    if (this.chests.some(chest => chest.x === x && chest.y === y)) continue;
-                    positions.push({ x, y });
-                }
-            }
+            const positions = listChestSpawnPositions(level, room, player, monsters, this.chests);
 
             if (positions.length === 0) continue;
 

@@ -15,6 +15,8 @@ import { MovementSystem } from "../systems/MovementSystem";
 import { HudRenderer } from "../rendering/HudRenderer";
 import { Monster, MonsterType } from "../entities/Monster";
 import { MonsterSpawner } from "../systems/MonsterSpawner";
+import { DungeonContentOrchestrator } from "../systems/DungeonContentOrchestrator";
+import { DungeonLevelLifecycle } from "../systems/DungeonLevelLifecycle";
 import { MonsterSystem } from "../systems/MonsterSystem";
 import { VisibilitySystem } from "../systems/VisibilitySystem";
 import { DebugSystem } from "../systems/DebugSystem";
@@ -41,6 +43,8 @@ export class Game {
     private readonly debugSystem = new DebugSystem();
     private readonly consumableSystem = new ConsumableSystem();
     private readonly treasureChestSystem = new TreasureChestSystem(new TreasureChestRendererManager(this.world));
+    private readonly dungeonContent = new DungeonContentOrchestrator(this.monsterSpawner, this.treasureChestSystem);
+    private readonly dungeonLifecycle = new DungeonLevelLifecycle(this.levelGeneration, this.dungeonContent);
     private level!: DungeonLevel;
     private player!: Player;
     private playerRenderer!: EntityRenderer;
@@ -157,7 +161,7 @@ export class Game {
         this.portalRenderer = null;
         this.groundItemSystem.clear();
         this.treasureChestSystem.clear();
-        const generated = this.levelGeneration.generate(depth, enteringFrom, this.player);
+        const generated = this.dungeonLifecycle.generate(depth, enteringFrom, this.player);
         this.level = generated.level;
         this.player = generated.player;
         this.updateHud();
@@ -165,24 +169,16 @@ export class Game {
         console.log(
             `[BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
         );
-        this.monsters = depth === 0
-            ? []
-            : this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
-        this.movementSystem = new MovementSystem(this.level);
-        this.navigation = new PlayerNavigationSystem(this.level);
-        this.monsterSystem = new MonsterSystem(this.level);
-        this.visibilitySystem = new VisibilitySystem(this.level);
-        this.visibilitySystem.update(this.player);
-        if (depth === 0) {
-            for (const row of this.level.tiles) {
-                for (const tile of row) {
-                    tile.visibility = VisibilityState.Visible;
-                }
-            }
-        }
-        if (this.debugSystem.isMapRevealed) {
-            this.debugSystem.revealMap(this.level);
-        }
+        const initialized = this.dungeonLifecycle.initialize(
+            this.level,
+            this.player,
+            this.debugSystem.isMapRevealed ? level => this.debugSystem.revealMap(level) : undefined
+        );
+        this.monsters = initialized.monsters;
+        this.movementSystem = initialized.movement;
+        this.navigation = initialized.navigation;
+        this.monsterSystem = initialized.monsterSystem;
+        this.visibilitySystem = initialized.visibility;
         this.dungeonRenderer = new DungeonRenderer(this.level);
         this.dungeonRenderer.zIndex = -1;
         this.world.sortableChildren = true;
@@ -203,7 +199,7 @@ export class Game {
             this.world.addChild(this.portalRenderer);
         }
         this.monsterRenderers.initialize(this.monsters, this.level);
-        this.treasureChestSystem.spawn(this.level, this.player, this.monsters);
+        this.dungeonContent.createChests(this.level, this.player, this.monsters);
         this.camera = new Camera(
             this.world,
             this.player,

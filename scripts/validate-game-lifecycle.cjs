@@ -82,9 +82,41 @@ if(!error){
  const gameSource=fs.readFileSync(path.join(root,'src','core','Game.ts'),'utf8');
  const start=gameSource.indexOf('    private loadLevel('),end=gameSource.indexOf('    private handleMovementKey(',start);
  const body=start>=0&&end>start?gameSource.slice(start,end):'';
- const lifecycle=['this.groundItemSystem.clear()','this.treasureChestSystem.clear()','this.levelGeneration.generate(','this.monsterSpawner.spawn(','this.visibilitySystem.update(','this.treasureChestSystem.spawn(','this.camera.update('];
- const positions=lifecycle.map(s=>body.indexOf(s));
- check('Game.loadLevel lifecycle call-order contract (static)',positions.every((p,i)=>p>=0&&(i===0||p>positions[i-1])),{contract:lifecycle,positions});
+  // M2.31: the production call sequence is distributed across Game, the
+  // lifecycle coordinator and the content orchestrator. Assert each boundary
+  // and its internal ordering instead of demanding the old inline Game calls.
+  const lifecycleSource=fs.readFileSync(path.join(root,'src','systems','DungeonLevelLifecycle.ts'),'utf8');
+  const contentSource=fs.readFileSync(path.join(root,'src','systems','DungeonContentOrchestrator.ts'),'utf8');
+  const ordered=(source,fragments)=>{
+    const positions=fragments.map(fragment=>source.indexOf(fragment));
+    return {positions,pass:positions.every((p,i)=>p>=0&&(i===0||p>positions[i-1]))};
+  };
+  const gameContract=[
+    'this.groundItemSystem.clear()',
+    'this.treasureChestSystem.clear()',
+    'this.dungeonLifecycle.generate(',
+    'this.dungeonLifecycle.initialize(',
+    'this.monsterRenderers.initialize(',
+    'this.dungeonContent.createChests(',
+    'this.camera.update('
+  ];
+  const gameOrder=ordered(body,gameContract);
+  const initContract=[
+    'this.content.createMonsters(',
+    'new MovementSystem(',
+    'new PlayerNavigationSystem(',
+    'new MonsterSystem(',
+    'new VisibilitySystem(',
+    'visibility.update('
+  ];
+  const initOrder=ordered(lifecycleSource,initContract);
+  const contentContract=['this.monsters.spawn(', 'this.chests.spawn('];
+  // The two methods are independently invoked by Game at distinct phases;
+  // ensure both delegations remain present, without claiming inline order.
+  const contentDelegates=contentContract.every(fragment=>contentSource.includes(fragment));
+  check('Game.loadLevel lifecycle call-order contract (static)',
+    gameOrder.pass&&initOrder.pass&&contentDelegates&&lifecycleSource.includes('this.generation.generate('),
+    {gameContract,gamePositions:gameOrder.positions,initContract,initPositions:initOrder.positions,contentContract,contentDelegates});
  const stairBody=gameSource.slice(gameSource.indexOf('    private checkStairs()'),gameSource.indexOf('    private checkReturnPortal()'));
  check('Game.checkStairs dispatch contract (static)',stairBody.includes('stairAtEntrance(')&&stairBody.includes('this.loadLevel(this.depth, "up")')&&stairBody.includes('this.loadLevel(this.depth, "down")'),{source:'src/core/Game.ts'});
 
