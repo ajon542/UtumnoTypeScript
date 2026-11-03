@@ -1,6 +1,6 @@
 
 import { Item, ItemType } from "../items/Item";
-import { MonsterType } from "../entities/Monster";
+import { MonsterType, MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { LootDrop } from "../items/LootDrop";
 import { WEAPON_DEFINITIONS } from "../data/WeaponConfig";
 import { WEARABLE_ARMOR_DEFINITIONS } from "../data/ArmorConfig";
@@ -22,34 +22,11 @@ export class LootSystem {
             items: []
         };
 
-        let goldChance: number;
-        let minGold: number;
-        let maxGold: number;
-
-        switch (monsterType) {
-            case MonsterType.Rat:
-                goldChance = 0.20;
-                minGold = 1;
-                maxGold = 3;
-                break;
-
-            case MonsterType.Goblin:
-                goldChance = 0.40;
-                minGold = 3;
-                maxGold = 12;
-                break;
-
-            case MonsterType.Orc:
-                goldChance = 0.60;
-                minGold = 10;
-                maxGold = 25;
-                break;
-
-            default:
-                goldChance = 0;
-                minGold = 0;
-                maxGold = 0;
-        }
+        const drop = MONSTER_DEFINITIONS[monsterType]?.loot;
+        // Unknown monster IDs retain the legacy zero-gold fallback.
+        const goldChance = drop?.goldChance ?? 0;
+        const minGold = drop?.minGold ?? 0;
+        const maxGold = drop?.maxGold ?? 0;
 
         // Gold is rolled independently.
         if (Math.random() < goldChance) {
@@ -58,7 +35,7 @@ export class LootSystem {
         }
 
         // Equipment is rolled independently.
-        if (Math.random() < 0.15) {
+        if (Math.random() < (drop?.equipmentChance ?? 0.15)) {
             loot.items.push(this.generateItem(depth));
         }
 
