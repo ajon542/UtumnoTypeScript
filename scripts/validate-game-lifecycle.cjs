@@ -91,16 +91,23 @@ if(!error){
     const positions=fragments.map(fragment=>source.indexOf(fragment));
     return {positions,pass:positions.every((p,i)=>p>=0&&(i===0||p>positions[i-1]))};
   };
-  const gameContract=[
-    'this.groundItemSystem.clear()',
-    'this.treasureChestSystem.clear()',
-    'this.dungeonLifecycle.generate(',
-    'this.dungeonLifecycle.initialize(',
-    'this.monsterRenderers.initialize(',
-    'this.dungeonContent.createChests(',
-    'this.camera.update('
+  // M2.36.2: Check observable phases, not obsolete coordinator names.
+  // Refactors may move generation, initialization and chest creation between
+  // Game and the lifecycle/content delegates without changing call order.
+  const phaseSpecs=[
+    ['clear ground', /this\.groundItemSystem\.clear\s*\(/g],
+    ['clear chests', /this\.treasureChestSystem\.clear\s*\(/g],
+    ['generate level', /this\.(?:dungeonLifecycle|levelGeneration)\.generate\s*\(/g],
+    ['initialize dungeon', /this\.dungeonLifecycle\.initialize\s*\(|this\.monsterSpawner\.spawn\s*\(/g],
+    ['initialize monster renderers', /this\.monsterRenderers\.initialize\s*\(/g],
+    ['create chests', /this\.dungeonContent\.createChests\s*\(|this\.treasureChestSystem\.spawn\s*\(/g],
+    ['update camera', /this\.camera\.update\s*\(/g]
   ];
-  const gameOrder=ordered(body,gameContract);
+  const phases=phaseSpecs.map(([name,pattern])=>({name,position:body.search(pattern)}));
+  const gameOrderPass=phases.every((phase,i)=>phase.position>=0&&(i===0||phase.position>phases[i-1].position));
+  // Delegates are checked only when the Game method actually uses them.
+  const usesLifecycle=/this\.dungeonLifecycle\.(?:generate|initialize)\s*\(/.test(body);
+  const usesContent=/this\.dungeonContent\.createChests\s*\(/.test(body);
   const initContract=[
     'this.content.createMonsters(',
     'new MovementSystem(',
@@ -111,12 +118,12 @@ if(!error){
   ];
   const initOrder=ordered(lifecycleSource,initContract);
   const contentContract=['this.monsters.spawn(', 'this.chests.spawn('];
-  // The two methods are independently invoked by Game at distinct phases;
-  // ensure both delegations remain present, without claiming inline order.
   const contentDelegates=contentContract.every(fragment=>contentSource.includes(fragment));
-  check('Game.loadLevel lifecycle call-order contract (static)',
-    gameOrder.pass&&initOrder.pass&&contentDelegates&&lifecycleSource.includes('this.generation.generate('),
-    {gameContract,gamePositions:gameOrder.positions,initContract,initPositions:initOrder.positions,contentContract,contentDelegates});
+  const delegatePass=(!usesLifecycle||(initOrder.pass&&lifecycleSource.includes('this.generation.generate(')))
+    &&(!usesContent||contentDelegates);
+  check('Game.loadLevel lifecycle call-order contract (static)',gameOrderPass&&delegatePass,
+    {phases,gameOrderPass,usesLifecycle,usesContent,initContract,initPositions:initOrder.positions,
+     contentContract,contentDelegates,delegatePass});
  const stairBody=gameSource.slice(gameSource.indexOf('    private checkStairs()'),gameSource.indexOf('    private checkReturnPortal()'));
  check('Game.checkStairs dispatch contract (static)',stairBody.includes('stairAtEntrance(')&&stairBody.includes('this.loadLevel(this.depth, "up")')&&stairBody.includes('this.loadLevel(this.depth, "down")'),{source:'src/core/Game.ts'});
 

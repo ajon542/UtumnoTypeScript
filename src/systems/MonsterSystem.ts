@@ -98,14 +98,18 @@ export class MonsterSystem {
             }
 
             if (distance === 1) {
-                // Original-mode attacks use the source's first melee blow dice.
-                // Special effects and multiple blows are deliberately not yet simulated.
+                // Resolve all original melee blows and their effects.
                 if (monster.originalBlows) applyOriginalMonsterBlows(monster, player);
                 else player.takeDamage(monster.damage);
                 continue;
             }
 
-            this.moveTowardPlayer(monster, player, monsters);
+            if (monster.originalMode && monster.originalRandomMovement > 0 &&
+                Math.random() * 100 < monster.originalRandomMovement) {
+                this.randomStep(monster, monsters, player);
+            } else {
+                this.moveTowardPlayer(monster, player, monsters);
+            }
         }
     }
 
@@ -227,6 +231,19 @@ export class MonsterSystem {
 
         monster.x = nextX;
         monster.y = nextY;
+    }
+
+    /** Source RAND_25/RAND_50: movement occasionally ignores pursuit. */
+    private randomStep(monster: Monster, monsters: Monster[], player: Player): void {
+        const directions = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+        const [dx, dy] = directions[Math.floor(Math.random() * directions.length)];
+        const x = monster.x + dx;
+        const y = monster.y + dy;
+        if (x === player.x && y === player.y) return;
+        if (!this.level.getTile(x, y)?.isWalkable || !canWalkAt(this.level, x, y)) return;
+        if (monsters.some(other => other !== monster && other.x === x && other.y === y)) return;
+        monster.x = x;
+        monster.y = y;
     }
 
     private moveTowardPlayer(

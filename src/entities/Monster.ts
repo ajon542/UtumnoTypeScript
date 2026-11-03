@@ -12,6 +12,9 @@ export class Monster extends Entity {
     public readonly experienceReward: number;
     public readonly damage!: number;
     public readonly originalMode: boolean;
+    public readonly originalArmorClass?: number;
+    public readonly originalRandomMovement: number;
+    private originalActionCredit = 0;
     public readonly attackDice?: readonly [number, number];
     public readonly originalBlows?: readonly import("../data/MonsterConfig").MonsterBlow[];
     public readonly attackEffect?: string;
@@ -36,6 +39,8 @@ export class Monster extends Entity {
 
         const definition = MONSTER_DEFINITIONS[type];
         this.originalMode = isOriginalMonsterMode() && definition.originalId !== undefined;
+        this.originalArmorClass = this.originalMode ? definition.originalArmorClass : undefined;
+        this.originalRandomMovement = this.originalMode ? (definition.originalRandomMovement ?? 0) : 0;
         this.attackDice = this.originalMode ? definition.originalDamageDice : undefined;
         this.originalBlows = this.originalMode ? definition.originalBlows : undefined;
         this.attackEffect = this.originalMode ? definition.originalAttackEffect : undefined;
@@ -64,6 +69,15 @@ export class Monster extends Entity {
     }
 
     public canAct(): boolean {
+        if (this.originalMode) {
+            // Fractional energy preserves differences such as speed 100 vs 110,
+            // which integer rounding previously erased. 110 acts every 2 ticks.
+            const speed = MONSTER_DEFINITIONS[this.type].originalSpeed ?? 110;
+            this.originalActionCredit += speed / 220;
+            if (this.originalActionCredit + 1e-9 < 1) return false;
+            this.originalActionCredit -= 1;
+            return true;
+        }
         if (this.turnsUntilAction > 0) {
             this.turnsUntilAction--;
             return false;
