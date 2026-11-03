@@ -1,15 +1,11 @@
 import { canWalkAt } from "./StairCollision";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType } from "../dungeon/Tile";
-import { Monster, MonsterType } from "../entities/Monster";
-import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
-import { Room, RoomType } from "../dungeon/Room";
-import {
-    MAX_MONSTERS_PER_ROOM,
-    MIN_MONSTERS_PER_ROOM,
-    ROOM_MONSTER_SPAWN_CHANCE
-} from "../core/GameConfig";
-
+import { Monster } from "../entities/Monster";
+import { rollMonsterType } from "../data/MonsterSpawnSelection";
+import { rollRoomMonsterCount } from "../data/RoomContentConfig";
+import { Room } from "../dungeon/Room";
+import { MONSTER_PLACEMENT_RULES } from "../data/MonsterPlacementConfig";
 export class MonsterSpawner {
     public spawn(level: DungeonLevel, playerX: number, playerY: number): Monster[] {
         const monsters: Monster[] = [];
@@ -19,22 +15,8 @@ export class MonsterSpawner {
         for (let i = 1; i < level.rooms.length; i++) {
             const room = level.rooms[i];
 
-            let monsterCount: number;
-            switch (room.type) {
-                case RoomType.MonsterDen:
-                    monsterCount = 3 + Math.floor(Math.random() * 2);
-                    break;
-                case RoomType.Guardroom:
-                    monsterCount = 1 + Math.floor(Math.random() * 2);
-                    break;
-                case RoomType.TreasureChamber:
-                    monsterCount = Math.random() < 0.65 ? 1 + Math.floor(Math.random() * 2) : 0;
-                    break;
-                default:
-                    if (Math.random() > ROOM_MONSTER_SPAWN_CHANCE) continue;
-                    monsterCount = MIN_MONSTERS_PER_ROOM + Math.floor(
-                        Math.random() * (MAX_MONSTERS_PER_ROOM - MIN_MONSTERS_PER_ROOM + 1));
-            }
+            const monsterCount = rollRoomMonsterCount(room.type);
+            if (monsterCount === null) continue;
 
             for (let j = 0; j < monsterCount; j++) {
                 const position = this.findSpawnPosition(level, room, monsters, playerX, playerY);
@@ -43,7 +25,7 @@ export class MonsterSpawner {
                     continue;
                 }
 
-                const monsterType = this.selectMonsterType(level.depth);
+                const monsterType = rollMonsterType(level.depth);
 
                 monsters.push(
                     new Monster(
@@ -66,7 +48,7 @@ export class MonsterSpawner {
         playerX: number,
         playerY: number
     ): { x: number; y: number } | undefined {
-        const maxAttempts = 20;
+        const maxAttempts = MONSTER_PLACEMENT_RULES.maxAttempts;
 
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
             const x = this.randomInt(
@@ -103,29 +85,6 @@ export class MonsterSpawner {
         }
 
         return undefined;
-    }
-
-    private selectMonsterType(depth: number): MonsterType {
-        // Preserve the legacy no-RNG path for shallow floors.
-        if (depth < MONSTER_DEFINITIONS[MonsterType.Goblin].spawn.minDepth) {
-            return MonsterType.Rat;
-        }
-
-        // Exactly one roll for eligible floors. Preserve the legacy priority
-        // and cumulative thresholds, including the orc chance at depths 3-5.
-        const roll = Math.random();
-        const orc = MONSTER_DEFINITIONS[MonsterType.Orc].spawn;
-        const goblin = MONSTER_DEFINITIONS[MonsterType.Goblin].spawn;
-
-        if (depth >= orc.minDepth && roll < orc.chance) {
-            return MonsterType.Orc;
-        }
-
-        if (roll < orc.chance + goblin.chance) {
-            return MonsterType.Goblin;
-        }
-
-        return MonsterType.Rat;
     }
 
     private randomInt(min: number, max: number): number {

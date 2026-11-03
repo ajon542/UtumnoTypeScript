@@ -1,6 +1,5 @@
-import { ROOM_CHEST_SPAWN_CHANCE } from "../core/GameConfig";
+import { chestSpawnChance } from "../data/RoomContentConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { RoomType } from "../dungeon/Room";
 import { canWalkAt } from "./StairCollision";
 import { TileType } from "../dungeon/Tile";
 import { Monster } from "../entities/Monster";
@@ -8,12 +7,7 @@ import { Player } from "../entities/Player";
 import { TreasureChest } from "../entities/TreasureChest";
 import { TreasureChestRendererManager } from "../rendering/TreasureChestRendererManager";
 import { LootDrop } from "../items/LootDrop";
-import {
-    CHEST_MIN_GOLD,
-    CHEST_MAX_GOLD,
-    CHEST_GOLD_PER_DEPTH,
-    CHEST_EQUIPMENT_CHANCE
-} from "../core/GameConfig";
+import { rollChestGold, rollChestEquipment } from "../data/ChestRewardConfig";
 import { LootSystem } from "./LootSystem";
 
 export class TreasureChestSystem {
@@ -31,10 +25,7 @@ export class TreasureChestSystem {
         if (level.depth === 0) return;
 
         for (const room of level.rooms) {
-            const chance = room.type === RoomType.TreasureChamber ? 1
-                : room.type === RoomType.MonsterDen ? 0.05
-                : room.type === RoomType.Guardroom ? 0.15
-                : ROOM_CHEST_SPAWN_CHANCE;
+            const chance = chestSpawnChance(room.type);
             if (Math.random() >= chance) continue;
 
             const positions: { x: number; y: number }[] = [];
@@ -60,14 +51,12 @@ export class TreasureChestSystem {
     }
 
     public open(chest: TreasureChest, player: Player, depth: number): LootDrop {
-        const minGold = CHEST_MIN_GOLD + depth * CHEST_GOLD_PER_DEPTH;
-        const maxGold = CHEST_MAX_GOLD + depth * CHEST_GOLD_PER_DEPTH;
-        const gold = minGold + Math.floor(Math.random() * (maxGold - minGold + 1));
+        const gold = rollChestGold(depth);
         const items = [];
 
         player.addGold(gold);
 
-        if (Math.random() < CHEST_EQUIPMENT_CHANCE) {
+        if (rollChestEquipment()) {
             const item = this.lootSystem.generateItem(depth);
             player.addItem(item);
             items.push(item);

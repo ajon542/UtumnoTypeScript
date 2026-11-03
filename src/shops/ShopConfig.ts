@@ -1,4 +1,4 @@
-import { WEARABLE_ARMOR_DEFINITIONS } from "../data/ArmorConfig";
+import { wearableArmorOverlappingDepthRange } from "../data/EquipmentEligibility";
 import {
     createWeaponItem, createWearableArmorItem, createConsumableItem,
     findWeaponDefinition, findWearableArmorDefinition, findConsumableDefinition, cloneStockItem
@@ -31,8 +31,7 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
         type: TownShopType.Armoury,
         name: "Armoury",
         acceptedTypes: [ItemType.Armor],
-        inventory: WEARABLE_ARMOR_DEFINITIONS
-            .filter(definition => definition.minDepth <= 10 && definition.maxDepth >= 1)
+        inventory: wearableArmorOverlappingDepthRange(1, 10)
             .map(createWearableArmorItem)
     },
     {

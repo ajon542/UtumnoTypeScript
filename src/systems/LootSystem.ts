@@ -2,8 +2,7 @@
 import { Item, ItemType } from "../items/Item";
 import { MonsterType, MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { LootDrop } from "../items/LootDrop";
-import { WEAPON_DEFINITIONS } from "../data/WeaponConfig";
-import { WEARABLE_ARMOR_DEFINITIONS } from "../data/ArmorConfig";
+import { weaponsAtDepth, wearableArmorAtDepth } from "../data/EquipmentEligibility";
 import { createWeaponItem, createWearableArmorItem } from "../items/ItemFactory";
 
 export class LootSystem {
@@ -44,9 +43,7 @@ export class LootSystem {
     }
 
     private generateWeapon(depth: number): Item {
-        const eligibleWeapons = WEAPON_DEFINITIONS.filter(
-            weapon => depth >= weapon.minDepth && depth <= weapon.maxDepth
-        );
+        const eligibleWeapons = weaponsAtDepth(depth);
 
         if (eligibleWeapons.length === 0) {
             throw new Error(`No weapons available at depth ${depth}`);
@@ -64,9 +61,7 @@ export class LootSystem {
     }
 
     private generateArmor(depth: number): Item {
-        const eligible = WEARABLE_ARMOR_DEFINITIONS.filter(
-            armor => depth >= armor.minDepth && depth <= armor.maxDepth
-        );
+        const eligible = wearableArmorAtDepth(depth);
         if (!eligible.length) throw new Error(`No wearable armor available at depth ${depth}`);
         const definition = eligible[Math.floor(Math.random() * eligible.length)];
         return createWearableArmorItem(definition);
