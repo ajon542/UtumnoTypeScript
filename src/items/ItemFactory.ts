@@ -56,3 +56,27 @@ export function findConsumableDefinition(name: string): ConsumableDefinition {
     if (!definition) throw new Error(`Unknown consumable definition: ${name}`);
     return definition;
 }
+
+/** Full clone used by randomized shop stock (preserves all item metadata). */
+export function cloneStockItem(item: Item): Item {
+    return new Item(item.name, item.type, {
+        effect: item.effect,
+        baseValue: item.baseValue,
+        damage: item.damage ? { ...item.damage } : undefined,
+        defense: item.defense,
+        strength: item.strength,
+        equipmentSlot: item.equipmentSlot,
+        visualId: item.visualId
+    });
+}
+
+/** Preserve the historical consumable sale copy, including omitted metadata. */
+export function cloneSoldConsumable(item: Item): Item {
+    return new Item(item.name, item.type, {
+        effect: item.effect,
+        baseValue: item.baseValue,
+        damage: item.damage,
+        defense: item.defense,
+        strength: item.strength
+    });
+}

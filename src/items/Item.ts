@@ -1,3 +1,4 @@
+import { calculateItemValue, calculateSellValue } from "./ItemValuation";
 
 import { EquipmentSlot } from "./EquipmentSlot";
 import { DiceRoll } from "../core/DiceRoll";
@@ -57,36 +58,15 @@ export class Item {
     }
 
     public get value(): number {
-        if (this.baseValue !== undefined) {
-            return this.baseValue;
-        }
-
-        if (this.type === ItemType.Weapon && this.damage) {
-            const definition = WEAPON_DEFINITIONS.find(
-                weapon => weapon.name === this.name
-            );
-
-            const basePrice = definition?.basePrice ?? 0;
-            const averageDamage = DiceSystem.average(this.damage);
-
-            return Math.max(1, Math.round(basePrice + averageDamage * 10));
-        }
-
-        if (this.type === ItemType.Armor) {
-            const definition = [...ARMOR_DEFINITIONS, ...WEARABLE_ARMOR_DEFINITIONS].find(
-                armor => armor.name === this.name
-            );
-
-            if (definition) {
-                return Math.max(1, definition.basePrice + this.defense * 10);
-            }
-        }
-
-        return 1;
+        return calculateItemValue(
+            this.type === ItemType.Weapon ? "weapon" :
+            this.type === ItemType.Armor ? "armor" : "consumable",
+            this.name, this.baseValue, this.damage, this.defense
+        );
     }
 
     public get sellValue(): number {
-        return Math.max(1, Math.floor(this.value / 2));
+        return calculateSellValue(this.value);
     }
 
     public get hasDamageDice(): boolean {

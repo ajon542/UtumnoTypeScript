@@ -1,7 +1,7 @@
 import { WEARABLE_ARMOR_DEFINITIONS } from "../data/ArmorConfig";
 import {
     createWeaponItem, createWearableArmorItem, createConsumableItem,
-    findWeaponDefinition, findWearableArmorDefinition, findConsumableDefinition
+    findWeaponDefinition, findWearableArmorDefinition, findConsumableDefinition, cloneStockItem
 } from "../items/ItemFactory";
 
 
@@ -59,17 +59,8 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
     }
 ];
 
-export function cloneItem(item: Item): Item {
-    return new Item(item.name, item.type, {
-        effect: item.effect,
-        baseValue: item.baseValue,
-        damage: item.damage ? { ...item.damage } : undefined,
-        defense: item.defense,
-        strength: item.strength,
-        equipmentSlot: item.equipmentSlot,
-        visualId: item.visualId
-    });
-}
+/** Kept as a public compatibility alias for existing callers. */
+export const cloneItem = cloneStockItem;
 
 export function generateShopInventory(definition: ShopDefinition): Item[] {
     const pool = definition.inventory;

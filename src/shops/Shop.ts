@@ -1,3 +1,4 @@
+import { cloneSoldConsumable } from "../items/ItemFactory";
 
 import { Player } from "../entities/Player";
 import { Item, ItemType } from "../items/Item";
@@ -47,13 +48,7 @@ export class Shop {
 
         // Sold items always join the back of the shop inventory.
         if (item.type === ItemType.Consumable) {
-            this.inventory.push(new Item(item.name, item.type, {
-                effect: item.effect,
-                baseValue: item.baseValue,
-                damage: item.damage,
-                defense: item.defense,
-                strength: item.strength
-            }));
+            this.inventory.push(cloneSoldConsumable(item));
         } else {
             this.inventory.push(item);
         }
