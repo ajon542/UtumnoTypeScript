@@ -6,6 +6,7 @@ import { Shop } from "./Shop";
 import { TownShopType } from "../dungeon/TownGenerator";
 
 export interface ShopDefinition {
+    type: TownShopType;
     name: string;
     acceptedTypes: ItemType[];
     inventory: Item[];
@@ -13,6 +14,7 @@ export interface ShopDefinition {
 
 export const SHOP_DEFINITIONS: ShopDefinition[] = [
     {
+        type: TownShopType.Weaponsmith,
         name: "Weaponsmith",
         acceptedTypes: [ItemType.Weapon],
         inventory: [
@@ -28,6 +30,7 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
         ]
     },
     {
+        type: TownShopType.Armoury,
         name: "Armoury",
         acceptedTypes: [ItemType.Armor],
         inventory: WEARABLE_ARMOR_DEFINITIONS
@@ -39,6 +42,7 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
             }))
     },
     {
+        type: TownShopType.GeneralStore,
         name: "General Store",
         acceptedTypes: [
             ItemType.Weapon,
@@ -56,6 +60,7 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
         ]
     },
     {
+        type: TownShopType.Alchemist,
         name: "Alchemist",
         acceptedTypes: [ItemType.Consumable],
         inventory: [
@@ -118,16 +123,9 @@ export function generateShopInventory(definition: ShopDefinition): Item[] {
 
 export function createTownShops(): Map<TownShopType, Shop> {
     const shops = new Map<TownShopType, Shop>();
-    const shopTypes = [
-        TownShopType.Weaponsmith,
-        TownShopType.Armoury,
-        TownShopType.GeneralStore,
-        TownShopType.Alchemist
-    ];
-
-    SHOP_DEFINITIONS.forEach((definition, index) => {
+    SHOP_DEFINITIONS.forEach(definition => {
         shops.set(
-            shopTypes[index],
+            definition.type,
             new Shop(definition.name, [...definition.acceptedTypes],
                 generateShopInventory(definition))
         );
