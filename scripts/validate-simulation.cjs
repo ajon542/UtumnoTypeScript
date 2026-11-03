@@ -18,7 +18,25 @@ try{
  for(const [name,x] of [['first',first],['repeat',second],['other-seed',other]])add(`${name}: process completed`,x.r.status===0,`exit=${x.r.status}; ${String(x.r.stderr||'').slice(-800)}`);
  if(checks.some(c=>c.status==='FAIL'))throw Error('Simulation process failed; cannot continue validation');
  const files=['runs.csv','depths.csv','events.jsonl','config.json','summary.json'];
- for(const f of files){add(`repeatability: ${f}`,hash(path.join(first.out,f))===hash(path.join(second.out,f)),'SHA-256 equality for same seed and settings');}
+ // summary.json includes wall-clock timing, which is not part of seeded gameplay.
+ // Compare every other field strictly; keep raw byte equality for trace and CSV files.
+ const deterministicSummary = p => {
+   const value = JSON.parse(read(p));
+   if (value.results && Object.prototype.hasOwnProperty.call(value.results, 'elapsedSeconds')) {
+     const {elapsedSeconds, ...rest} = value.results;
+     value.results = rest;
+   }
+   return JSON.stringify(value);
+ };
+ for(const f of files){
+   const a=path.join(first.out,f),b=path.join(second.out,f);
+   const same=f==='summary.json'
+     ? deterministicSummary(a)===deterministicSummary(b)
+     : hash(a)===hash(b);
+   add(`repeatability: ${f}`,same,f==='summary.json'
+     ? 'JSON equality excluding only results.elapsedSeconds (wall-clock measurement)'
+     : 'SHA-256 equality for same seed and settings');
+ }
  add('different seed changes run trace',hash(path.join(first.out,'events.jsonl'))!==hash(path.join(other.out,'events.jsonl')),'Seed perturbation smoke test (not a statistical randomness test)');
  const rows=csv(read(path.join(first.out,'runs.csv'))),depthRows=csv(read(path.join(first.out,'depths.csv'))),events=read(path.join(first.out,'events.jsonl')).trim().split(/\r?\n/).filter(Boolean).map(JSON.parse),summary=JSON.parse(read(path.join(first.out,'summary.json')));
  add('expected run count',rows.length===runs,`${rows.length} rows / ${runs} expected`);

@@ -1,0 +1,2705 @@
+{
+  "provenance": {
+    "archive": "original-utumno(2).zip",
+    "version": "Utumno v1.0a6",
+    "rInfoSha256": "1ee8dbccd739738717d9ce62baa750e3e111252cf2ac9e8a313c6cc2f9c11faf",
+    "kInfoSha256": "88af15d662fc210fbb61caadfac5c846af173221241e4d24791e2dc55f05540b",
+    "note": "Extracted source data; W depth is monster level/item allocation depth, not a guarantee of spawn at that exact depth."
+  },
+  "earlyMonsters": [
+    {
+      "id": 1,
+      "name": "filthy street urchin",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "1d4",
+      "attacks": [
+        "BEG",
+        "TOUCH:EAT_GOLD"
+      ],
+      "flags": [
+        "FRIENDS",
+        "MALE",
+        "OPEN_DOOR",
+        "RAND_25",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "scrawny cat",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "1d2",
+      "attacks": [
+        "CLAW:HURT:1d1"
+      ],
+      "flags": [
+        "ANIMAL",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "scruffy little dog",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "1d3",
+      "attacks": [
+        "BITE:HURT:1d1"
+      ],
+      "flags": [
+        "ANIMAL",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Farmer Maggot",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "35d10",
+      "attacks": [
+        "MOAN",
+        "MOAN"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_90",
+        "DROP_GOOD",
+        "FORCE_MAXHP",
+        "MALE",
+        "NO_CONF",
+        "NO_SLEEP",
+        "ONLY_ITEM",
+        "OPEN_DOOR",
+        "UNIQUE"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "blubbering idiot",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "1d2",
+      "attacks": [
+        "DROOL"
+      ],
+      "flags": [
+        "MALE",
+        "RAND_25",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "boil-covered wretch",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "1d2",
+      "attacks": [
+        "DROOL"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "MALE",
+        "OPEN_DOOR",
+        "RAND_25",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "village idiot",
+      "depth": 0,
+      "speed": 120,
+      "hpDice": "4d4",
+      "attacks": [
+        "DROOL"
+      ],
+      "flags": [
+        "MALE",
+        "RAND_25",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "pitiful looking beggar",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "1d4",
+      "attacks": [
+        "BEG"
+      ],
+      "flags": [
+        "MALE",
+        "OPEN_DOOR",
+        "RAND_25",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "mangy looking leper",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "1d1",
+      "attacks": [
+        "BEG"
+      ],
+      "flags": [
+        "MALE",
+        "OPEN_DOOR",
+        "RAND_25",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "squint-eyed rogue",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "2d8",
+      "attacks": [
+        "HIT:HURT:1d6",
+        "TOUCH:EAT_ITEM"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "MALE",
+        "OPEN_DOOR",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "singing, happy drunk",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "2d3",
+      "attacks": [
+        "BEG"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "MALE",
+        "ONLY_GOLD",
+        "OPEN_DOOR",
+        "RAND_50",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "aimless-looking merchant",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "3d3",
+      "attacks": [
+        "HIT:HURT:1d3"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "MALE",
+        "ONLY_GOLD",
+        "OPEN_DOOR",
+        "RAND_50",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 13,
+      "name": "mean-looking mercenary",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "5d8",
+      "attacks": [
+        "HIT:HURT:1d10"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_90",
+        "EVIL",
+        "MALE",
+        "OPEN_DOOR",
+        "RAND_50",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "battle-scarred veteran",
+      "depth": 0,
+      "speed": 110,
+      "hpDice": "7d8",
+      "attacks": [
+        "HIT:HURT:2d6"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_90",
+        "MALE",
+        "OPEN_DOOR",
+        "RAND_50",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 15,
+      "name": "grey mold",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "1d2",
+      "attacks": [
+        "HIT:HURT:1d4",
+        "HIT:HURT:1d4"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 16,
+      "name": "grey mushroom patch",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "1d2",
+      "attacks": [
+        "SPORE:CONFUSE:1d4"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 17,
+      "name": "giant yellow centipede",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "2d6",
+      "attacks": [
+        "BITE:HURT:1d3",
+        "STING:HURT:1d3"
+      ],
+      "flags": [
+        "ANIMAL",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 18,
+      "name": "giant white centipede",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "3d5",
+      "attacks": [
+        "BITE:HURT:1d2",
+        "STING:HURT:1d2"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "RAND_50",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 19,
+      "name": "white icky thing",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "3d5",
+      "attacks": [
+        "TOUCH:HURT:1d2"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "RAND_25",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 20,
+      "name": "giant white mouse",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "1d3",
+      "attacks": [
+        "BITE:HURT:1d2"
+      ],
+      "flags": [
+        "ANIMAL",
+        "MULTIPLY",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 21,
+      "name": "large brown snake",
+      "depth": 1,
+      "speed": 100,
+      "hpDice": "4d6",
+      "attacks": [
+        "BITE:HURT:1d3",
+        "CRUSH:HURT:1d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 22,
+      "name": "small kobold",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "2d7",
+      "attacks": [
+        "HIT:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "IM_POIS",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 23,
+      "name": "kobold",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "3d7",
+      "attacks": [
+        "HIT:HURT:1d6"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "IM_POIS",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 25,
+      "name": "floating eye",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "3d6",
+      "attacks": [
+        "GAZE:PARALYZE"
+      ],
+      "flags": [
+        "HURT_LITE",
+        "NEVER_MOVE",
+        "NO_FEAR"
+      ]
+    },
+    {
+      "id": 26,
+      "name": "rock lizard",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "3d4",
+      "attacks": [
+        "BITE:HURT:1d1"
+      ],
+      "flags": [
+        "ANIMAL"
+      ]
+    },
+    {
+      "id": 27,
+      "name": "jackal",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "1d4",
+      "attacks": [
+        "BITE:HURT:1d1"
+      ],
+      "flags": [
+        "ANIMAL",
+        "FRIENDS"
+      ]
+    },
+    {
+      "id": 28,
+      "name": "soldier ant",
+      "depth": 1,
+      "speed": 110,
+      "hpDice": "2d5",
+      "attacks": [
+        "BITE:HURT:1d2"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 29,
+      "name": "fruit bat",
+      "depth": 1,
+      "speed": 120,
+      "hpDice": "1d6",
+      "attacks": [
+        "BITE:HURT:1d1"
+      ],
+      "flags": [
+        "ANIMAL"
+      ]
+    },
+    {
+      "id": 30,
+      "name": "shrieker mushroom patch",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "1d1",
+      "attacks": [],
+      "flags": [
+        "EMPTY_MIND",
+        "FORCE_SLEEP",
+        "IM_POIS",
+        "NEVER_BLOW",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 31,
+      "name": "blubbering icky thing",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "5d6",
+      "attacks": [
+        "CRAWL:POISON:1d4",
+        "CRAWL:EAT_FOOD"
+      ],
+      "flags": [
+        "DROP_90",
+        "EMPTY_MIND",
+        "IM_POIS",
+        "KILL_BODY",
+        "RAND_50",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 32,
+      "name": "metallic green centipede",
+      "depth": 2,
+      "speed": 120,
+      "hpDice": "4d4",
+      "attacks": [
+        "CRAWL:HURT:1d1"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "RAND_50",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 33,
+      "name": "novice warrior",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "9d4",
+      "attacks": [
+        "HIT:HURT:1d7",
+        "HIT:HURT:1d6"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 34,
+      "name": "novice rogue",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "8d4",
+      "attacks": [
+        "HIT:HURT:1d6",
+        "TOUCH:EAT_GOLD"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "MALE",
+        "OPEN_DOOR",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 35,
+      "name": "novice priest",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "7d4",
+      "attacks": [
+        "HIT:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "FORCE_SLEEP",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 36,
+      "name": "novice mage",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "6d4",
+      "attacks": [
+        "HIT:HURT:1d4"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "FORCE_SLEEP",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 37,
+      "name": "yellow mushroom patch",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "1d1",
+      "attacks": [
+        "SPORE:TERRIFY:1d6"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 38,
+      "name": "white jelly",
+      "depth": 2,
+      "speed": 120,
+      "hpDice": "8d8",
+      "attacks": [
+        "TOUCH:POISON:1d2"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "HURT_LITE",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 39,
+      "name": "giant green frog",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "2d8",
+      "attacks": [
+        "BITE:HURT:1d3"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 40,
+      "name": "giant black ant",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "3d6",
+      "attacks": [
+        "BITE:HURT:1d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "RAND_25",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 41,
+      "name": "salamander",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "4d6",
+      "attacks": [
+        "BITE:FIRE:1d3"
+      ],
+      "flags": [
+        "ANIMAL",
+        "IM_FIRE",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 42,
+      "name": "white harpy",
+      "depth": 2,
+      "speed": 110,
+      "hpDice": "2d5",
+      "attacks": [
+        "CLAW:HURT:1d1",
+        "CLAW:HURT:1d1",
+        "BITE:HURT:1d2"
+      ],
+      "flags": [
+        "ANIMAL",
+        "EVIL",
+        "FEMALE",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 44,
+      "name": "Grip, Farmer Maggot's dog",
+      "depth": 2,
+      "speed": 120,
+      "hpDice": "5d5",
+      "attacks": [
+        "BITE:HURT:1d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "FORCE_MAXHP",
+        "NO_CONF",
+        "NO_SLEEP",
+        "RAND_25",
+        "UNIQUE"
+      ]
+    },
+    {
+      "id": 45,
+      "name": "Fang, Farmer Maggot's dog",
+      "depth": 2,
+      "speed": 120,
+      "hpDice": "5d5",
+      "attacks": [
+        "BITE:HURT:1d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "FORCE_MAXHP",
+        "NO_CONF",
+        "NO_SLEEP",
+        "RAND_25",
+        "UNIQUE"
+      ]
+    },
+    {
+      "id": 47,
+      "name": "large yellow snake",
+      "depth": 2,
+      "speed": 100,
+      "hpDice": "4d8",
+      "attacks": [
+        "BITE:HURT:1d4",
+        "CRUSH:HURT:1d6"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 48,
+      "name": "cave spider",
+      "depth": 2,
+      "speed": 120,
+      "hpDice": "2d6",
+      "attacks": [
+        "BITE:HURT:1d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "FRIENDS",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 49,
+      "name": "wild cat",
+      "depth": 2,
+      "speed": 120,
+      "hpDice": "3d5",
+      "attacks": [
+        "CLAW:HURT:1d3",
+        "CLAW:HURT:1d3"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR"
+      ]
+    },
+    {
+      "id": 50,
+      "name": "Smeagol",
+      "depth": 3,
+      "speed": 130,
+      "hpDice": "5d5",
+      "attacks": [
+        "HIT:HURT:1d4",
+        "TOUCH:EAT_GOLD"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "DROP_60",
+        "EVIL",
+        "FORCE_MAXHP",
+        "INVISIBLE",
+        "MALE",
+        "ONLY_GOLD",
+        "OPEN_DOOR",
+        "RAND_25",
+        "RAND_50",
+        "TAKE_ITEM",
+        "UNIQUE"
+      ]
+    },
+    {
+      "id": 51,
+      "name": "green ooze",
+      "depth": 3,
+      "speed": 120,
+      "hpDice": "3d4",
+      "attacks": [
+        "CRAWL:ACID:1d3"
+      ],
+      "flags": [
+        "DROP_90",
+        "EMPTY_MIND",
+        "IM_ACID",
+        "IM_POIS",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "RAND_25",
+        "RAND_50",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 52,
+      "name": "poltergeist",
+      "depth": 3,
+      "speed": 130,
+      "hpDice": "2d5",
+      "attacks": [
+        "TOUCH:TERRIFY"
+      ],
+      "flags": [
+        "COLD_BLOOD",
+        "DROP_60",
+        "DROP_90",
+        "EVIL",
+        "HURT_LITE",
+        "IM_COLD",
+        "IM_POIS",
+        "INVISIBLE",
+        "NO_CONF",
+        "NO_SLEEP",
+        "PASS_WALL",
+        "RAND_25",
+        "RAND_50",
+        "TAKE_ITEM",
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": 53,
+      "name": "metallic blue centipede",
+      "depth": 3,
+      "speed": 120,
+      "hpDice": "4d5",
+      "attacks": [
+        "CRAWL:HURT:1d2"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "RAND_50",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 55,
+      "name": "black naga",
+      "depth": 3,
+      "speed": 110,
+      "hpDice": "6d8",
+      "attacks": [
+        "CRUSH:HURT:1d8"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "FEMALE",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 56,
+      "name": "spotted mushroom patch",
+      "depth": 3,
+      "speed": 110,
+      "hpDice": "1d1",
+      "attacks": [
+        "SPORE:POISON:2d4"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 58,
+      "name": "yellow jelly",
+      "depth": 3,
+      "speed": 120,
+      "hpDice": "10d8",
+      "attacks": [
+        "TOUCH:POISON:1d3"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "HURT_LITE",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 59,
+      "name": "scruffy-looking hobbit",
+      "depth": 3,
+      "speed": 110,
+      "hpDice": "3d5",
+      "attacks": [
+        "HIT:HURT:1d4",
+        "TOUCH:EAT_GOLD"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "MALE",
+        "OPEN_DOOR",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 60,
+      "name": "giant white ant",
+      "depth": 3,
+      "speed": 110,
+      "hpDice": "3d6",
+      "attacks": [
+        "BITE:HURT:1d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 61,
+      "name": "yellow mold",
+      "depth": 3,
+      "speed": 110,
+      "hpDice": "8d8",
+      "attacks": [
+        "HIT:HURT:1d4"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 62,
+      "name": "metallic red centipede",
+      "depth": 3,
+      "speed": 120,
+      "hpDice": "4d8",
+      "attacks": [
+        "CRAWL:HURT:1d2"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "RAND_25",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 65,
+      "name": "radiation eye",
+      "depth": 3,
+      "speed": 110,
+      "hpDice": "3d6",
+      "attacks": [
+        "GAZE:LOSE_STR:1d6"
+      ],
+      "flags": [
+        "HURT_LITE",
+        "NEVER_MOVE",
+        "NO_FEAR"
+      ]
+    },
+    {
+      "id": 66,
+      "name": "cave lizard",
+      "depth": 4,
+      "speed": 110,
+      "hpDice": "3d6",
+      "attacks": [
+        "BITE:HURT:1d5"
+      ],
+      "flags": [
+        "ANIMAL"
+      ]
+    },
+    {
+      "id": 67,
+      "name": "novice ranger",
+      "depth": 4,
+      "speed": 110,
+      "hpDice": "6d8",
+      "attacks": [
+        "HIT:HURT:1d5",
+        "HIT:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "FORCE_SLEEP",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 68,
+      "name": "novice paladin",
+      "depth": 4,
+      "speed": 110,
+      "hpDice": "6d8",
+      "attacks": [
+        "HIT:HURT:1d7",
+        "HIT:HURT:1d7"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "FORCE_SLEEP",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 69,
+      "name": "blue jelly",
+      "depth": 4,
+      "speed": 110,
+      "hpDice": "12d8",
+      "attacks": [
+        "TOUCH:COLD:1d6"
+      ],
+      "flags": [
+        "COLD_BLOOD",
+        "EMPTY_MIND",
+        "HURT_LITE",
+        "IM_COLD",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 70,
+      "name": "giant white rat",
+      "depth": 4,
+      "speed": 110,
+      "hpDice": "2d2",
+      "attacks": [
+        "BITE:POISON:1d3"
+      ],
+      "flags": [
+        "ANIMAL",
+        "MULTIPLY",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 72,
+      "name": "large grey snake",
+      "depth": 4,
+      "speed": 100,
+      "hpDice": "6d8",
+      "attacks": [
+        "BITE:HURT:1d5",
+        "CRUSH:HURT:1d8"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 73,
+      "name": "Bullroarer the Hobbit",
+      "depth": 5,
+      "speed": 120,
+      "hpDice": "6d10",
+      "attacks": [
+        "HIT:HURT:1d6",
+        "TOUCH:EAT_ITEM",
+        "TOUCH:EAT_GOLD"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_2D2",
+        "DROP_GOOD",
+        "FORCE_MAXHP",
+        "MALE",
+        "ONLY_ITEM",
+        "OPEN_DOOR",
+        "UNIQUE"
+      ]
+    },
+    {
+      "id": 74,
+      "name": "novice mage",
+      "depth": 5,
+      "speed": 110,
+      "hpDice": "6d4",
+      "attacks": [
+        "HIT:HURT:1d4"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "FORCE_SLEEP",
+        "FRIENDS",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 75,
+      "name": "green naga",
+      "depth": 5,
+      "speed": 110,
+      "hpDice": "9d8",
+      "attacks": [
+        "CRUSH:HURT:1d8",
+        "SPIT:ACID:2d6"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "FEMALE",
+        "IM_ACID",
+        "RAND_25",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 76,
+      "name": "blue ooze",
+      "depth": 5,
+      "speed": 110,
+      "hpDice": "3d4",
+      "attacks": [
+        "CRAWL:COLD:1d4"
+      ],
+      "flags": [
+        "DROP_60",
+        "EMPTY_MIND",
+        "IM_COLD",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "RAND_25",
+        "RAND_50",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 77,
+      "name": "green jelly",
+      "depth": 5,
+      "speed": 120,
+      "hpDice": "22d8",
+      "attacks": [
+        "TOUCH:ACID:1d2"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "HURT_LITE",
+        "IM_ACID",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 78,
+      "name": "large kobold",
+      "depth": 5,
+      "speed": 110,
+      "hpDice": "13d9",
+      "attacks": [
+        "HIT:HURT:1d10"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_90",
+        "EVIL",
+        "IM_POIS",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 79,
+      "name": "skeleton kobold",
+      "depth": 5,
+      "speed": 110,
+      "hpDice": "5d8",
+      "attacks": [
+        "HIT:HURT:1d6"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "COLD_BLOOD",
+        "EMPTY_MIND",
+        "EVIL",
+        "IM_COLD",
+        "IM_POIS",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "OPEN_DOOR",
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": 80,
+      "name": "grey icky thing",
+      "depth": 5,
+      "speed": 110,
+      "hpDice": "4d8",
+      "attacks": [
+        "TOUCH:HURT:1d5"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 81,
+      "name": "disenchanter eye",
+      "depth": 5,
+      "speed": 100,
+      "hpDice": "7d8",
+      "attacks": [
+        "GAZE:UN_BONUS"
+      ],
+      "flags": [
+        "ATTR_MULTI",
+        "HURT_LITE",
+        "NEVER_MOVE",
+        "NO_FEAR"
+      ]
+    },
+    {
+      "id": 83,
+      "name": "copperhead snake",
+      "depth": 5,
+      "speed": 110,
+      "hpDice": "4d6",
+      "attacks": [
+        "BITE:POISON:2d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "IM_POIS",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 84,
+      "name": "purple mushroom patch",
+      "depth": 6,
+      "speed": 110,
+      "hpDice": "1d1",
+      "attacks": [
+        "SPORE:LOSE_CON:1d2",
+        "SPORE:LOSE_CON:1d2",
+        "SPORE:LOSE_CON:1d2"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 85,
+      "name": "novice priest",
+      "depth": 6,
+      "speed": 110,
+      "hpDice": "7d4",
+      "attacks": [
+        "HIT:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "FORCE_SLEEP",
+        "FRIENDS",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 86,
+      "name": "novice warrior",
+      "depth": 6,
+      "speed": 110,
+      "hpDice": "9d4",
+      "attacks": [
+        "HIT:HURT:1d7",
+        "HIT:HURT:1d6"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "FRIENDS",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 87,
+      "name": "novice rogue",
+      "depth": 6,
+      "speed": 110,
+      "hpDice": "8d4",
+      "attacks": [
+        "HIT:HURT:1d6",
+        "TOUCH:EAT_GOLD"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "FRIENDS",
+        "MALE",
+        "OPEN_DOOR",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 88,
+      "name": "brown mold",
+      "depth": 6,
+      "speed": 110,
+      "hpDice": "15d8",
+      "attacks": [
+        "HIT:CONFUSE:1d4"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 89,
+      "name": "giant brown bat",
+      "depth": 6,
+      "speed": 130,
+      "hpDice": "3d8",
+      "attacks": [
+        "BITE:HURT:1d3"
+      ],
+      "flags": [
+        "ANIMAL",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 90,
+      "name": "novice archer",
+      "depth": 6,
+      "speed": 120,
+      "hpDice": "6d8",
+      "attacks": [
+        "HIT:HURT:1d4",
+        "HIT:HURT:1d4"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "FORCE_SLEEP",
+        "MALE",
+        "ONLY_GOLD",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 91,
+      "name": "snaga",
+      "depth": 6,
+      "speed": 110,
+      "hpDice": "8d8",
+      "attacks": [
+        "HIT:HURT:1d8"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "FRIENDS",
+        "HURT_LITE",
+        "MALE",
+        "OPEN_DOOR",
+        "ORC"
+      ]
+    },
+    {
+      "id": 92,
+      "name": "rattlesnake",
+      "depth": 6,
+      "speed": 110,
+      "hpDice": "6d7",
+      "attacks": [
+        "BITE:POISON:2d5"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "IM_POIS",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 93,
+      "name": "cave orc",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "11d9",
+      "attacks": [
+        "HIT:HURT:1d8"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "FRIENDS",
+        "HURT_LITE",
+        "MALE",
+        "OPEN_DOOR",
+        "ORC"
+      ]
+    },
+    {
+      "id": 94,
+      "name": "wood spider",
+      "depth": 7,
+      "speed": 120,
+      "hpDice": "3d6",
+      "attacks": [
+        "BITE:HURT:1d3",
+        "STING:POISON:1d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "FRIENDS",
+        "IM_POIS",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 95,
+      "name": "manes",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "8d8",
+      "attacks": [
+        "HIT:HURT:1d8"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DEMON",
+        "EVIL",
+        "FRIENDS",
+        "IM_FIRE",
+        "NO_FEAR",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 96,
+      "name": "bloodshot eye",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "5d8",
+      "attacks": [
+        "GAZE:BLIND:2d6"
+      ],
+      "flags": [
+        "HURT_LITE",
+        "NEVER_MOVE",
+        "NO_FEAR"
+      ]
+    },
+    {
+      "id": 97,
+      "name": "pink naga",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "11d8",
+      "attacks": [
+        "CRUSH:HURT:1d10",
+        "BITE:LOSE_STR:1d4"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "FEMALE",
+        "RAND_25",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 98,
+      "name": "pink jelly",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "26d8",
+      "attacks": [
+        "TOUCH:LOSE_STR:1d5"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "HURT_LITE",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 99,
+      "name": "giant pink frog",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "5d8",
+      "attacks": [
+        "BITE:LOSE_STR:2d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 100,
+      "name": "green icky thing",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "5d8",
+      "attacks": [
+        "TOUCH:ACID:2d5"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_ACID",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 101,
+      "name": "zombified kobold",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "6d8",
+      "attacks": [
+        "HIT:HURT:1d2",
+        "HIT:HURT:1d2"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "COLD_BLOOD",
+        "EMPTY_MIND",
+        "EVIL",
+        "IM_COLD",
+        "IM_POIS",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "OPEN_DOOR",
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": 102,
+      "name": "lost soul",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "2d8",
+      "attacks": [
+        "HIT:HURT:2d2",
+        "TOUCH:LOSE_WIS"
+      ],
+      "flags": [
+        "COLD_BLOOD",
+        "DROP_60",
+        "DROP_90",
+        "EVIL",
+        "IM_COLD",
+        "INVISIBLE",
+        "NO_CONF",
+        "NO_SLEEP",
+        "PASS_WALL",
+        "RAND_50",
+        "TAKE_ITEM",
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": 103,
+      "name": "dark elf",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "7d10",
+      "attacks": [
+        "HIT:HURT:1d6",
+        "HIT:HURT:1d6"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_90",
+        "EVIL",
+        "FORCE_SLEEP",
+        "HURT_LITE",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 104,
+      "name": "night lizard",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "4d8",
+      "attacks": [
+        "BITE:HURT:1d6",
+        "BITE:HURT:1d6"
+      ],
+      "flags": [
+        "ANIMAL"
+      ]
+    },
+    {
+      "id": 105,
+      "name": "Mughash the Kobold Lord",
+      "depth": 7,
+      "speed": 110,
+      "hpDice": "15d10",
+      "attacks": [
+        "HIT:HURT:1d10",
+        "HIT:HURT:1d10",
+        "HIT:HURT:1d10"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "DROP_GOOD",
+        "ESCORT",
+        "ESCORTS",
+        "EVIL",
+        "FORCE_MAXHP",
+        "IM_POIS",
+        "MALE",
+        "ONLY_ITEM",
+        "OPEN_DOOR",
+        "UNIQUE"
+      ]
+    },
+    {
+      "id": 106,
+      "name": "Wormtongue, Agent of Saruman",
+      "depth": 8,
+      "speed": 110,
+      "hpDice": "25d10",
+      "attacks": [
+        "HIT:HURT:1d5",
+        "HIT:HURT:1d5",
+        "TOUCH:EAT_GOLD"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "DROP_GOOD",
+        "DROP_GREAT",
+        "EVIL",
+        "FORCE_MAXHP",
+        "FORCE_SLEEP",
+        "MALE",
+        "ONLY_ITEM",
+        "OPEN_DOOR",
+        "TAKE_ITEM",
+        "UNIQUE"
+      ]
+    },
+    {
+      "id": 107,
+      "name": "Lagduf, the Snaga",
+      "depth": 8,
+      "speed": 110,
+      "hpDice": "19d10",
+      "attacks": [
+        "HIT:HURT:1d10",
+        "HIT:HURT:1d10",
+        "HIT:HURT:1d9",
+        "HIT:HURT:1d9"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "DROP_GOOD",
+        "ESCORT",
+        "EVIL",
+        "FORCE_MAXHP",
+        "MALE",
+        "ONLY_ITEM",
+        "OPEN_DOOR",
+        "ORC",
+        "UNIQUE"
+      ]
+    },
+    {
+      "id": 109,
+      "name": "novice ranger",
+      "depth": 8,
+      "speed": 110,
+      "hpDice": "6d8",
+      "attacks": [
+        "HIT:HURT:1d5",
+        "HIT:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "FORCE_SLEEP",
+        "FRIENDS",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 110,
+      "name": "giant salamander",
+      "depth": 8,
+      "speed": 110,
+      "hpDice": "6d7",
+      "attacks": [
+        "BITE:FIRE:3d6"
+      ],
+      "flags": [
+        "ANIMAL",
+        "FORCE_SLEEP",
+        "IM_FIRE",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 111,
+      "name": "green mold",
+      "depth": 8,
+      "speed": 110,
+      "hpDice": "21d8",
+      "attacks": [
+        "HIT:TERRIFY:1d4"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_ACID",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 112,
+      "name": "skeleton orc",
+      "depth": 8,
+      "speed": 110,
+      "hpDice": "10d8",
+      "attacks": [
+        "HIT:HURT:2d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "COLD_BLOOD",
+        "EMPTY_MIND",
+        "EVIL",
+        "IM_COLD",
+        "IM_POIS",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "OPEN_DOOR",
+        "ORC",
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": 113,
+      "name": "novice paladin",
+      "depth": 8,
+      "speed": 110,
+      "hpDice": "6d8",
+      "attacks": [
+        "HIT:HURT:1d7",
+        "HIT:HURT:1d7"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "FORCE_SLEEP",
+        "FRIENDS",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 114,
+      "name": "lemure",
+      "depth": 8,
+      "speed": 110,
+      "hpDice": "13d9",
+      "attacks": [
+        "HIT:HURT:1d8"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DEMON",
+        "EVIL",
+        "FRIENDS",
+        "IM_FIRE",
+        "NO_FEAR",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 115,
+      "name": "hill orc",
+      "depth": 8,
+      "speed": 110,
+      "hpDice": "13d9",
+      "attacks": [
+        "HIT:HURT:1d10"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_60",
+        "EVIL",
+        "FRIENDS",
+        "MALE",
+        "OPEN_DOOR",
+        "ORC"
+      ]
+    },
+    {
+      "id": 116,
+      "name": "bandit",
+      "depth": 8,
+      "speed": 110,
+      "hpDice": "8d8",
+      "attacks": [
+        "HIT:HURT:2d4",
+        "TOUCH:EAT_GOLD"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "EVIL",
+        "MALE",
+        "OPEN_DOOR",
+        "TAKE_ITEM"
+      ]
+    },
+    {
+      "id": 118,
+      "name": "bloodshot icky thing",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "7d8",
+      "attacks": [
+        "TOUCH:HURT:1d4",
+        "CRAWL:ACID:2d4"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_POIS",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 119,
+      "name": "giant grey rat",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "2d3",
+      "attacks": [
+        "BITE:POISON:1d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "IM_POIS",
+        "MULTIPLY",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 120,
+      "name": "black harpy",
+      "depth": 9,
+      "speed": 120,
+      "hpDice": "3d8",
+      "attacks": [
+        "CLAW:HURT:1d2",
+        "CLAW:HURT:1d2",
+        "BITE:HURT:1d3"
+      ],
+      "flags": [
+        "ANIMAL",
+        "EVIL",
+        "FEMALE",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 121,
+      "name": "orc shaman",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "9d8",
+      "attacks": [
+        "HIT:HURT:1d6",
+        "HIT:HURT:1d6"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_90",
+        "EVIL",
+        "FORCE_SLEEP",
+        "HURT_LITE",
+        "MALE",
+        "OPEN_DOOR",
+        "ORC"
+      ]
+    },
+    {
+      "id": 122,
+      "name": "baby blue dragon",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "10d10",
+      "attacks": [
+        "CLAW:HURT:1d3",
+        "CLAW:HURT:1d3",
+        "BITE:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DRAGON",
+        "DROP_1D2",
+        "DROP_60",
+        "EVIL",
+        "FORCE_MAXHP",
+        "FORCE_SLEEP",
+        "IM_ELEC",
+        "ONLY_GOLD",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 123,
+      "name": "baby white dragon",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "10d10",
+      "attacks": [
+        "CLAW:HURT:1d3",
+        "CLAW:HURT:1d3",
+        "BITE:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DRAGON",
+        "DROP_1D2",
+        "DROP_60",
+        "EVIL",
+        "FORCE_MAXHP",
+        "FORCE_SLEEP",
+        "IM_COLD",
+        "ONLY_GOLD",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 124,
+      "name": "baby green dragon",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "10d10",
+      "attacks": [
+        "CLAW:HURT:1d3",
+        "CLAW:HURT:1d3",
+        "BITE:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DRAGON",
+        "DROP_1D2",
+        "DROP_60",
+        "EVIL",
+        "FORCE_MAXHP",
+        "FORCE_SLEEP",
+        "IM_POIS",
+        "ONLY_GOLD",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 125,
+      "name": "baby black dragon",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "10d10",
+      "attacks": [
+        "CLAW:HURT:1d3",
+        "CLAW:HURT:1d3",
+        "BITE:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DRAGON",
+        "DROP_1D2",
+        "DROP_60",
+        "EVIL",
+        "FORCE_MAXHP",
+        "FORCE_SLEEP",
+        "IM_ACID",
+        "ONLY_GOLD",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 126,
+      "name": "baby red dragon",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "11d10",
+      "attacks": [
+        "CLAW:HURT:1d3",
+        "CLAW:HURT:1d3",
+        "BITE:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DRAGON",
+        "DROP_1D2",
+        "DROP_60",
+        "EVIL",
+        "FORCE_MAXHP",
+        "FORCE_SLEEP",
+        "IM_FIRE",
+        "ONLY_GOLD",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 127,
+      "name": "giant pink ant",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "4d8",
+      "attacks": [
+        "BITE:HURT:1d4",
+        "STING:LOSE_STR:1d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 128,
+      "name": "Brodda, the Easterling",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "21d10",
+      "attacks": [
+        "HIT:HURT:1d12",
+        "HIT:HURT:1d12",
+        "HIT:HURT:1d12",
+        "HIT:HURT:1d12"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "DROP_GOOD",
+        "FORCE_MAXHP",
+        "MALE",
+        "ONLY_ITEM",
+        "OPEN_DOOR",
+        "UNIQUE"
+      ]
+    },
+    {
+      "id": 129,
+      "name": "king cobra",
+      "depth": 9,
+      "speed": 110,
+      "hpDice": "8d10",
+      "attacks": [
+        "SPIT:BLIND:1d2",
+        "BITE:POISON:3d4"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "IM_POIS",
+        "RAND_50"
+      ]
+    },
+    {
+      "id": 130,
+      "name": "giant spider",
+      "depth": 10,
+      "speed": 110,
+      "hpDice": "10d10",
+      "attacks": [
+        "BITE:HURT:1d10",
+        "BITE:POISON:1d6",
+        "BITE:POISON:1d6",
+        "BITE:HURT:1d10"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "IM_POIS",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 131,
+      "name": "dark elven mage",
+      "depth": 10,
+      "speed": 120,
+      "hpDice": "7d10",
+      "attacks": [
+        "HIT:HURT:1d6",
+        "HIT:HURT:1d6"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "EVIL",
+        "FORCE_SLEEP",
+        "HURT_LITE",
+        "IM_POIS",
+        "MALE",
+        "ONLY_ITEM",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 133,
+      "name": "dark elven warrior",
+      "depth": 10,
+      "speed": 110,
+      "hpDice": "10d11",
+      "attacks": [
+        "HIT:HURT:1d8",
+        "HIT:HURT:1d8"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "EVIL",
+        "HURT_LITE",
+        "MALE",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 134,
+      "name": "clear mushroom patch",
+      "depth": 10,
+      "speed": 120,
+      "hpDice": "1d1",
+      "attacks": [
+        "SPORE:HURT:1d1"
+      ],
+      "flags": [
+        "ATTR_CLEAR",
+        "COLD_BLOOD",
+        "EMPTY_MIND",
+        "INVISIBLE",
+        "MULTIPLY",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 135,
+      "name": "Grishnakh, the Hill Orc",
+      "depth": 10,
+      "speed": 110,
+      "hpDice": "23d10",
+      "attacks": [
+        "HIT:HURT:1d12",
+        "HIT:HURT:1d10",
+        "HIT:HURT:1d12",
+        "HIT:HURT:1d10"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "DROP_GOOD",
+        "ESCORT",
+        "EVIL",
+        "FORCE_MAXHP",
+        "IM_POIS",
+        "MALE",
+        "ONLY_ITEM",
+        "OPEN_DOOR",
+        "ORC",
+        "UNIQUE"
+      ]
+    },
+    {
+      "id": 136,
+      "name": "giant white tick",
+      "depth": 10,
+      "speed": 100,
+      "hpDice": "12d8",
+      "attacks": [
+        "BITE:POISON:2d6"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "IM_POIS",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 137,
+      "name": "hairy mold",
+      "depth": 10,
+      "speed": 110,
+      "hpDice": "15d8",
+      "attacks": [
+        "HIT:POISON:1d3"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 138,
+      "name": "disenchanter mold",
+      "depth": 10,
+      "speed": 110,
+      "hpDice": "16d8",
+      "attacks": [
+        "TOUCH:UN_BONUS:1d6"
+      ],
+      "flags": [
+        "EMPTY_MIND",
+        "IM_POIS",
+        "NEVER_MOVE",
+        "NO_CONF",
+        "NO_FEAR",
+        "NO_SLEEP",
+        "STUPID"
+      ]
+    },
+    {
+      "id": 139,
+      "name": "pseudo-dragon",
+      "depth": 10,
+      "speed": 110,
+      "hpDice": "20d10",
+      "attacks": [
+        "CLAW:HURT:1d3",
+        "CLAW:HURT:1d3",
+        "BITE:HURT:1d5"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DRAGON",
+        "DROP_60",
+        "FORCE_MAXHP",
+        "FORCE_SLEEP"
+      ]
+    },
+    {
+      "id": 140,
+      "name": "tengu",
+      "depth": 10,
+      "speed": 120,
+      "hpDice": "16d9",
+      "attacks": [
+        "HIT:HURT:1d8"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DEMON",
+        "EVIL",
+        "IM_FIRE",
+        "NO_FEAR",
+        "OPEN_DOOR"
+      ]
+    },
+    {
+      "id": 141,
+      "name": "wolf",
+      "depth": 10,
+      "speed": 120,
+      "hpDice": "6d6",
+      "attacks": [
+        "BITE:HURT:1d6"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR",
+        "FRIENDS",
+        "RAND_25"
+      ]
+    },
+    {
+      "id": 142,
+      "name": "giant fruit fly",
+      "depth": 10,
+      "speed": 120,
+      "hpDice": "2d2",
+      "attacks": [
+        "BITE:HURT:1d2"
+      ],
+      "flags": [
+        "ANIMAL",
+        "MULTIPLY",
+        "RAND_25",
+        "RAND_50",
+        "WEIRD_MIND"
+      ]
+    },
+    {
+      "id": 143,
+      "name": "panther",
+      "depth": 10,
+      "speed": 120,
+      "hpDice": "10d8",
+      "attacks": [
+        "CLAW:HURT:1d8",
+        "CLAW:HURT:1d8"
+      ],
+      "flags": [
+        "ANIMAL",
+        "BASH_DOOR"
+      ]
+    },
+    {
+      "id": 144,
+      "name": "brigand",
+      "depth": 10,
+      "speed": 110,
+      "hpDice": "9d8",
+      "attacks": [
+        "HIT:HURT:2d4",
+        "TOUCH:EAT_ITEM"
+      ],
+      "flags": [
+        "BASH_DOOR",
+        "DROP_1D2",
+        "EVIL",
+        "MALE",
+        "OPEN_DOOR",
+        "TAKE_ITEM"
+      ]
+    }
+  ],
+  "earlyWeapons": [
+    {
+      "id": 30,
+      "name": "& broken dagger~",
+      "depth": 0,
+      "type": "23",
+      "damage": "1d1",
+      "value": 1
+    },
+    {
+      "id": 31,
+      "name": "& bastard sword~",
+      "depth": 15,
+      "type": "23",
+      "damage": "3d4",
+      "value": 350
+    },
+    {
+      "id": 32,
+      "name": "& scimitar~",
+      "depth": 10,
+      "type": "23",
+      "damage": "2d5",
+      "value": 250
+    },
+    {
+      "id": 33,
+      "name": "& tulwar~",
+      "depth": 5,
+      "type": "23",
+      "damage": "2d4",
+      "value": 200
+    },
+    {
+      "id": 34,
+      "name": "& broadsword~",
+      "depth": 10,
+      "type": "23",
+      "damage": "2d5",
+      "value": 255
+    },
+    {
+      "id": 35,
+      "name": "& shortsword~",
+      "depth": 5,
+      "type": "23",
+      "damage": "1d7",
+      "value": 90
+    },
+    {
+      "id": 38,
+      "name": "& main gauche~",
+      "depth": 3,
+      "type": "23",
+      "damage": "1d5",
+      "value": 25
+    },
+    {
+      "id": 39,
+      "name": "& cutlass~",
+      "depth": 5,
+      "type": "23",
+      "damage": "1d7",
+      "value": 85
+    },
+    {
+      "id": 42,
+      "name": "& longsword~",
+      "depth": 10,
+      "type": "23",
+      "damage": "2d5",
+      "value": 300
+    },
+    {
+      "id": 43,
+      "name": "& dagger~",
+      "depth": 0,
+      "type": "23",
+      "damage": "1d4",
+      "value": 10
+    },
+    {
+      "id": 44,
+      "name": "& rapier~",
+      "depth": 5,
+      "type": "23",
+      "damage": "1d6",
+      "value": 42
+    },
+    {
+      "id": 45,
+      "name": "& sabre~",
+      "depth": 5,
+      "type": "23",
+      "damage": "1d7",
+      "value": 50
+    },
+    {
+      "id": 46,
+      "name": "& smallsword~",
+      "depth": 5,
+      "type": "23",
+      "damage": "1d6",
+      "value": 48
+    },
+    {
+      "id": 47,
+      "name": "& broken sword~",
+      "depth": 0,
+      "type": "23",
+      "damage": "1d2",
+      "value": 2
+    },
+    {
+      "id": 49,
+      "name": "& whip~",
+      "depth": 3,
+      "type": "21",
+      "damage": "1d6",
+      "value": 30
+    },
+    {
+      "id": 50,
+      "name": "& flail~",
+      "depth": 10,
+      "type": "21",
+      "damage": "2d6",
+      "value": 353
+    },
+    {
+      "id": 52,
+      "name": "& morningstar~",
+      "depth": 10,
+      "type": "21",
+      "damage": "2d6",
+      "value": 396
+    },
+    {
+      "id": 53,
+      "name": "& mace~",
+      "depth": 5,
+      "type": "21",
+      "damage": "2d4",
+      "value": 130
+    },
+    {
+      "id": 54,
+      "name": "& quarterstaff~",
+      "depth": 10,
+      "type": "21",
+      "damage": "1d9",
+      "value": 200
+    },
+    {
+      "id": 55,
+      "name": "& war hammer~",
+      "depth": 5,
+      "type": "21",
+      "damage": "3d3",
+      "value": 225
+    },
+    {
+      "id": 56,
+      "name": "& lead-filled mace~",
+      "depth": 15,
+      "type": "21",
+      "damage": "3d4",
+      "value": 502
+    },
+    {
+      "id": 58,
+      "name": "& lucerne hammer~",
+      "depth": 10,
+      "type": "21",
+      "damage": "2d5",
+      "value": 376
+    },
+    {
+      "id": 59,
+      "name": "& beaked axe~",
+      "depth": 15,
+      "type": "22",
+      "damage": "2d6",
+      "value": 408
+    },
+    {
+      "id": 62,
+      "name": "& awl-pike~",
+      "depth": 10,
+      "type": "22",
+      "damage": "1d8",
+      "value": 340
+    },
+    {
+      "id": 63,
+      "name": "& pike~",
+      "depth": 15,
+      "type": "22",
+      "damage": "2d5",
+      "value": 358
+    },
+    {
+      "id": 64,
+      "name": "& spear~",
+      "depth": 5,
+      "type": "22",
+      "damage": "1d6",
+      "value": 36
+    },
+    {
+      "id": 65,
+      "name": "& trident~",
+      "depth": 5,
+      "type": "22",
+      "damage": "1d8",
+      "value": 120
+    },
+    {
+      "id": 66,
+      "name": "& lance~",
+      "depth": 10,
+      "type": "22",
+      "damage": "2d8",
+      "value": 230
+    },
+    {
+      "id": 68,
+      "name": "& battleaxe~",
+      "depth": 15,
+      "type": "22",
+      "damage": "2d8",
+      "value": 334
+    },
+    {
+      "id": 70,
+      "name": "& broad axe~",
+      "depth": 15,
+      "type": "22",
+      "damage": "2d6",
+      "value": 304
+    },
+    {
+      "id": 84,
+      "name": "& shovel~",
+      "depth": 1,
+      "type": "20",
+      "damage": "1d2",
+      "value": 10
+    },
+    {
+      "id": 87,
+      "name": "& pick~",
+      "depth": 5,
+      "type": "20",
+      "damage": "1d3",
+      "value": 50
+    },
+    {
+      "id": 498,
+      "name": "& Mighty Hammer~",
+      "depth": 15,
+      "type": "21",
+      "damage": "3d9",
+      "value": 1000
+    }
+  ]
+}
