@@ -66,20 +66,29 @@ export const cloneItem = cloneStockItem;
 
 export function generateShopInventory(definition: ShopDefinition): Item[] {
     if(isOriginalMonsterMode() && definition.type === TownShopType.Weaponsmith) {
-        return [43,38,35,64,53].map(id=>{
-            const k=ORIGINAL_WEAPON_KINDS.find(x=>x.sourceId===id)!;
-            return new Item(k.name,ItemType.Weapon,{damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage},toHit:k.toHit,attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),baseValue:k.value,originalKindId:k.sourceId});
-        });
+        const eligible = ORIGINAL_WEAPON_KINDS.filter(k => k.depth <= 5 && k.value >= 10 && k.value <= 225);
+        // Every restock offers a stable basic dagger plus four varied, affordable weapons.
+        const basic = ORIGINAL_WEAPON_KINDS.find(k => k.sourceId === 43)!;
+        const pool = eligible.filter(k => k.sourceId !== basic.sourceId);
+        const selected = [basic, ...Array.from({length:4}, () => pool[Math.floor(Math.random()*pool.length)])];
+        return selected.map(k => new Item(k.name, ItemType.Weapon, {
+            damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage},
+            toHit:k.toHit, attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),
+            baseValue:k.value, originalKindId:k.sourceId
+        }));
     }
     if(isOriginalMonsterMode() && definition.type === TownShopType.Armoury) {
-        return [91,94,101,103,125].map(id=>{
-            const k=ORIGINAL_ARMOR_KINDS.find(x=>x.sourceId===id)!;
-            return new Item(k.name,ItemType.Armor,{equipmentSlot:EquipmentSlot[k.slot as keyof typeof EquipmentSlot],defense:k.armor,toHit:k.toHit,baseValue:k.value,originalKindId:k.sourceId});
-        });
+        const eligible = ORIGINAL_ARMOR_KINDS.filter(k => k.depth <= 5 && k.value <= 150);
+        const fixed = [91,94,101,103,125].map(id => ORIGINAL_ARMOR_KINDS.find(k => k.sourceId === id)!);
+        const selected = fixed.map((k, i) => i < 2 ? k : eligible[Math.floor(Math.random()*eligible.length)]);
+        return selected.map(k => new Item(k.name, ItemType.Armor, {
+            equipmentSlot:EquipmentSlot[k.slot as keyof typeof EquipmentSlot],
+            defense:k.armor,toHit:k.toHit,baseValue:k.value,originalKindId:k.sourceId
+        }));
     }
     if(isOriginalMonsterMode() && definition.type === TownShopType.GeneralStore) {
         const k=ORIGINAL_WEAPON_KINDS.find(x=>x.sourceId===43)!;
-        return [new Item(k.name,ItemType.Weapon,{damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage},baseValue:k.value,toHit:k.toHit,originalKindId:k.sourceId})];
+        return [new Item(k.name,ItemType.Weapon,{damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage},baseValue:k.value,toHit:k.toHit,attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),originalKindId:k.sourceId})];
     }
     const pool = definition.inventory;
     if (pool.length === 0) return [];

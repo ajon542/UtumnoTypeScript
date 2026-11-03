@@ -21,7 +21,7 @@ export class Shop {
             return false;
         }
 
-        if (!player.spendGold(item.value)) {
+        if (!Number.isSafeInteger(item.value) || item.value <= 0 || !player.spendGold(item.value)) {
             return false;
         }
 

@@ -10,6 +10,8 @@ import {
     PLAYER_REGENERATION_INTERVAL_MS
 } from "../core/GameConfig";
 import { DiceSystem } from "../systems/DiceSystem";
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
+import { weaponScore, armorScore } from "../systems/EquipmentEvaluation";
 
 export class Player extends Entity {
     public health: number;
@@ -105,6 +107,7 @@ export class Player extends Entity {
     }
 
     public gainExperience(amount: number): void {
+        if (!Number.isSafeInteger(amount) || amount <= 0) return;
         this.experience += amount;
 
         while (this.experience >= this.experienceToNextLevel) {
@@ -122,7 +125,10 @@ export class Player extends Entity {
 
     public updateRegeneration(deltaMs: number): void {
         this.updateMonsterStatuses(deltaMs);
-        if (this.poisonRemainingMs > 0 || this.isDead) return;
+        if (this.poisonRemainingMs > 0 || this.isDead) {
+            this.regenerationTimer = 0;
+            return;
+        }
         if (this.health >= this.maxHealth) {
             this.regenerationTimer = 0;
             return;
@@ -220,14 +226,12 @@ export class Player extends Entity {
 
     public equipIfBetter(item: Item): void {
         if (item.type === ItemType.Weapon) {
-            const damage = item.damage ? DiceSystem.average(item.damage) : 0;
-            const current = this.equippedWeapon?.damage ? DiceSystem.average(this.equippedWeapon.damage) : 0;
-            if (!this.equippedWeapon || damage > current) this.equipItem(item);
+            if (!this.equippedWeapon || weaponScore(item, isOriginalMonsterMode()) > weaponScore(this.equippedWeapon, isOriginalMonsterMode())) this.equipItem(item);
         } else if (item.type === ItemType.Armor) {
             const slot = item.equipmentSlot;
             if (!slot || !ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
             const current = this.equippedArmorSlots[slot as ArmorSlot];
-            if (!current || item.defense > current.defense) this.equipItem(item);
+            if (!current || armorScore(item) > armorScore(current)) this.equipItem(item);
         }
     }
 
