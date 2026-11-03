@@ -66,7 +66,10 @@ export function cloneStockItem(item: Item): Item {
         defense: item.defense,
         strength: item.strength,
         equipmentSlot: item.equipmentSlot,
-        visualId: item.visualId
+        visualId: item.visualId,
+        toHit: item.toHit,
+        attackIntervalMs: item.attackIntervalMs,
+        originalKindId: item.originalKindId
     });
 }
 

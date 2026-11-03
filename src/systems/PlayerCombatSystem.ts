@@ -1,3 +1,4 @@
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { CombatSystem } from "./CombatSystem";
@@ -16,7 +17,7 @@ export class PlayerCombatSystem {
 
     public attack(player: Player, monster: Monster, depth: number): boolean {
         if (this.attackCooldown > 0) return false;
-        this.attackCooldown = this.attackInterval;
+        this.attackCooldown = isOriginalMonsterMode() ? (player.equippedWeapon?.attackIntervalMs ?? this.attackInterval) : this.attackInterval;
         const healthBefore = monster.health;
         this.combatSystem.attack(player, monster);
         const damage = healthBefore - monster.health;

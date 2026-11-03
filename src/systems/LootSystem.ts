@@ -1,3 +1,5 @@
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
+import { generateOriginalWeapon, generateOriginalArmor } from "../data/OriginalEquipment";
 
 import { Item, ItemType } from "../items/Item";
 import { MonsterType, MONSTER_DEFINITIONS } from "../data/MonsterConfig";
@@ -43,6 +45,7 @@ export class LootSystem {
     }
 
     private generateWeapon(depth: number): Item {
+        if (isOriginalMonsterMode()) return generateOriginalWeapon(depth);
         const eligibleWeapons = weaponsAtDepth(depth);
 
         if (eligibleWeapons.length === 0) {
@@ -61,6 +64,7 @@ export class LootSystem {
     }
 
     private generateArmor(depth: number): Item {
+        if (isOriginalMonsterMode()) return generateOriginalArmor(depth);
         const eligible = wearableArmorAtDepth(depth);
         if (!eligible.length) throw new Error(`No wearable armor available at depth ${depth}`);
         const definition = eligible[Math.floor(Math.random() * eligible.length)];

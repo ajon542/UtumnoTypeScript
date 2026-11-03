@@ -25,6 +25,9 @@ export interface ItemOptions {
     strength?: number;
     equipmentSlot?: EquipmentSlot;
     visualId?: string;
+    toHit?: number;
+    attackIntervalMs?: number;
+    originalKindId?: number;
 }
 
 export class Item {
@@ -39,6 +42,9 @@ export class Item {
     public readonly strength: number;
     public readonly equipmentSlot?: EquipmentSlot;
     public readonly visualId?: string;
+    public readonly toHit: number;
+    public readonly attackIntervalMs?: number;
+    public readonly originalKindId?: number;
 
     constructor(
         name: string,
@@ -55,6 +61,9 @@ export class Item {
         // Existing whole-outfit armour is treated as chest armour during migration.
         this.equipmentSlot = options.equipmentSlot ?? (type === ItemType.Armor ? EquipmentSlot.Chest : type === ItemType.Weapon ? EquipmentSlot.MainHand : undefined);
         this.visualId = options.visualId;
+        this.toHit = options.toHit ?? 0;
+        this.attackIntervalMs = options.attackIntervalMs;
+        this.originalKindId = options.originalKindId;
     }
 
     public get value(): number {
