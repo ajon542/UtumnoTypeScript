@@ -81,7 +81,6 @@ export function cloneSoldConsumable(item: Item): Item {
         damage: item.damage,
         defense: item.defense,
         strength: item.strength,
-        visualId: item.visualId,
         originalKindId: item.originalKindId
     });
 }

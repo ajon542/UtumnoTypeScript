@@ -46,6 +46,16 @@ const key=(x,y)=>x+','+y,dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 const dirs=[[0,-1],[0,1],[-1,0],[1,0]];
 function pathTo(level,start,goal,blocked){const q=[start],seen=new Set([key(start.x,start.y)]),prev=new Map();let i=0,found=false;const end=key(goal.x,goal.y);while(i<q.length){const p=q[i++],pk=key(p.x,p.y);if(pk===end){found=true;break;}for(const [dx,dy] of dirs){const x=p.x+dx,y=p.y+dy,k=key(x,y);if(seen.has(k)||blocked.has(k)||!canWalkAt(level,x,y))continue;seen.add(k);prev.set(k,pk);q.push({x,y});}}if(!found)return null;const result=[];let cur=end;while(cur!==key(start.x,start.y)){const [x,y]=cur.split(',').map(Number);result.unshift({x,y});cur=prev.get(cur);if(!cur)return null;}return result;}
 const itemStats=item=>item?{name:item.name,type:item.type,damage:item.damage??null,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot??null,visualId:item.visualId??null}:null;
+// M2.39.3: observational equipment telemetry; no gameplay or RNG calls.
+const equipmentSnapshot=player=>({
+  weaponStats:JSON.stringify(itemStats(player.equippedWeapon)),
+  armorSlots:JSON.stringify(Object.fromEntries(Object.entries(player.equippedArmorSlots).map(([slot,item])=>[slot,itemStats(item)]))),
+  xp:player.experience,
+  xpToNextLevel:player.experienceToNextLevel,
+  poisonRemainingMs:player.poisonRemainingMs,
+  paralysisRemainingMs:player.paralysisRemainingMs,
+  inventoryCount:player.inventory.length
+});
 const sameItemStats=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const rows=[],depthRows=[],events=[],behaviorRows=[],navigationFailures=[],failureInvestigations=[];const originalRandom=Math.random,originalLog=console.log;
 // Progress is written to stderr so stdout remains machine-readable JSON.
@@ -446,7 +456,7 @@ try{
    if(retreatMode)closeRetreat('depth-ended',monsters.filter(m=>!m.isDead).length?Math.min(...monsters.filter(m=>!m.isDead).map(m=>dist(m,player))):Infinity,player.maxHealth?100*player.health/player.maxHealth:0);
    behaviorRows.push({run,seed:runSeed,depth,initialMonsters,killed:depthKills,clearPercent:initialMonsters?Number((100*depthKills/initialMonsters).toFixed(2)):100,recoveryStarts,recoveryWaits,recoveryInterruptions,recoveryThreatInterruptions,recoveryHpGained,recoveryMaxEpisodeTicks,retreatSteps,retreatStarts,retreatFailures,retreatSuccesses,retreatGoalReuses,retreatGoalSwitches,retreatGoalInvalidations,retreatSafeEscapes,retreatRecoveredWithoutEscape,retreatUnresolved,retreatNoRouteDecisions,retreatDistanceGains,retreatDistanceLosses,retreatDistanceUnchanged,...Object.fromEntries(Object.entries(recoveryAudit).filter(([k])=>!(['lastAction','retreatAtRecoveryStart'].includes(k)))),forcedLowHpFights,lowHpEngagements,exitChosen,unreachableNoGoals,unreachableNoPaths,unreachableExitGoals,unreachableMonsterGoals,blockerApproaches,blockerAttacks,blockerNoRoute,depthTicks,depthOutcome:reason});
    recoveryAudit=null;
-   depthRows.push({run,seed:runSeed,depth,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills:depthKills,damage:depthDamage,ticks:depthTicks,elapsedMs:depthElapsedMs,monsters:monsters.length});
+   depthRows.push({run,seed:runSeed,depth,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills:depthKills,damage:depthDamage,ticks:depthTicks,elapsedMs:depthElapsedMs,monsters:monsters.length,...equipmentSnapshot(player)});
    stateCheckpoint('depth-exit');event('depth-exit',{kills:depthKills,ticks:depthTicks,reason,descended,aiClockMs:monsterClock});
    if(player.isDead){reason='death';break;}
    if(depthTicks>=maxTicks){reason='tick-limit';break;}
@@ -459,7 +469,7 @@ try{
       totals:{ticks:totalTicks,kills,items,damageTaken,healed,attacks,monsterAttacks},
       lastDecision,finalEvents:eventTail.slice()});
   }
-  rows.push({run,seed:runSeed,strategy,depthReached,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills,items,gold:player.gold,damageTaken,healed,attacks,monsterAttacks,ticks:totalTicks,elapsedMs:totalElapsedMs,outcome:reason});
+  rows.push({run,seed:runSeed,strategy,depthReached,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills,items,gold:player.gold,damageTaken,healed,attacks,monsterAttacks,ticks:totalTicks,elapsedMs:totalElapsedMs,outcome:reason,...equipmentSnapshot(player)});
   showProgress(run+1,runCount);
  }
 }finally{Math.random=originalRandom;console.log=originalLog;require.extensions['.ts']=prior;}

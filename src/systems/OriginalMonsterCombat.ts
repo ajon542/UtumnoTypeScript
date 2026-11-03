@@ -1,6 +1,7 @@
 import { Monster, rollDice } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
+import { monsterHitChance } from "./OriginalCombatRules";
 
 /** Original r_info blow sequence; durations and hit chance are explicitly modern adaptations.
  * No additional RNG is consumed by non-original monsters.
@@ -15,8 +16,7 @@ export function applyOriginalMonsterBlows(monster: Monster, player: Player): voi
         // Source-inspired level/armour interaction, calibrated as an adaptation.
         // The existing player defence system still reduces damage on hit.
         const level = definition.originalDepth ?? 1;
-        const hitChance = Math.max(0.15, Math.min(0.90,
-            0.72 + level * 0.012 - player.defensePower * 0.008));
+        const hitChance = monsterHitChance(level, player.defensePower);
         if (Math.random() >= hitChance) continue;
         const amount = rollDice(blow.dice);
         if (amount > 0) player.takeDamage(amount);
