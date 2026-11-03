@@ -18,12 +18,14 @@ const {TreasureChestSystem}=load('systems/TreasureChestSystem.ts');
 
 const {Player}=load('entities/Player.ts');
 const {MonsterType}=load('entities/Monster.ts');
+const {setOriginalMonsterMode}=load('data/OriginalMonsterMode.ts');
 const {TileType}=load('dungeon/Tile.ts');
 const {canWalkAt}=load('systems/StairCollision.ts');
 const {stairAtEntrance}=load('systems/StairFootprint.ts');
 const args={}; for(let i=2;i<process.argv.length;i++){if(process.argv[i].startsWith('--')){const key=process.argv[i].slice(2); args[key]=process.argv[++i];}}
 const num=(key,fallback,min,max)=>{const v=args[key]===undefined?fallback:Number(args[key]);if(!Number.isSafeInteger(v)||v<min||v>max)throw Error(`Invalid --${key}: ${args[key]}`);return v;};
 const runs=num('runs',10,1,100000),maxDepth=num('max-depth',25,1,1000),seed=num('seed',12345,0,4294967295),maxTicks=num('max-ticks',6000,10,1000000);
+setOriginalMonsterMode(args['original-monsters']==='1');
 const strategy=args.strategy||'balanced';if(!['aggressive','balanced','cautious','health-aware'].includes(strategy))throw Error('Invalid --strategy');
 const detail=num('detailed-runs',3,0,1000);
 // Explicit absolute seeds reproduce their original independent RNG streams.

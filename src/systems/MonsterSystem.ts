@@ -1,7 +1,7 @@
 import { canWalkAt } from "./StairCollision";
 
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { Monster } from "../entities/Monster";
+import { Monster, rollDice } from "../entities/Monster";
 import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { Player } from "../entities/Player";
 import { PathfindingSystem } from "./PathfindingSystem";
@@ -87,13 +87,16 @@ export class MonsterSystem {
                 player.y
             );
 
+            if (monster.immobile) continue;
             if (distance > MONSTER_DETECTION_RANGE) {
                 this.wander(monster, monsters, player);
                 continue;
             }
 
             if (distance === 1) {
-                player.takeDamage(monster.damage);
+                // Original-mode attacks use the source's first melee blow dice.
+                // Special effects and multiple blows are deliberately not yet simulated.
+                player.takeDamage(monster.attackDice ? rollDice(monster.attackDice) : monster.damage);
                 continue;
             }
 

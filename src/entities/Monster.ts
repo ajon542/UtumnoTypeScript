@@ -1,3 +1,4 @@
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Entity } from "./Entity";
 import { MONSTER_DEPTH_SCALING_INTERVAL, MONSTER_HEALTH_PER_DEPTH } from "../core/GameConfig";
 
@@ -10,6 +11,10 @@ export class Monster extends Entity {
     public readonly actionInterval: number;
     public readonly experienceReward: number;
     public readonly damage!: number;
+    public readonly originalMode: boolean;
+    public readonly attackDice?: readonly [number, number];
+    public readonly attackEffect?: string;
+    public readonly immobile: boolean;
     public hitsTaken = 0;
     private turnsUntilAction = 0;
     public isFleeing = false;
@@ -29,7 +34,13 @@ export class Monster extends Entity {
         const depthHealthBonus = Math.floor((depth - 1) * MONSTER_HEALTH_PER_DEPTH);
 
         const definition = MONSTER_DEFINITIONS[type];
-        this.maxHealth = definition.baseHealth + depthHealthBonus;
+        this.originalMode = isOriginalMonsterMode() && definition.originalId !== undefined;
+        this.attackDice = this.originalMode ? definition.originalDamageDice : undefined;
+        this.attackEffect = this.originalMode ? definition.originalAttackEffect : undefined;
+        this.immobile = this.originalMode && !!definition.immobile;
+        this.maxHealth = this.originalMode && definition.originalHpDice
+            ? rollDice(definition.originalHpDice)
+            : definition.baseHealth + depthHealthBonus;
         this.damage = definition.baseDamage + Math.floor(depthTier / 2);
         this.experienceReward = definition.baseExperience + depthTier;
         this.actionInterval = definition.actionInterval;
@@ -63,4 +74,11 @@ export class Monster extends Entity {
             this.health + this.regenerationAmount
         );
     }
+}
+/** Uniform dice rolls used by the original-inspired opt-in roster. */
+export function rollDice(dice: readonly [number, number]): number {
+    const [count, sides] = dice;
+    let result = 0;
+    for (let i = 0; i < count; i++) result += 1 + Math.floor(Math.random() * sides);
+    return result;
 }

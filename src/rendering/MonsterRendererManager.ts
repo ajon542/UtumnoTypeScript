@@ -1,4 +1,4 @@
-import { Container } from "pixi.js";
+import { Container, Text } from "pixi.js";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { VisibilityState } from "../dungeon/Tile";
 import { Monster } from "../entities/Monster";
@@ -15,6 +15,27 @@ export class MonsterRendererManager {
         for (const monster of monsters) {
             const definition = MONSTER_DEFINITIONS[monster.type];
             const renderer = new EntityRenderer(monster, definition.color, definition.spritePath, definition.spriteSize, definition.spriteSize);
+            if (monster.originalMode && definition.name) {
+                // Keep the HUD-like crisp glyphs while reducing world-space labels to 8px.
+                // High-resolution glyph rasterization matters at small sizes: the old
+                // 8px font with a 1px stroke blurred the glyphs at game zoom levels.
+                const label = new Text({
+                    text: definition.name,
+                    resolution: 4,
+                    style: {
+                        fontFamily: "Arial, sans-serif",
+                        fontSize: 8,
+                        fontWeight: "normal",
+                        fill: 0xffffff,
+                        align: "center",
+                    },
+                });
+                label.anchor.set(0.5, 1);
+                label.position.set(16, -17);
+                label.roundPixels = true;
+                label.eventMode = "none";
+                renderer.addChild(label);
+            }
             renderer.zIndex = monster.y;
             this.renderers.set(monster, renderer);
             this.world.addChild(renderer);
@@ -74,7 +95,9 @@ export class MonsterRendererManager {
     public updateCombatEffects(deltaMs: number, target: Monster | null): void {
         for (const [monster, renderer] of this.renderers) {
             renderer.setTargeted(monster === target);
-            renderer.setHealthBar(monster.health, monster.maxHealth, monster === target || monster.health < monster.maxHealth);
+            // Original-monster playtest: always show HP with the compact name label.
+            renderer.setHealthBar(monster.health, monster.maxHealth,
+                monster.originalMode || monster === target || monster.health < monster.maxHealth);
             renderer.updateCombatEffects(deltaMs);
         }
     }

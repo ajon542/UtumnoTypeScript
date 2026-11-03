@@ -9,7 +9,11 @@ import {
 export enum MonsterType {
     Rat,
     Goblin,
-    Orc
+    Orc,
+    GreyMold, GiantYellowCentipede, GiantWhiteCentipede, WhiteIckyThing,
+    GiantWhiteMouse, LargeBrownSnake, SmallKobold, Kobold,
+    FloatingEye, RockLizard, GiantGreenFrog, GiantBlackAnt,
+    GiantWhiteRat
 }
 
 export interface MonsterBehavior {
@@ -30,6 +34,15 @@ export interface MonsterLoot {
 }
 
 export interface MonsterDefinition {
+    readonly name?: string;
+    /** Original r_info.txt identifier for provenance. */
+    readonly originalId?: number;
+    readonly originalDepth?: number;
+    /** Original dice; early-fidelity mode uses these rather than the old depth scaling. */
+    readonly originalHpDice?: readonly [number, number];
+    readonly originalDamageDice?: readonly [number, number];
+    readonly originalAttackEffect?: string;
+    readonly immobile?: boolean;
     readonly baseHealth: number;
     readonly baseDamage: number;
     readonly baseExperience: number;
@@ -67,5 +80,135 @@ export const MONSTER_DEFINITIONS: Readonly<Record<MonsterType, Readonly<MonsterD
         spawn: { minDepth: ORC_MIN_DEPTH, chance: ORC_SPAWN_CHANCE },
         behavior: { fleeDecision: "always", fleeBelowHealth: 0.7, fleeChance: 1, regenerationEveryFleeActions: 1, recoverAtHealth: 0.9 },
         loot: { goldChance: 0.60, minGold: 10, maxGold: 25, equipmentChance: 0.15 }
+    },
+    [MonsterType.GreyMold]: {
+        name: 'grey mold', originalId: 15, originalDepth: 1,
+        originalHpDice: [1, 2], originalDamageDice: [1, 4],
+        originalAttackEffect: 'HURT', immobile: true,
+        baseHealth: 2, baseDamage: 2, baseExperience: 2, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.GiantYellowCentipede]: {
+        name: 'giant yellow centipede', originalId: 17, originalDepth: 1,
+        originalHpDice: [2, 6], originalDamageDice: [1, 3],
+        originalAttackEffect: 'HURT', immobile: false,
+        baseHealth: 7, baseDamage: 2, baseExperience: 2, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.GiantWhiteCentipede]: {
+        name: 'giant white centipede', originalId: 18, originalDepth: 1,
+        originalHpDice: [3, 5], originalDamageDice: [1, 2],
+        originalAttackEffect: 'HURT', immobile: false,
+        baseHealth: 9, baseDamage: 2, baseExperience: 2, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.WhiteIckyThing]: {
+        name: 'white icky thing', originalId: 19, originalDepth: 1,
+        originalHpDice: [3, 5], originalDamageDice: [1, 2],
+        originalAttackEffect: 'HURT', immobile: false,
+        baseHealth: 9, baseDamage: 2, baseExperience: 2, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.GiantWhiteMouse]: {
+        name: 'giant white mouse', originalId: 20, originalDepth: 1,
+        originalHpDice: [1, 3], originalDamageDice: [1, 2],
+        originalAttackEffect: 'HURT', immobile: false,
+        baseHealth: 2, baseDamage: 2, baseExperience: 2, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.LargeBrownSnake]: {
+        name: 'large brown snake', originalId: 21, originalDepth: 1,
+        originalHpDice: [4, 6], originalDamageDice: [1, 3],
+        originalAttackEffect: 'HURT', immobile: false,
+        baseHealth: 14, baseDamage: 2, baseExperience: 2, actionInterval: 3,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.SmallKobold]: {
+        name: 'small kobold', originalId: 22, originalDepth: 1,
+        originalHpDice: [2, 7], originalDamageDice: [1, 5],
+        originalAttackEffect: 'HURT', immobile: false,
+        baseHealth: 8, baseDamage: 3, baseExperience: 2, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.Kobold]: {
+        name: 'kobold', originalId: 23, originalDepth: 1,
+        originalHpDice: [3, 7], originalDamageDice: [1, 6],
+        originalAttackEffect: 'HURT', immobile: false,
+        baseHealth: 12, baseDamage: 4, baseExperience: 2, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.FloatingEye]: {
+        name: 'floating eye', originalId: 25, originalDepth: 1,
+        originalHpDice: [3, 6], originalDamageDice: [0, 0],
+        originalAttackEffect: 'PARALYZE', immobile: true,
+        baseHealth: 10, baseDamage: 0, baseExperience: 2, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.RockLizard]: {
+        name: 'rock lizard', originalId: 26, originalDepth: 1,
+        originalHpDice: [3, 4], originalDamageDice: [1, 1],
+        originalAttackEffect: 'HURT', immobile: false,
+        baseHealth: 8, baseDamage: 1, baseExperience: 2, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 1, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.GiantGreenFrog]: {
+        name: 'giant green frog', originalId: 39, originalDepth: 2,
+        originalHpDice: [2, 8], originalDamageDice: [1, 3],
+        originalAttackEffect: 'HURT', immobile: false,
+        baseHealth: 9, baseDamage: 2, baseExperience: 3, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 2, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.GiantBlackAnt]: {
+        name: 'giant black ant', originalId: 40, originalDepth: 2,
+        originalHpDice: [3, 6], originalDamageDice: [1, 4],
+        originalAttackEffect: 'HURT', immobile: false,
+        baseHealth: 10, baseDamage: 2, baseExperience: 3, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 2, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
+    },
+    [MonsterType.GiantWhiteRat]: {
+        name: 'giant white rat', originalId: 70, originalDepth: 4,
+        originalHpDice: [2, 2], originalDamageDice: [1, 3],
+        originalAttackEffect: 'POISON', immobile: false,
+        baseHealth: 3, baseDamage: 2, baseExperience: 5, actionInterval: 2,
+        spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+        spawn: { minDepth: 4, chance: 1 },
+        behavior: { fleeDecision: "always", fleeBelowHealth: 0, fleeChance: 0, regenerationEveryFleeActions: 0, recoverAtHealth: null },
+        loot: { goldChance: 0.20, minGold: 1, maxGold: 3, equipmentChance: 0.15 }
     }
 };
