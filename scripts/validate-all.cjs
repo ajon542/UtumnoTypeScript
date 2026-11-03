@@ -12,7 +12,9 @@ const quick=[
  ['dead-monster-occupancy','node',['scripts/validate-dead-monster-occupancy.cjs']],
  ['gameplay','node',['scripts/validate-gameplay.cjs']],
  ['level-transition','node',['scripts/validate-level-transition.cjs']],
- ['game-lifecycle','node',['scripts/validate-game-lifecycle.cjs']]
+ ['game-lifecycle','node',['scripts/validate-game-lifecycle.cjs']],
+ ['lifecycle-fixture','node',['scripts/validate-lifecycle-fixture.cjs']],
+ ['runtime-boundaries','node',['scripts/audit-runtime-boundaries.cjs','--out','simulation-results/validation/runtime-boundaries.json']]
 ];
 const parity=[
  ['simulation-determinism','node',['scripts/validate-simulation.cjs']],
