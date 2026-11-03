@@ -13,6 +13,7 @@ export class Monster extends Entity {
     public readonly damage!: number;
     public readonly originalMode: boolean;
     public readonly attackDice?: readonly [number, number];
+    public readonly originalBlows?: readonly import("../data/MonsterConfig").MonsterBlow[];
     public readonly attackEffect?: string;
     public readonly immobile: boolean;
     public hitsTaken = 0;
@@ -36,6 +37,7 @@ export class Monster extends Entity {
         const definition = MONSTER_DEFINITIONS[type];
         this.originalMode = isOriginalMonsterMode() && definition.originalId !== undefined;
         this.attackDice = this.originalMode ? definition.originalDamageDice : undefined;
+        this.originalBlows = this.originalMode ? definition.originalBlows : undefined;
         this.attackEffect = this.originalMode ? definition.originalAttackEffect : undefined;
         this.immobile = this.originalMode && !!definition.immobile;
         this.maxHealth = this.originalMode && definition.originalHpDice
@@ -43,7 +45,11 @@ export class Monster extends Entity {
             : definition.baseHealth + depthHealthBonus;
         this.damage = definition.baseDamage + Math.floor(depthTier / 2);
         this.experienceReward = definition.baseExperience + depthTier;
-        this.actionInterval = definition.actionInterval;
+        // Real-time adaptation: 110 is normal; lower speed acts less often.
+        // Original energy scheduling is not yet reproduced exactly.
+        this.actionInterval = this.originalMode && definition.originalSpeed !== undefined
+            ? Math.max(1, Math.round(2 * 110 / definition.originalSpeed))
+            : definition.actionInterval;
 
         this.health = this.maxHealth;
     }

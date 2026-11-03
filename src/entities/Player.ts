@@ -19,6 +19,31 @@ export class Player extends Entity {
     public experience = 0;
     public gold = 0;
 
+    /** Real-time status durations in milliseconds; only applied by original-mode attacks. */
+    public poisonRemainingMs = 0;
+    public paralysisRemainingMs = 0;
+    private poisonTickMs = 0;
+    public get isParalyzed(): boolean { return this.paralysisRemainingMs > 0; }
+    public applyMonsterStatus(effect: "POISON" | "PARALYZE"): void {
+        if (this.isDead) return;
+        if (effect === "POISON") this.poisonRemainingMs = Math.max(this.poisonRemainingMs, 6000);
+        else this.paralysisRemainingMs = Math.max(this.paralysisRemainingMs, 1200);
+    }
+    /** Shared browser/headless status clock. Status damage bypasses armour. */
+    public updateMonsterStatuses(deltaMs: number): void {
+        const dt = Math.max(0, deltaMs);
+        if (this.isDead) return;
+        if (this.poisonRemainingMs > 0) {
+            const active = Math.min(dt, this.poisonRemainingMs);
+            this.poisonRemainingMs = Math.max(0, this.poisonRemainingMs - dt);
+            this.poisonTickMs += active;
+            while (this.poisonTickMs >= 1000 && !this.isDead) {
+                this.poisonTickMs -= 1000;
+                this.health = Math.max(0, this.health - 1);
+            }
+        } else this.poisonTickMs = 0;
+        this.paralysisRemainingMs = Math.max(0, this.paralysisRemainingMs - dt);
+    }
     private regenerationTimer = 0;
     public readonly inventory: Item[] = [];
     public equippedWeapon?: Item;
@@ -96,6 +121,8 @@ export class Player extends Entity {
     }
 
     public updateRegeneration(deltaMs: number): void {
+        this.updateMonsterStatuses(deltaMs);
+        if (this.poisonRemainingMs > 0 || this.isDead) return;
         if (this.health >= this.maxHealth) {
             this.regenerationTimer = 0;
             return;

@@ -1,3 +1,4 @@
+import { applyOriginalMonsterBlows } from "./OriginalMonsterCombat";
 import { canWalkAt } from "./StairCollision";
 
 import { DungeonLevel } from "../dungeon/DungeonLevel";
@@ -87,7 +88,10 @@ export class MonsterSystem {
                 player.y
             );
 
-            if (monster.immobile) continue;
+            if (monster.immobile) {
+                if (distance === 1 && monster.originalBlows) applyOriginalMonsterBlows(monster, player);
+                continue;
+            }
             if (distance > MONSTER_DETECTION_RANGE) {
                 this.wander(monster, monsters, player);
                 continue;
@@ -96,7 +100,8 @@ export class MonsterSystem {
             if (distance === 1) {
                 // Original-mode attacks use the source's first melee blow dice.
                 // Special effects and multiple blows are deliberately not yet simulated.
-                player.takeDamage(monster.attackDice ? rollDice(monster.attackDice) : monster.damage);
+                if (monster.originalBlows) applyOriginalMonsterBlows(monster, player);
+                else player.takeDamage(monster.damage);
                 continue;
             }
 

@@ -1,4 +1,4 @@
-import { Application, Container, Graphics } from "pixi.js";
+import { Application, Container, Graphics, Text } from "pixi.js";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { ShopSystem } from "../systems/ShopSystem";
@@ -15,8 +15,6 @@ import { MovementSystem } from "../systems/MovementSystem";
 import { HudRenderer } from "../rendering/HudRenderer";
 import { Monster, MonsterType } from "../entities/Monster";
 import { MonsterSpawner } from "../systems/MonsterSpawner";
-import { DungeonContentOrchestrator } from "../systems/DungeonContentOrchestrator";
-import { DungeonLevelLifecycle } from "../systems/DungeonLevelLifecycle";
 import { MonsterSystem } from "../systems/MonsterSystem";
 import { VisibilitySystem } from "../systems/VisibilitySystem";
 import { DebugSystem } from "../systems/DebugSystem";
@@ -34,6 +32,9 @@ import { TreasureChestRendererManager } from "../rendering/TreasureChestRenderer
 
 export class Game {
     private readonly world = new Container();
+    private readonly monsterStatusText = new Text({
+        text: "", style: { fontFamily: "Arial", fontSize: 16, fill: 0xffdf85 }
+    });
     private readonly playerMoveDurationMs = 140;
     private readonly generator = new DungeonGenerator();
     private readonly townGenerator = new TownGenerator();
@@ -43,8 +44,6 @@ export class Game {
     private readonly debugSystem = new DebugSystem();
     private readonly consumableSystem = new ConsumableSystem();
     private readonly treasureChestSystem = new TreasureChestSystem(new TreasureChestRendererManager(this.world));
-    private readonly dungeonContent = new DungeonContentOrchestrator(this.monsterSpawner, this.treasureChestSystem);
-    private readonly dungeonLifecycle = new DungeonLevelLifecycle(this.levelGeneration, this.dungeonContent);
     private level!: DungeonLevel;
     private player!: Player;
     private playerRenderer!: EntityRenderer;
@@ -80,6 +79,8 @@ export class Game {
     ) {
         this.app.stage.addChild(this.world);
         this.app.stage.addChild(this.hud);
+        this.monsterStatusText.position.set(16, 226);
+        this.app.stage.addChild(this.monsterStatusText);
         this.hud.onInventoryAction = (key: string) => this.handleKeyDown(new KeyboardEvent("keydown", { key }));
         this.hud.onEquipmentUnequip = slot => {
             const item = slot === "weapon" ? this.player.equippedWeapon : this.player.getEquippedArmor(slot);
@@ -127,6 +128,11 @@ export class Game {
             () => this.followAutomaticMovement()
         );
         this.player.updateRegeneration(Math.min(deltaMs, 100));
+        this.monsterStatusText.text = [
+            this.player.poisonRemainingMs > 0 ? `POISONED ${Math.ceil(this.player.poisonRemainingMs / 1000)}s` : "",
+            this.player.isParalyzed ? `PARALYZED ${Math.ceil(this.player.paralysisRemainingMs / 1000)}s` : ""
+        ].filter(Boolean).join("  ");
+        if (this.player.isDead) { this.gameOver(); return; }
         // Keep AI steps on a stable 500 ms clock instead of accumulating
         // frame-dependent delays. Never discard the leftover frame time.
         this.monsterUpdateTimer += deltaMs;
@@ -161,7 +167,7 @@ export class Game {
         this.portalRenderer = null;
         this.groundItemSystem.clear();
         this.treasureChestSystem.clear();
-        const generated = this.dungeonLifecycle.generate(depth, enteringFrom, this.player);
+        const generated = this.levelGeneration.generate(depth, enteringFrom, this.player);
         this.level = generated.level;
         this.player = generated.player;
         this.updateHud();
@@ -169,16 +175,24 @@ export class Game {
         console.log(
             `[BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
         );
-        const initialized = this.dungeonLifecycle.initialize(
-            this.level,
-            this.player,
-            this.debugSystem.isMapRevealed ? level => this.debugSystem.revealMap(level) : undefined
-        );
-        this.monsters = initialized.monsters;
-        this.movementSystem = initialized.movement;
-        this.navigation = initialized.navigation;
-        this.monsterSystem = initialized.monsterSystem;
-        this.visibilitySystem = initialized.visibility;
+        this.monsters = depth === 0
+            ? []
+            : this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
+        this.movementSystem = new MovementSystem(this.level);
+        this.navigation = new PlayerNavigationSystem(this.level);
+        this.monsterSystem = new MonsterSystem(this.level);
+        this.visibilitySystem = new VisibilitySystem(this.level);
+        this.visibilitySystem.update(this.player);
+        if (depth === 0) {
+            for (const row of this.level.tiles) {
+                for (const tile of row) {
+                    tile.visibility = VisibilityState.Visible;
+                }
+            }
+        }
+        if (this.debugSystem.isMapRevealed) {
+            this.debugSystem.revealMap(this.level);
+        }
         this.dungeonRenderer = new DungeonRenderer(this.level);
         this.dungeonRenderer.zIndex = -1;
         this.world.sortableChildren = true;
@@ -199,7 +213,7 @@ export class Game {
             this.world.addChild(this.portalRenderer);
         }
         this.monsterRenderers.initialize(this.monsters, this.level);
-        this.dungeonContent.createChests(this.level, this.player, this.monsters);
+        this.treasureChestSystem.spawn(this.level, this.player, this.monsters);
         this.camera = new Camera(
             this.world,
             this.player,
@@ -284,6 +298,7 @@ export class Game {
     }
 
     private handleKeyDown(event: KeyboardEvent): void {
+        if (!this.isGameOver && this.player.isParalyzed) return;
         if (this.isGameOver) {
             if (event.key === "Enter") {
                 this.restart();
@@ -396,6 +411,7 @@ export class Game {
     }
 
     private movePlayer(deltaX: number, deltaY: number): void {
+        if (this.player.isParalyzed) return;
         if (deltaX > 0) this.playerRenderer.setDirection("right");
         else if (deltaX < 0) this.playerRenderer.setDirection("left");
         else if (deltaY > 0) this.playerRenderer.setDirection("down");

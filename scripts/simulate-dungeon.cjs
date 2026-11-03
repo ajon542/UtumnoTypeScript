@@ -181,11 +181,14 @@ try{
       combat.update(firstDt);totalElapsedMs+=firstDt;depthElapsedMs+=firstDt;
       inputTimer=Math.max(0,inputTimer-firstDt);
       if(inputTimer>0){
-        const hpBeforeRegen=player.health;
+        const hpBeforeRegen=player.health;const poisonBefore=player.poisonRemainingMs;const paralysisBefore=player.paralysisRemainingMs;
         player.updateRegeneration(Math.min(firstDt,100));
         if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen',{deltaMs:firstDt,hpGained:player.health-hpBeforeRegen});}
+        if(player.health<hpBeforeRegen){const damage=hpBeforeRegen-player.health;damageTaken+=damage;depthDamage+=damage;event('status-damage',{kind:'poison',damage});}
+        if(poisonBefore>0&&player.poisonRemainingMs===0)event('status-expired',{kind:'poison'});
+        if(paralysisBefore>0&&player.paralysisRemainingMs===0)event('status-expired',{kind:'paralysis'});
         monsterClock+=firstDt;
-        if(monsterClock>=500){monsterClock%=500;const hpBeforeAI=player.health;event('ai-before',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});ai.update(monsters,player);if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}event('ai-boundary',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});}
+        if(monsterClock>=500){monsterClock%=500;const hpBeforeAI=player.health;const poisonBeforeAI=player.poisonRemainingMs;const paralysisBeforeAI=player.paralysisRemainingMs;event('ai-before',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});ai.update(monsters,player);if(player.poisonRemainingMs>poisonBeforeAI)event('status-applied',{kind:'poison',remainingMs:player.poisonRemainingMs});if(player.paralysisRemainingMs>paralysisBeforeAI)event('status-applied',{kind:'paralysis',remainingMs:player.paralysisRemainingMs});if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}event('ai-boundary',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});}
         event('frame-end',{dt:firstDt,frameIndex,aiClockMs:monsterClock});
       }
     } while(inputTimer>0&&!player.isDead);
@@ -194,6 +197,9 @@ try{
     stateCheckpoint('before-input');
     event('input-action',{frameMs:firstDt});
     // One bot input action every actionMs; real-time systems advance in small frames.
+    if(player.isParalyzed){
+      event('bot-decision',{action:'wait',reason:'paralyzed',remainingMs:player.paralysisRemainingMs});
+    }else{
     visited.add(key(player.x,player.y));
     const alive=monsters.filter(m=>!m.isDead),adjacent=alive.filter(m=>dist(m,player)===1);
     const hpPercent=player.maxHealth>0?100*player.health/player.maxHealth:0;
@@ -418,15 +424,19 @@ try{
           reason='unreachable-target';break;
         }}
     }
+    } // End non-paralyzed input decision.
     // Complete the first frame (regeneration and AI happen AFTER input),
     // then advance remaining frames until the next input opportunity.
     // For exact cadence, choose action-ms divisible by frame-ms.
     const finishFrame=(dt)=>{
-      const hpBeforeRegen=player.health;
+      const hpBeforeRegen=player.health;const poisonBefore=player.poisonRemainingMs;const paralysisBefore=player.paralysisRemainingMs;
       player.updateRegeneration(Math.min(dt,100));
       if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen',{deltaMs:dt,hpGained:player.health-hpBeforeRegen});}
+        if(player.health<hpBeforeRegen){const damage=hpBeforeRegen-player.health;damageTaken+=damage;depthDamage+=damage;event('status-damage',{kind:'poison',damage});}
+        if(poisonBefore>0&&player.poisonRemainingMs===0)event('status-expired',{kind:'poison'});
+        if(paralysisBefore>0&&player.paralysisRemainingMs===0)event('status-expired',{kind:'paralysis'});
       monsterClock+=dt;
-      if(monsterClock>=500){monsterClock%=500;const hpBeforeAI=player.health;event('ai-before',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});ai.update(monsters,player);if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}event('ai-boundary',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});}
+      if(monsterClock>=500){monsterClock%=500;const hpBeforeAI=player.health;const poisonBeforeAI=player.poisonRemainingMs;const paralysisBeforeAI=player.paralysisRemainingMs;event('ai-before',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});ai.update(monsters,player);if(player.poisonRemainingMs>poisonBeforeAI)event('status-applied',{kind:'poison',remainingMs:player.poisonRemainingMs});if(player.paralysisRemainingMs>paralysisBeforeAI)event('status-applied',{kind:'paralysis',remainingMs:player.paralysisRemainingMs});if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}event('ai-boundary',{frameIndex,rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});}
       event('frame-end',{dt,frameIndex,aiClockMs:monsterClock});
     };
     finishFrame(firstDt);
