@@ -5,7 +5,7 @@ This patch adds **only** validation tooling and npm scripts. No production gamep
 
 ## Files
 - `scripts/compare-simulation-baseline.cjs`: compares extracted simulator outputs, including streaming line-by-line `events.jsonl` comparison; fails on first mismatch with seed/run/depth/tick/kind when available. Compares config, summary, failure diagnostics and three CSV files. Does not load the 729 MiB event file into RAM.
-- `scripts/validate-all.cjs`: executes existing validation commands in separate child processes, captures logs and writes `simulation-results/validation-m226/report.json`.
+- `scripts/validate-all.cjs`: executes existing validation commands in separate child processes, captures logs and writes `simulation-results/validation/report.json`.
 - `package.json`: adds four npm scripts.
 
 ## Installation (PowerShell from project root)

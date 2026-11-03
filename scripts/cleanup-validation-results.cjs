@@ -18,19 +18,19 @@ const names=[
  'validation-s12345-n3'
 ];
 if(!fs.existsSync(results))process.exit(0);
-if(!fs.existsSync(results))process.exit(0);
-// A failed validation may have produced a ZIP explicitly requested by its
-// validator. Keep all artifacts on failure so the user can investigate.
-const reportPath=path.join(results,'validation-m226','report.json');
-if(fs.existsSync(reportPath)){
- try {
-  const report=JSON.parse(fs.readFileSync(reportPath,'utf8'));
+// Preserve all diagnostic artifacts if the latest report failed or cannot be read.
+// --preserve points to the orchestrator's actual report directory (supports --out).
+const reportDir=preserve||path.join(results,'validation');
+const reportFile=path.join(reportDir,'report.json');
+if(fs.existsSync(reportFile)){
+ try{
+  const report=JSON.parse(fs.readFileSync(reportFile,'utf8'));
   if(report.status!=='PASS'){
-   console.log('Validation cleanup: skipped because validation did not pass; diagnostic artifacts preserved.');
+   console.log('Validation cleanup skipped: validation did not pass.');
    process.exit(0);
   }
- } catch(error) {
-  console.warn('Validation cleanup: skipped because report could not be read:',error.message);
+ }catch(err){
+  console.warn('Validation cleanup skipped: unreadable report:',err.message);
   process.exit(0);
  }
 }
@@ -50,8 +50,7 @@ for(const entry of fs.readdirSync(results)){
  fs.rmSync(target,{recursive:true,force:true});count++;
 }
 // Keep report.json, and preserve per-check logs on failure for diagnosis.
-const defaultReport=path.join(results,'validation-m226');
-const reportFile=path.join(defaultReport,'report.json');
+const defaultReport=reportDir;
 if(fs.existsSync(reportFile)){
  try{
   const report=JSON.parse(fs.readFileSync(reportFile,'utf8'));

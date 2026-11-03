@@ -22,8 +22,8 @@ Move-IfSafe 'm2272-reproduction' $current
 Move-IfSafe 'm2272-comparison.json' $current
 
 # Existing baselines/ content is intentionally left untouched.
-# Keep the validation-m226/report.json file and remove successful-run logs only.
-$reportDir = Join-Path $results 'validation-m226'
+# Keep the validation/report.json file and remove successful-run logs only.
+$reportDir = Join-Path $results 'validation'
 $report = Join-Path $reportDir 'report.json'
 if (Test-Path -LiteralPath $report) {
     $data = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json

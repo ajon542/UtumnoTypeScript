@@ -34,7 +34,7 @@ for(const n of ['100','10']){
  if(!!a!==!!b){console.error('Both --baseline-'+n+' and --candidate-'+n+' are required');process.exit(2)}
  if(a&&b)tasks.push(['baseline-'+n,'node',['scripts/compare-simulation-baseline.cjs','--baseline',a,'--candidate',b]]);
 }
-const reportDir=path.resolve(get('out')||path.join(root,'simulation-results','validation-m226'));
+const reportDir=path.resolve(get('out')||path.join(root,'simulation-results','validation'));
 const cleanupScript=path.join(__dirname,'cleanup-validation-results.cjs');
 fs.mkdirSync(reportDir,{recursive:true});
 const report={tool:'Utumno M2.26 validation orchestrator',mode,startedAt:new Date().toISOString(),coverage:'Scoped validation only; does not certify full browser/headless parity',checks:[]};
@@ -54,7 +54,7 @@ report.finishedAt=new Date().toISOString();report.status=failed?'FAIL':'PASS';
 report.passed=report.checks.filter(x=>x.status==='PASS').length;report.failed=report.checks.length-report.passed;
 fs.writeFileSync(path.join(reportDir,'report.json'),JSON.stringify(report,null,2)+'\n');
 console.log(`\n${report.status}: ${report.passed}/${report.checks.length} checks; report: ${path.join(reportDir,'report.json')}`);
-// Cleanup runs after report persistence, including when a check failed.
+// Cleanup runs after report persistence; failed validations preserve diagnostics.
 // The cleanup helper never touches baselines/, current/, or the report directory.
 if(fs.existsSync(cleanupScript)){
  const cleanup=cp.spawnSync(process.execPath,[cleanupScript,'--preserve',reportDir],{cwd:root,encoding:'utf8'});
