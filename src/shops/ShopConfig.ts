@@ -1,7 +1,11 @@
 import { WEARABLE_ARMOR_DEFINITIONS } from "../data/ArmorConfig";
-import { EquipmentSlot } from "../items/EquipmentSlot";
+import {
+    createWeaponItem, createWearableArmorItem, createConsumableItem,
+    findWeaponDefinition, findWearableArmorDefinition, findConsumableDefinition
+} from "../items/ItemFactory";
 
-import { Item, ItemType, ConsumableEffect } from "../items/Item";
+
+import { Item, ItemType } from "../items/Item";
 import { Shop } from "./Shop";
 import { TownShopType } from "../dungeon/TownGenerator";
 
@@ -18,15 +22,9 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
         name: "Weaponsmith",
         acceptedTypes: [ItemType.Weapon],
         inventory: [
-            new Item("Iron Sword", ItemType.Weapon, {
-                damage: { count: 1, sides: 8, bonus: 0 }
-            }),
-            new Item("Steel Sword", ItemType.Weapon, {
-                damage: { count: 2, sides: 6, bonus: 0 }
-            }),
-            new Item("Mithril Sword", ItemType.Weapon, {
-                damage: { count: 2, sides: 8, bonus: 2 }
-            })
+            createWeaponItem(findWeaponDefinition("Iron Sword"), { count: 1, sides: 8, bonus: 0 }),
+            createWeaponItem(findWeaponDefinition("Steel Sword"), { count: 2, sides: 6, bonus: 0 }),
+            createWeaponItem(findWeaponDefinition("Mithril Sword"), { count: 2, sides: 8, bonus: 2 })
         ]
     },
     {
@@ -35,11 +33,7 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
         acceptedTypes: [ItemType.Armor],
         inventory: WEARABLE_ARMOR_DEFINITIONS
             .filter(definition => definition.minDepth <= 10 && definition.maxDepth >= 1)
-            .map(definition => new Item(definition.name, ItemType.Armor, {
-                equipmentSlot: definition.slot,
-                defense: definition.defense,
-                baseValue: definition.basePrice
-            }))
+            .map(createWearableArmorItem)
     },
     {
         type: TownShopType.GeneralStore,
@@ -50,13 +44,8 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
             ItemType.Consumable
         ],
         inventory: [
-            new Item("Rusty Sword", ItemType.Weapon, {
-                damage: { count: 1, sides: 4, bonus: 0 }
-            }),
-            new Item("Ragged Tunic", ItemType.Armor, {
-                equipmentSlot: EquipmentSlot.Chest,
-                defense: 1, baseValue: 5
-            })
+            createWeaponItem(findWeaponDefinition("Rusty Sword"), { count: 1, sides: 4, bonus: 0 }),
+            createWearableArmorItem(findWearableArmorDefinition("Ragged Tunic"))
         ]
     },
     {
@@ -64,38 +53,8 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
         name: "Alchemist",
         acceptedTypes: [ItemType.Consumable],
         inventory: [
-            new Item("Health Potion", ItemType.Consumable, {
-                effect: ConsumableEffect.Heal,
-                strength: 25,
-                baseValue: 250
-            }),
-            new Item("Health Potion", ItemType.Consumable, {
-                effect: ConsumableEffect.Heal,
-                strength: 25,
-                baseValue: 250
-            }),
-            new Item("Health Potion", ItemType.Consumable, {
-                effect: ConsumableEffect.Heal,
-                strength: 25,
-                baseValue: 250
-            }),
-            new Item("Health Potion", ItemType.Consumable, {
-                effect: ConsumableEffect.Heal,
-                strength: 25,
-                baseValue: 250
-            }),
-            new Item("Town Portal Scroll", ItemType.Consumable, {
-                effect: ConsumableEffect.TownPortal,
-                baseValue: 100
-            }),
-            new Item("Town Portal Scroll", ItemType.Consumable, {
-                effect: ConsumableEffect.TownPortal,
-                baseValue: 100
-            }),
-            new Item("Town Portal Scroll", ItemType.Consumable, {
-                effect: ConsumableEffect.TownPortal,
-                baseValue: 100
-            })
+            ...Array.from({ length: 4 }, () => createConsumableItem(findConsumableDefinition("Health Potion"))),
+            ...Array.from({ length: 3 }, () => createConsumableItem(findConsumableDefinition("Town Portal Scroll")))
         ]
     }
 ];

@@ -1,0 +1,58 @@
+import { DiceRoll } from "../core/DiceRoll";
+import { Item, ItemType, ConsumableEffect } from "./Item";
+import { WeaponDefinition, WEAPON_DEFINITIONS } from "../data/WeaponConfig";
+import { WearableArmorDefinition, WEARABLE_ARMOR_DEFINITIONS } from "../data/ArmorConfig";
+
+/**
+ * Single construction path for generated and shop-stock equipment.
+ * This module never consumes RNG; callers select definitions and dice first.
+ */
+export function createWeaponItem(definition: WeaponDefinition, damage: DiceRoll): Item {
+    return new Item(definition.name, ItemType.Weapon, { damage: { ...damage } });
+}
+
+export function createWearableArmorItem(definition: WearableArmorDefinition): Item {
+    return new Item(definition.name, ItemType.Armor, {
+        equipmentSlot: definition.slot,
+        defense: definition.defense,
+        baseValue: definition.basePrice
+    });
+}
+
+export interface ConsumableDefinition {
+    readonly name: string;
+    readonly effect: ConsumableEffect;
+    readonly strength?: number;
+    readonly baseValue: number;
+}
+
+export const CONSUMABLE_DEFINITIONS: readonly ConsumableDefinition[] = [
+    { name: "Health Potion", effect: ConsumableEffect.Heal, strength: 25, baseValue: 250 },
+    { name: "Town Portal Scroll", effect: ConsumableEffect.TownPortal, baseValue: 100 }
+];
+
+export function createConsumableItem(definition: ConsumableDefinition): Item {
+    return new Item(definition.name, ItemType.Consumable, {
+        effect: definition.effect,
+        strength: definition.strength,
+        baseValue: definition.baseValue
+    });
+}
+
+export function findWeaponDefinition(name: string): WeaponDefinition {
+    const definition = WEAPON_DEFINITIONS.find(entry => entry.name === name);
+    if (!definition) throw new Error(`Unknown weapon definition: ${name}`);
+    return definition;
+}
+
+export function findWearableArmorDefinition(name: string): WearableArmorDefinition {
+    const definition = WEARABLE_ARMOR_DEFINITIONS.find(entry => entry.name === name);
+    if (!definition) throw new Error(`Unknown wearable armor definition: ${name}`);
+    return definition;
+}
+
+export function findConsumableDefinition(name: string): ConsumableDefinition {
+    const definition = CONSUMABLE_DEFINITIONS.find(entry => entry.name === name);
+    if (!definition) throw new Error(`Unknown consumable definition: ${name}`);
+    return definition;
+}
