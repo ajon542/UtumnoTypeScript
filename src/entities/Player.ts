@@ -29,13 +29,27 @@ export class Player extends Entity {
     /** Real-time status durations in milliseconds; only applied by original-mode attacks. */
     public poisonRemainingMs = 0;
     public paralysisRemainingMs = 0;
+    /** Brief recovery protection so a stationary gazer cannot permanently lock controls. */
+    public paralysisRecoveryMs = 0;
     private poisonTickMs = 0;
     public get isParalyzed(): boolean { return this.paralysisRemainingMs > 0; }
     public applyMonsterStatus(effect: "POISON" | "PARALYZE"): void {
         if (this.isDead) return;
+        const previous = effect === "POISON" ? this.poisonRemainingMs : this.paralysisRemainingMs;
         if (effect === "POISON") this.poisonRemainingMs = Math.max(this.poisonRemainingMs, 6000);
-        else this.paralysisRemainingMs = Math.max(this.paralysisRemainingMs, 1200);
-        console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][APPLY] ${effect} | Poison ${this.poisonRemainingMs}ms | Paralysis ${this.paralysisRemainingMs}ms | HP ${this.health}/${this.maxHealth}`);
+        else {
+            // Repeated gazes cannot extend an active paralysis or immediately
+            // reapply it during the recovery window. The status clock is shared
+            // by the browser and headless simulation.
+            if (this.paralysisRemainingMs > 0 || this.paralysisRecoveryMs > 0) {
+                console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][RESIST] PARALYZE | Active ${Math.round(this.paralysisRemainingMs)}ms | Recovery ${Math.round(this.paralysisRecoveryMs)}ms`);
+                return;
+            }
+            this.paralysisRemainingMs = 1200;
+        }
+        const remaining = effect === "POISON" ? this.poisonRemainingMs : this.paralysisRemainingMs;
+        const event = previous > 0 ? "REFRESH" : "APPLY";
+        console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][${event}] ${effect} | Previous ${previous}ms | Remaining ${remaining}ms | HP ${this.health}/${this.maxHealth}`);
     }
     /** Shared browser/headless status clock. Status damage bypasses armour. */
     public updateMonsterStatuses(deltaMs: number): void {
@@ -53,7 +67,15 @@ export class Player extends Entity {
                 console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][POISON_TICK] HP ${this.health}/${this.maxHealth}`);
             }
         } else this.poisonTickMs = 0;
-        this.paralysisRemainingMs = Math.max(0, this.paralysisRemainingMs - dt);
+        // Recovery begins exactly when paralysis ends, even if dt crosses
+        // the boundary; account for elapsed time after that boundary.
+        const paralysisBefore = this.paralysisRemainingMs;
+        this.paralysisRemainingMs = Math.max(0, paralysisBefore - dt);
+        if (paralysisBefore > 0 && this.paralysisRemainingMs === 0) {
+            this.paralysisRecoveryMs = Math.max(0, 1500 - Math.max(0, dt - paralysisBefore));
+        } else if (paralysisBefore === 0) {
+            this.paralysisRecoveryMs = Math.max(0, this.paralysisRecoveryMs - dt);
+        }
         if (wasPoisoned && this.poisonRemainingMs === 0) console.log("[UTUMNO][BALANCE][PLAYER][STATUS][END] POISON");
         if (wasParalyzed && this.paralysisRemainingMs === 0) console.log("[UTUMNO][BALANCE][PLAYER][STATUS][END] PARALYZE");
     }
