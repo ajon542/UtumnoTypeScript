@@ -44,6 +44,38 @@ export function rollPlayerHit(level: number, weaponToHit: number, armorToHit: nu
     return Math.floor(random() * chance) >= Math.floor(monsterAC * 3 / 4);
 }
 
+/** AngbandPlus melee1.cpp monster blow power table (effect, not method). */
+export const ORIGINAL_BLOW_POWER: Readonly<Record<string, number>> = {
+    HURT: 60, POISON: 5, UN_BONUS: 20, UN_POWER: 15,
+    EAT_GOLD: 5, EAT_ITEM: 5, EAT_FOOD: 5, EAT_LITE: 5,
+    ACID: 0, ELEC: 10, FIRE: 10, COLD: 10,
+    BLIND: 2, CONFUSE: 10, TERRIFY: 10, PARALYZE: 2,
+    LOSE_STR: 0, LOSE_DEX: 0, LOSE_CON: 0, LOSE_INT: 0,
+    LOSE_WIS: 0, LOSE_CHR: 0, LOSE_ALL: 2,
+    SHATTER: 60, EXP_10: 5, EXP_20: 5, EXP_40: 5, EXP_80: 5
+};
+
+/** Reference cmd1.cpp:test_hit, shared with player attacks. */
+export function rollOriginalHit(quality: number, armorClass: number, random: () => number = Math.random): boolean {
+    const percentile = Math.floor(random() * 100);
+    if (percentile < 10) return percentile < 5;
+    if (quality <= 0) return false;
+    return Math.floor(random() * quality) >= Math.floor(armorClass * 3 / 4);
+}
+
+export function originalMonsterAttackQuality(effect: string, monsterLevel: number, stunned = false): number {
+    const power = ORIGINAL_BLOW_POWER[effect];
+    if (power === undefined) throw new Error(`Unsupported original monster blow effect: ${effect}`);
+    return power + Math.max(1, Math.floor(monsterLevel)) * 3 - (stunned ? 50 : 0);
+}
+
+/** Reference melee1.cpp:RBE_HURT only. Other blow effects do not receive this reduction. */
+export function originalHurtDamage(raw: number, armorClass: number): number {
+    const damage = Math.max(0, Math.floor(raw));
+    const ac = Math.max(0, Math.min(150, Math.floor(armorClass)));
+    return damage - Math.floor(damage * ac / 250);
+}
+
 export function monsterHitChance(depth: number, playerDefense: number): number {
     return Math.max(0.15, Math.min(0.90, 0.72 + depth * 0.012 - playerDefense * 0.008));
 }

@@ -81,10 +81,10 @@ export class Player extends Entity {
         this.health = this.maxHealth;
     }
 
-    public takeDamage(amount: number): void {
+    public takeDamage(amount: number, alreadyReduced = false): void {
         const healthBefore = this.health;
         const damageReduction = ARMOR_DAMAGE_REDUCTION_SCALE / (ARMOR_DAMAGE_REDUCTION_SCALE + this.defensePower);
-        const damage = Math.max(1, Math.round(amount * damageReduction));
+        const damage = alreadyReduced ? Math.max(0, Math.floor(amount)) : Math.max(1, Math.round(amount * damageReduction));
 
         this.health = Math.max(0, this.health - damage);
         this.regenerationTimer = 0;
