@@ -32,6 +32,7 @@ const detail=num('detailed-runs',3,0,1000);
 const targetSeeds=args['target-seeds']?args['target-seeds'].split(',').map(v=>Number(v.trim())):null;
 if(targetSeeds&&(!targetSeeds.length||targetSeeds.some(v=>!Number.isSafeInteger(v)||v<0||v>4294967295)||new Set(targetSeeds).size!==targetSeeds.length))throw Error('Invalid --target-seeds: unique comma-separated unsigned integers required');
 const failureTailEvents=num('failure-tail-events',600,0,10000);
+const snapshotEvery=num('snapshot-every',100,1,1000000);
 
 const recoverBelow=num('recover-below',60,1,99),resumeAt=num('resume-at',90,recoverBelow+1,100),clearTarget=num('clear-target',80,1,100);
 const recoveryThreatRadius=num('recovery-threat-radius',2,1,20),retreatSearchRadius=num('retreat-search-radius',6,2,15);
@@ -57,7 +58,7 @@ const equipmentSnapshot=player=>({
   inventoryCount:player.inventory.length
 });
 const sameItemStats=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const rows=[],depthRows=[],events=[],behaviorRows=[],navigationFailures=[],failureInvestigations=[];const originalRandom=Math.random,originalLog=console.log;
+const rows=[],depthRows=[],events=[],behaviorRows=[],navigationFailures=[],failureInvestigations=[],progressRows=[],activityRows=[],deathRows=[];const originalRandom=Math.random,originalLog=console.log;
 // Progress is written to stderr so stdout remains machine-readable JSON.
 const progressWidth=28;
 const progressScale=Math.max(1,Math.min(100,Number(process.env.UTUMNO_PROGRESS_SCALE)||100));
@@ -84,6 +85,17 @@ try{
   const noRender={add(){},remove(){},clear(){},updateVisibility(){}};
   const ground=new GroundItemSystem(noRender),combat=new PlayerCombatSystem(ground),chests=new TreasureChestSystem(noRender);
   let totalTicks=0,totalElapsedMs=0,kills=0,damageTaken=0,healed=0,items=0,attacks=0,monsterAttacks=0,depthReached=0,reason='max-depth',stuck=0;
+  let lastHarm=null;const actionCounts={};let lastSnapshotTick=-1;
+  const progressSnapshot=(phase,force=false)=>{
+    if(!force && (totalTicks===lastSnapshotTick || totalTicks%snapshotEvery!==0))return;
+    lastSnapshotTick=totalTicks;
+    progressRows.push({run,seed:runSeed,tick:totalTicks,elapsedMs:totalElapsedMs,depth:depthReached,phase,
+      x:player.x,y:player.y,level:player.level,xp:player.experience,xpToNextLevel:player.experienceToNextLevel,
+      hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,gold:player.gold,
+      kills,items,damageTaken,healed,attacks,monsterAttacks,
+      poisonRemainingMs:player.poisonRemainingMs,paralysisRemainingMs:player.paralysisRemainingMs,
+      weapon:player.equippedWeapon?.name||'Unarmed',...equipmentSnapshot(player)});
+  };
   let depthClockStartMs=0;
   // Production Game.monsterUpdateTimer survives ordinary depth transitions.
   // Reset only when starting a new independent simulation run.
@@ -128,7 +140,12 @@ try{
         recoveryAudit.retreatAtRecoveryStart=recoveryAudit.retreatActions;
       }
     }
-    if(kind==='bot-decision')lastDecision={depth:depthReached,tick:totalTicks,...extra};
+    if(kind==='bot-decision'){
+      lastDecision={depth:depthReached,tick:totalTicks,...extra};
+      const activity=extra.reason||extra.action||'unknown';actionCounts[activity]=(actionCounts[activity]||0)+1;
+      progressSnapshot('interval');
+    }
+    if(kind==='damage' || kind==='status-damage')lastHarm={tick:totalTicks,depth:depthReached,kind,damage:extra.damage??0,effect:extra.kind||null};
     // Bounded diagnostic ring: captures the final sequence for every targeted run,
     // including seeds excluded from --detailed-runs.
     if(failureTailEvents>0){
@@ -177,7 +194,7 @@ try{
      for(const m of monsters)m.health=0;
      if(exitPositions.length){player.x=exitPositions[0].x;player.y=exitPositions[0].y;}
    }
-   event('depth-enter',{monsters:monsters.length,x:player.x,y:player.y,aiClockMs:monsterClock});stateCheckpoint('depth-enter');
+   progressSnapshot('depth-enter',true);event('depth-enter',{monsters:monsters.length,x:player.x,y:player.y,aiClockMs:monsterClock});stateCheckpoint('depth-enter');
    while(!player.isDead&&depthTicks<maxTicks){
     totalTicks++;depthTicks++;const beforeHp=player.health;
     // Production Game.updateRealtime: combat cooldown is advanced BEFORE input.
@@ -456,6 +473,7 @@ try{
    if(retreatMode)closeRetreat('depth-ended',monsters.filter(m=>!m.isDead).length?Math.min(...monsters.filter(m=>!m.isDead).map(m=>dist(m,player))):Infinity,player.maxHealth?100*player.health/player.maxHealth:0);
    behaviorRows.push({run,seed:runSeed,depth,initialMonsters,killed:depthKills,clearPercent:initialMonsters?Number((100*depthKills/initialMonsters).toFixed(2)):100,recoveryStarts,recoveryWaits,recoveryInterruptions,recoveryThreatInterruptions,recoveryHpGained,recoveryMaxEpisodeTicks,retreatSteps,retreatStarts,retreatFailures,retreatSuccesses,retreatGoalReuses,retreatGoalSwitches,retreatGoalInvalidations,retreatSafeEscapes,retreatRecoveredWithoutEscape,retreatUnresolved,retreatNoRouteDecisions,retreatDistanceGains,retreatDistanceLosses,retreatDistanceUnchanged,...Object.fromEntries(Object.entries(recoveryAudit).filter(([k])=>!(['lastAction','retreatAtRecoveryStart'].includes(k)))),forcedLowHpFights,lowHpEngagements,exitChosen,unreachableNoGoals,unreachableNoPaths,unreachableExitGoals,unreachableMonsterGoals,blockerApproaches,blockerAttacks,blockerNoRoute,depthTicks,depthOutcome:reason});
    recoveryAudit=null;
+   progressSnapshot('depth-exit',true);
    depthRows.push({run,seed:runSeed,depth,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills:depthKills,damage:depthDamage,ticks:depthTicks,elapsedMs:depthElapsedMs,monsters:monsters.length,...equipmentSnapshot(player)});
    stateCheckpoint('depth-exit');event('depth-exit',{kills:depthKills,ticks:depthTicks,reason,descended,aiClockMs:monsterClock});
    if(player.isDead){reason='death';break;}
@@ -469,6 +487,12 @@ try{
       totals:{ticks:totalTicks,kills,items,damageTaken,healed,attacks,monsterAttacks},
       lastDecision,finalEvents:eventTail.slice()});
   }
+  progressSnapshot('run-end',true);
+  for(const [activity,count] of Object.entries(actionCounts))activityRows.push({run,seed:runSeed,activity,count});
+  if(player.isDead)deathRows.push({run,seed:runSeed,tick:totalTicks,depth:depthReached,level:player.level,
+    lastHarmKind:lastHarm?.kind||'unknown',lastHarmEffect:lastHarm?.effect||'',
+    lastHarmTick:lastHarm?.tick??'',lastHarmDamage:lastHarm?.damage??'',
+    attribution:'last observed damage category; killing monster not established'});
   rows.push({run,seed:runSeed,strategy,depthReached,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills,items,gold:player.gold,damageTaken,healed,attacks,monsterAttacks,ticks:totalTicks,elapsedMs:totalElapsedMs,outcome:reason,...equipmentSnapshot(player)});
   showProgress(run+1,runCount);
  }
@@ -528,6 +552,9 @@ fs.writeFileSync(path.join(out,'failure-analysis.json'),JSON.stringify(failureAn
 fs.writeFileSync(path.join(out,'failure-investigations.json'),JSON.stringify(failureInvestigations,null,2)+'\n');
 fs.writeFileSync(path.join(out,'navigation-failures.json'),JSON.stringify(navigationFailures,null,2)+'\n');
 fs.writeFileSync(path.join(out,'behavior.csv'),csv(behaviorRows));
+fs.writeFileSync(path.join(out,'player-snapshots.csv'),csv(progressRows));
+fs.writeFileSync(path.join(out,'activity-counts.csv'),csv(activityRows));
+fs.writeFileSync(path.join(out,'death-context.csv'),csv(deathRows));
 fs.writeFileSync(path.join(out,'runs.csv'),csv(rows));fs.writeFileSync(path.join(out,'depths.csv'),csv(depthRows));
 const eventFile = fs.openSync(path.join(out, 'events.jsonl'), 'w');
 try {
@@ -537,7 +564,7 @@ try {
 } finally {
   fs.closeSync(eventFile);
 }
-const config={mode:'headless-dungeon-bot-v2-partial-parity',runs:runCount,targetSeeds,failureTailEvents,maxDepth,seed,maxTicks,strategy,recoverBelow,resumeAt,clearTarget,recoveryThreatRadius,retreatSearchRadius,detailedRuns:detail,scenario,actionMs,frameMs,framePattern,notes:['M2.25.13 BOT: retain a previously selected safe retreat destination while reachable and competitive; invalidate on occupancy, path failure or insufficient safety; diagnostics count goal reuse and switches. No production gameplay changes.','M2.25.12 DIAGNOSTICS: retreat-route-audit records top ranked visited retreat goals and first steps; failure-analysis.json adds reversals, repeated positions and final route choices. No bot or game changes.','M2.25.11 DIAGNOSTICS: failure-analysis.json summarizes action distribution, recovery, damage, checkpoint progress and movement reversals within bounded failure event tails. No bot or gameplay logic changes.','M2.25.10: when no previously visited retreat route increases distance, consider adjacent unvisited walkable and unoccupied tiles that increase distance; prefer visited routes and keep recovery thresholds unchanged. This changes bot decisions only, not gameplay.','M2.25.9 DIAGNOSTICS: tactical-audit records adjacent tile options, current monsters, HP and equipment during threatened recovery; progress-audit records 100-tick progress checkpoints. Both are observation-only. M2.25.8 DIAGNOSTICS: --target-seeds selects absolute seeds without changing the RNG stream for each run; failure-investigations.json captures bounded final events for each non-max-depth outcome. --failure-tail-events controls event history. Bot decisions and production gameplay are unchanged.','Uses production MovementSystem, PlayerCombatSystem, GroundItemSystem and TreasureChestSystem with headless render adapters.','Combat kills now grant XP and ground loot through the same production path.','Player moves use MovementSystem; chests are opened when encountered; ground loot is collected on entry.','Uses frame-first input at the first frame (default 50ms), then every 150ms; 500ms AI accumulator and production cooldown-before-input ordering. Supports repeatable variable frame sequences; browser ticker integration remains unverified.','Stair interaction uses the production stairAtEntrance rule; the full Game.loadLevel transition remains unverified.','Health-aware recovery persists until resume HP, including after forced fights. Uses visited-tile retreat when a nearby threat is present. No artificial recovery timeout or cooldown. Production AI and regeneration remain active during waits. Descends after approximate clear target if reachable.','NOT CERTIFIED: exploration pathfinding can choose unrealistic targets; retreat considers all spawned monsters and visited tiles, not true line-of-sight. Retreat does not guarantee escape or avoid all future threats.','M2.25.4 AUDIT ONLY: retreatSafeEscapes requires threat distance > recovery-threat-radius; retreatRecoveredWithoutEscape means recovery ended before verified safety; retreatUnresolved means depth ended with retreat active. retreatSuccesses is the legacy heuristic and is NOT a verified escape. retreatFailures counts forced defensive decisions, not failed retreat episodes. Distances are Manhattan measurements against all living monsters, not line-of-sight, and do not prove sustained safety.', 'M2.25.5 AUDIT ONLY: hpRegenRetreat/hpRegenWait measure actual production regeneration during frames after the last retreat/wait decision; damageDuringRetreat/damageDuringWait similarly attribute monster damage. recoveryCompletedWithRetreat counts recovery objectives that reached the resume threshold after at least one retreat action. Attribution is to the last bot action, not proof of safety or monster disengagement. No bot decision rules changed.', 'M2.25.7: when monster occupancy blocks stair paths, seek a reachable adjacent attack position on an otherwise walkable route. Production combat handles the blocker. Counts blockerApproaches, blockerAttacks, blockerNoRoute. No gameplay code changed.', 'M2.25.6: navigation-failures.json captures every terminal unreachable-target failure regardless of --detailed-runs, with full walkability map, player/monster/exit positions, and flood-fill reachability with/without monster blocking. Diagnostic only; no bot/gameplay decisions changed.']};
+const config={mode:'headless-dungeon-bot-v2-partial-parity',runs:runCount,targetSeeds,failureTailEvents,maxDepth,seed,maxTicks,strategy,recoverBelow,resumeAt,clearTarget,recoveryThreatRadius,retreatSearchRadius,detailedRuns:detail,snapshotEvery,scenario,actionMs,frameMs,framePattern,notes:['M2.39.4: periodic player snapshots and aggregated activity/death-context CSVs are observational only; death attribution is not a verified killing monster.','M2.25.13 BOT: retain a previously selected safe retreat destination while reachable and competitive; invalidate on occupancy, path failure or insufficient safety; diagnostics count goal reuse and switches. No production gameplay changes.','M2.25.12 DIAGNOSTICS: retreat-route-audit records top ranked visited retreat goals and first steps; failure-analysis.json adds reversals, repeated positions and final route choices. No bot or game changes.','M2.25.11 DIAGNOSTICS: failure-analysis.json summarizes action distribution, recovery, damage, checkpoint progress and movement reversals within bounded failure event tails. No bot or gameplay logic changes.','M2.25.10: when no previously visited retreat route increases distance, consider adjacent unvisited walkable and unoccupied tiles that increase distance; prefer visited routes and keep recovery thresholds unchanged. This changes bot decisions only, not gameplay.','M2.25.9 DIAGNOSTICS: tactical-audit records adjacent tile options, current monsters, HP and equipment during threatened recovery; progress-audit records 100-tick progress checkpoints. Both are observation-only. M2.25.8 DIAGNOSTICS: --target-seeds selects absolute seeds without changing the RNG stream for each run; failure-investigations.json captures bounded final events for each non-max-depth outcome. --failure-tail-events controls event history. Bot decisions and production gameplay are unchanged.','Uses production MovementSystem, PlayerCombatSystem, GroundItemSystem and TreasureChestSystem with headless render adapters.','Combat kills now grant XP and ground loot through the same production path.','Player moves use MovementSystem; chests are opened when encountered; ground loot is collected on entry.','Uses frame-first input at the first frame (default 50ms), then every 150ms; 500ms AI accumulator and production cooldown-before-input ordering. Supports repeatable variable frame sequences; browser ticker integration remains unverified.','Stair interaction uses the production stairAtEntrance rule; the full Game.loadLevel transition remains unverified.','Health-aware recovery persists until resume HP, including after forced fights. Uses visited-tile retreat when a nearby threat is present. No artificial recovery timeout or cooldown. Production AI and regeneration remain active during waits. Descends after approximate clear target if reachable.','NOT CERTIFIED: exploration pathfinding can choose unrealistic targets; retreat considers all spawned monsters and visited tiles, not true line-of-sight. Retreat does not guarantee escape or avoid all future threats.','M2.25.4 AUDIT ONLY: retreatSafeEscapes requires threat distance > recovery-threat-radius; retreatRecoveredWithoutEscape means recovery ended before verified safety; retreatUnresolved means depth ended with retreat active. retreatSuccesses is the legacy heuristic and is NOT a verified escape. retreatFailures counts forced defensive decisions, not failed retreat episodes. Distances are Manhattan measurements against all living monsters, not line-of-sight, and do not prove sustained safety.', 'M2.25.5 AUDIT ONLY: hpRegenRetreat/hpRegenWait measure actual production regeneration during frames after the last retreat/wait decision; damageDuringRetreat/damageDuringWait similarly attribute monster damage. recoveryCompletedWithRetreat counts recovery objectives that reached the resume threshold after at least one retreat action. Attribution is to the last bot action, not proof of safety or monster disengagement. No bot decision rules changed.', 'M2.25.7: when monster occupancy blocks stair paths, seek a reachable adjacent attack position on an otherwise walkable route. Production combat handles the blocker. Counts blockerApproaches, blockerAttacks, blockerNoRoute. No gameplay code changed.', 'M2.25.6: navigation-failures.json captures every terminal unreachable-target failure regardless of --detailed-runs, with full walkability map, player/monster/exit positions, and flood-fill reachability with/without monster blocking. Diagnostic only; no bot/gameplay decisions changed.']};
 const avg=k=>rows.reduce((s,r)=>s+r[k],0)/rows.length;
 const outcomes={};for(const r of rows)outcomes[r.outcome]=(outcomes[r.outcome]||0)+1;
 const summary={configuration:config,results:{averageDepth:avg('depthReached'),averageLevel:avg('level'),averageKills:avg('kills'),averageDamageTaken:avg('damageTaken'),averageHealing:avg('healed'),outcomes,elapsedSeconds:Math.round((Date.now()-start)/1000)}};
