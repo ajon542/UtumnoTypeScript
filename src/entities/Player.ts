@@ -32,9 +32,35 @@ export class Player extends Entity {
     /** Brief recovery protection so a stationary gazer cannot permanently lock controls. */
     public paralysisRecoveryMs = 0;
     private poisonTickMs = 0;
+    /** Original-style status defenses. No equipment currently grants these flags;
+     * the equipment-property integration is a separate milestone. */
+    public statusDefenses = { freeAction: false, poisonResistance: false, poisonOpposition: false, savingThrowPercent: 0 };
+    private statusRoll: () => number = Math.random;
+    /** Injectable for deterministic browser/headless regression tests. */
+    public setStatusRandomSource(random: () => number): void { this.statusRoll = random; }
+    private resistsStatus(effect: "POISON" | "PARALYZE"): boolean {
+        const defenses = this.statusDefenses;
+        if (effect === "POISON" && (defenses.poisonResistance || defenses.poisonOpposition)) {
+            console.log("[UTUMNO][BALANCE][PLAYER][STATUS][RESIST] POISON | Reason resistance");
+            return true;
+        }
+        if (effect === "PARALYZE") {
+            if (defenses.freeAction) {
+                console.log("[UTUMNO][BALANCE][PLAYER][STATUS][RESIST] PARALYZE | Reason Free Action");
+                return true;
+            }
+            // AngbandPlus melee1.cpp: percent(SKILL_SAV) after Free Action.
+            const chance = Math.max(0, Math.min(100, defenses.savingThrowPercent));
+            if (this.statusRoll() * 100 < chance) {
+                console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][RESIST] PARALYZE | Reason saving throw | Chance ${chance}%`);
+                return true;
+            }
+        }
+        return false;
+    }
     public get isParalyzed(): boolean { return this.paralysisRemainingMs > 0; }
     public applyMonsterStatus(effect: "POISON" | "PARALYZE"): void {
-        if (this.isDead) return;
+        if (this.isDead || this.resistsStatus(effect)) return;
         const previous = effect === "POISON" ? this.poisonRemainingMs : this.paralysisRemainingMs;
         if (effect === "POISON") this.poisonRemainingMs = Math.max(this.poisonRemainingMs, 6000);
         else {
