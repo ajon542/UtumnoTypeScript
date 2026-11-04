@@ -6,8 +6,42 @@ export function clampChance(value: number): number {
     return Math.max(0.10, Math.min(0.95, value));
 }
 
-export function playerHitChance(level: number, weaponToHit: number, armorToHit: number, monsterAC: number): number {
-    return clampChance(0.70 + level * 0.012 + (weaponToHit + armorToHit) * 0.035 - monsterAC * 0.012);
+/** AngbandPlus 6f7afcf: tables.cpp (Human + Warrior), xtra1.cpp and cmd1.cpp:test_hit.
+ * Level-1 skill = 70 + floor(45 / 10) = 74. Bonuses count three points each.
+ * This models the base Human Warrior skill; stat-dependent to-hit modifiers
+ * are not represented by the current player model and are a separate fidelity task.
+ */
+export function warriorMeleeSkill(level: number): number {
+    return 70 + Math.floor(45 * Math.max(1, Math.floor(level)) / 10);
+}
+
+export function meleeAttackQuality(level: number, weaponToHit: number, armorToHit: number): number {
+    return warriorMeleeSkill(level) + 3 * (weaponToHit + armorToHit);
+}
+
+/** Exact discrete probability of cmd1.cpp:test_hit for a visible target.
+ * First percentile roll auto-hits on 0..4 and auto-misses on 5..9.
+ * Remaining 90% rolls compare rand_int(chance) against floor(AC*3/4).
+ */
+export function playerHitChance(level: number, weaponToHit: number, armorToHit: number, monsterAC: number, visible = true): number {
+    let chance = meleeAttackQuality(level, weaponToHit, armorToHit);
+    if (chance <= 0) return 0.05;
+    if (!visible) chance = Math.floor((chance + 1) / 2);
+    const threshold = Math.floor(Math.max(0, monsterAC) * 3 / 4);
+    const successful = Math.max(0, chance - threshold);
+    return 0.05 + 0.90 * successful / chance;
+}
+
+/** Execute the two independent rolls of the original test_hit, not a
+ * single probability roll. This also preserves deterministic RNG sequencing.
+ */
+export function rollPlayerHit(level: number, weaponToHit: number, armorToHit: number, monsterAC: number, visible = true, random: () => number = Math.random): boolean {
+    const percentile = Math.floor(random() * 100);
+    if (percentile < 10) return percentile < 5;
+    let chance = meleeAttackQuality(level, weaponToHit, armorToHit);
+    if (chance <= 0) return false;
+    if (!visible) chance = Math.floor((chance + 1) / 2);
+    return Math.floor(random() * chance) >= Math.floor(monsterAC * 3 / 4);
 }
 
 export function monsterHitChance(depth: number, playerDefense: number): number {

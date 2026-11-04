@@ -15,13 +15,14 @@ export class PlayerCombatSystem {
         this.attackCooldown = Math.max(0, this.attackCooldown - deltaMs);
     }
 
-    public attack(player: Player, monster: Monster, depth: number): boolean {
+    public attack(player: Player, monster: Monster, depth: number, onAttack?: () => void): boolean {
         if (this.attackCooldown > 0) return false;
         this.attackCooldown = isOriginalMonsterMode() ? (player.equippedWeapon?.attackIntervalMs ?? this.attackInterval) : this.attackInterval;
+        onAttack?.();
         const healthBefore = monster.health;
-        this.combatSystem.attack(player, monster);
+        const hit = this.combatSystem.attack(player, monster);
         const damage = healthBefore - monster.health;
-        console.log(`[BALANCE][MONSTER][DAMAGE] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${player.equippedWeapon?.name ?? "Unarmed"} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}`);
+        console.log(`[BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${player.equippedWeapon?.name ?? "Unarmed"} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}`);
         if (!monster.isDead) return false;
         console.log(`[BALANCE][MONSTER][KILL] Depth ${depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP ${monster.experienceReward}`);
         player.gainExperience(monster.experienceReward);

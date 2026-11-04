@@ -1,4 +1,4 @@
-import { expectedWeaponDamage, monsterHitChance, nonNegativeDamage, playerHitChance } from "../src/systems/OriginalCombatRules";
+import { expectedWeaponDamage, monsterHitChance, nonNegativeDamage, playerHitChance, rollPlayerHit, warriorMeleeSkill } from "../src/systems/OriginalCombatRules";
 import { CombatSystem } from "../src/systems/CombatSystem";
 import { Player } from "../src/entities/Player";
 import { Monster, MonsterType } from "../src/entities/Monster";
@@ -12,6 +12,17 @@ describe("M2.39 original combat consistency", () => {
         expect(playerHitChance(1, 0, 0, 20)).toBeLessThan(playerHitChance(1, 0, 0, 0));
         expect(monsterHitChance(1, 20)).toBeLessThan(monsterHitChance(1, 0));
         expect(playerHitChance(999, 100, 0, 0)).toBe(0.95);
+        expect(warriorMeleeSkill(1)).toBe(74);
+        expect(playerHitChance(1, 0, 0, 30)).toBeCloseTo(0.05 + 0.9 * (74 - 22) / 74, 10);
+        expect(playerHitChance(1, 0, 0, 30, false)).toBeCloseTo(0.05 + 0.9 * (37 - 22) / 37, 10);
+    });
+    test("reference automatic hit, miss and armour rolls", () => {
+        expect(rollPlayerHit(1, 0, 0, 999, true, () => 0)).toBe(true);
+        expect(rollPlayerHit(1, 0, 0, 0, true, () => 0.05)).toBe(false);
+        let rolls = [0.10, 0.0];
+        expect(rollPlayerHit(1, 0, 0, 30, true, () => rolls.shift()!)).toBe(false);
+        rolls = [0.10, 0.99];
+        expect(rollPlayerHit(1, 0, 0, 30, true, () => rolls.shift()!)).toBe(true);
     });
     test("poor weapons cannot heal monsters", () => {
         setOriginalMonsterMode(true);

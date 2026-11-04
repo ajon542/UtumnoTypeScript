@@ -52,7 +52,7 @@ try {
     Math.random = rng(runSeed);
     const player = new Player(0, 0);
     player.level = level;
-    player.maxHealth = config.PLAYER_BASE_HEALTH + (level - 1) * config.PLAYER_HEALTH_PER_LEVEL;
+    player.maxHealth = player.maxHealthAtLevel(Math.min(level, 50));
     player.health = player.maxHealth;
     if (defense) player.equippedArmor = new Item('Simulation armour', ItemType.Armor, {defense});
     if (weapon) player.equippedWeapon = new Item(weapon.name, ItemType.Weapon, {damage: weapon.damageOptions[0]});

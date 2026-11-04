@@ -15,6 +15,12 @@ describe("Player", () => {
         expect(player.experienceToNextLevel).toBe(10);
     });
 
+    test("starts with Human Warrior health", () => {
+        const player = new Player(0, 0);
+        expect(player.maxHealth).toBe(19);
+        expect(player.health).toBe(19);
+    });
+
     test("gains experience", () => {
         const player = new Player(0, 0);
 
@@ -46,14 +52,16 @@ describe("Player", () => {
     test("increases max health without healing on level up", () => {
         const player = new Player(0, 0);
 
+        const initialMaxHealth = player.maxHealth;
         player.takeDamage(5);
-
-        expect(player.health).toBe(5);
+        const healthBeforeLevel = player.health;
+        expect(healthBeforeLevel).toBe(initialMaxHealth - 5);
 
         player.gainExperience(10);
 
-        expect(player.maxHealth).toBe(12);
-        expect(player.health).toBe(5);
+        expect(player.maxHealth).toBeGreaterThan(initialMaxHealth);
+        expect(player.maxHealth).toBeLessThanOrEqual(initialMaxHealth + 19);
+        expect(player.health).toBe(healthBeforeLevel);
     });
 
     test("can gain multiple levels from one experience reward", () => {
@@ -63,7 +71,8 @@ describe("Player", () => {
 
         expect(player.level).toBe(3);
         expect(player.experience).toBe(5);
-        expect(player.maxHealth).toBe(14);
+        expect(player.maxHealth).toBeGreaterThan(19);
+        expect(player.maxHealth).toBeLessThanOrEqual(57);
     });
 
     test("can equip a weapon from inventory", () => {
@@ -107,7 +116,7 @@ describe("Player", () => {
         player.takeDamage(5);
         player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS);
 
-        expect(player.health).toBe(6);
+        expect(player.health).toBe(player.maxHealth - 4);
     });
 
     test("does not regenerate before the regeneration interval", () => {
@@ -116,7 +125,7 @@ describe("Player", () => {
         player.takeDamage(5);
         player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS - 1);
 
-        expect(player.health).toBe(5);
+        expect(player.health).toBe(player.maxHealth - 5);
     });
 
     test("taking damage resets regeneration progress", () => {
@@ -128,11 +137,11 @@ describe("Player", () => {
         player.takeDamage(1);
         player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS - 1);
 
-        expect(player.health).toBe(4);
+        expect(player.health).toBe(player.maxHealth - 6);
 
         player.updateRegeneration(1);
 
-        expect(player.health).toBe(5);
+        expect(player.health).toBe(player.maxHealth - 5);
     });
 
     test("does not regenerate above maximum health", () => {
@@ -182,7 +191,7 @@ describe("Player", () => {
         player.equipItem(armor);
         player.takeDamage(6);
 
-        expect(player.health).toBe(7);
+        expect(player.health).toBe(player.maxHealth - 3);
     });
 
     test("armor cannot reduce damage below one", () => {
@@ -195,7 +204,7 @@ describe("Player", () => {
         player.equipItem(armor);
         player.takeDamage(2);
 
-        expect(player.health).toBe(9);
+        expect(player.health).toBe(player.maxHealth - 1);
     });
 
     test("automatically equips first weapon", () => {

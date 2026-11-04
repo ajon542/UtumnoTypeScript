@@ -6,15 +6,16 @@ import {
     PLAYER_BASE_ATTACK,
     PLAYER_BASE_HEALTH,
     PLAYER_BASE_XP_REQUIREMENT,
-    PLAYER_HEALTH_PER_LEVEL,
     PLAYER_REGENERATION_INTERVAL_MS
 } from "../core/GameConfig";
+import { rollWarriorHitPoints } from "../systems/WarriorHitPoints";
 import { DiceSystem } from "../systems/DiceSystem";
 import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { weaponScore, armorScore } from "../systems/EquipmentEvaluation";
 
 export class Player extends Entity {
     public health: number;
+    private readonly hitPointProgression: readonly number[];
     public maxHealth = PLAYER_BASE_HEALTH;
 
     public level = 1;
@@ -75,6 +76,8 @@ export class Player extends Entity {
     ) {
         super(x, y);
 
+        this.hitPointProgression = rollWarriorHitPoints();
+        this.maxHealth = this.hitPointProgression[0];
         this.health = this.maxHealth;
     }
 
@@ -243,11 +246,17 @@ export class Player extends Entity {
         return ARMOR_SLOTS.reduce((total, slot) => total + (this.equippedArmorSlots[slot]?.defense ?? 0), 0);
     }
 
+    /** Pre-rolled Human Warrior maximum HP at a given level. */
+    public maxHealthAtLevel(level: number): number {
+        if (!Number.isSafeInteger(level) || level < 1 || level > this.hitPointProgression.length) throw new RangeError("Unsupported Warrior level");
+        return this.hitPointProgression[level - 1];
+    }
+
     private levelUp(): void {
         this.experience -= this.experienceToNextLevel;
 
         this.level++;
-        this.maxHealth += PLAYER_HEALTH_PER_LEVEL;
+        this.maxHealth = this.hitPointProgression[Math.min(this.level, this.hitPointProgression.length) - 1];
 
         console.log(
             `[BALANCE][PLAYER][LEVEL] Level ${this.level} | Max HP ${this.maxHealth} | XP to next ${this.experienceToNextLevel}`

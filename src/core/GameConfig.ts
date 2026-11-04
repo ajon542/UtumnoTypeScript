@@ -1,7 +1,8 @@
 export const TILE_SIZE = 16;
-export const PLAYER_BASE_HEALTH = 10;
+export const PLAYER_BASE_HEALTH = 19;
 export const PLAYER_STARTING_GOLD = 100;
 export const PLAYER_BASE_ATTACK = 1;
+/** Legacy compatibility only; actual level HP comes from WarriorHitPoints. */
 export const PLAYER_HEALTH_PER_LEVEL = 2;
 export const PLAYER_REGENERATION_INTERVAL = 12;
 export const PLAYER_BASE_XP_REQUIREMENT = 10;
