@@ -11,7 +11,7 @@ describe("M2.39 original combat consistency", () => {
     test("hit probabilities are bounded and armour helps", () => {
         expect(playerHitChance(1, 0, 0, 20)).toBeLessThan(playerHitChance(1, 0, 0, 0));
         expect(monsterHitChance(1, 20)).toBeLessThan(monsterHitChance(1, 0));
-        expect(playerHitChance(999, 100, 0, 0)).toBe(0.95);
+        expect(playerHitChance(999, 100, 0, 0)).toBeCloseTo(0.95, 12);
         expect(warriorMeleeSkill(1)).toBe(74);
         expect(playerHitChance(1, 0, 0, 30)).toBeCloseTo(0.05 + 0.9 * (74 - 22) / 74, 10);
         expect(playerHitChance(1, 0, 0, 30, false)).toBeCloseTo(0.05 + 0.9 * (37 - 22) / 37, 10);

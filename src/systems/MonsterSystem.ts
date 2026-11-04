@@ -1,4 +1,5 @@
 import { applyOriginalMonsterBlows } from "./OriginalMonsterCombat";
+import { chebyshevDistance } from "./MeleeRange";
 import { canWalkAt } from "./StairCollision";
 
 import { DungeonLevel } from "../dungeon/DungeonLevel";
@@ -21,8 +22,9 @@ export class MonsterSystem {
     }
 
 
-    public update(monsters: Monster[], player: Player): void {
+    public update(monsters: Monster[], player: Player, mode: "all" | "original" | "legacy" = "all"): void {
         for (const monster of monsters) {
+            if (mode !== "all" && monster.originalMode !== (mode === "original")) continue;
             if (monster.isDead) {
                 continue;
             }
@@ -288,6 +290,6 @@ export class MonsterSystem {
         x2: number,
         y2: number
     ): number {
-        return Math.abs(x1 - x2) + Math.abs(y1 - y2);
+        return chebyshevDistance({ x: x1, y: y1 }, { x: x2, y: y2 });
     }
 }

@@ -24,8 +24,10 @@ export class PlayerCombatSystem {
         const damage = healthBefore - monster.health;
         console.log(`[BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${player.equippedWeapon?.name ?? "Unarmed"} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}`);
         if (!monster.isDead) return false;
-        console.log(`[BALANCE][MONSTER][KILL] Depth ${depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP ${monster.experienceReward}`);
-        player.gainExperience(monster.experienceReward);
+        const xpAwarded = monster.originalExperienceNumerator !== undefined
+            ? player.gainMonsterExperience(monster.originalExperienceNumerator)
+            : (player.gainExperience(monster.experienceReward), monster.experienceReward);
+        console.log(`[BALANCE][MONSTER][KILL] Depth ${depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP +${xpAwarded} | Total XP ${player.experience}/${player.experienceToNextLevel}`);
         this.groundItems.drop(monster, depth);
         return true;
     }

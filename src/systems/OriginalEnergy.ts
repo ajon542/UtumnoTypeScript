@@ -1,0 +1,33 @@
+/** AngbandPlus src/tables.cpp extract_energy[200], indexed by speed. */
+export const ORIGINAL_EXTRACT_ENERGY: readonly number[] = [
+ ...Array(70).fill(1), ...Array(10).fill(2),
+ 2,2,2,2,2,2,2,3,3,3,
+ 3,3,3,3,3,4,4,4,4,4,
+ 5,5,5,5,6,6,7,7,8,9,
+ ...Array.from({length: 10},(_,i)=>10+i),
+ ...Array.from({length: 10},(_,i)=>20+i),
+ 30,31,32,33,34,35,36,36,37,37,
+ 38,38,39,39,40,40,40,41,41,41,
+ 42,42,42,43,43,43,44,44,44,44,
+ 45,45,45,45,45,46,46,46,46,46,
+ 47,47,47,47,47,48,48,48,48,48,
+ ...Array(20).fill(49)
+];
+export const ORIGINAL_ENERGY_PER_ACTION = 100;
+/** 50 ms represents one energy turn in the real-time adaptation.
+ * A normal speed-110 actor gains 10 energy/step and acts every 500 ms.
+ */
+export const ORIGINAL_ENERGY_STEP_MS = 50;
+export function energyAtSpeed(speed: number): number {
+ return ORIGINAL_EXTRACT_ENERGY[Math.max(0,Math.min(199,Math.floor(speed)))];
+}
+export class OriginalEnergyMeter {
+ private energy = 0;
+ constructor(private readonly speed: number) {}
+ step(): boolean {
+  this.energy += energyAtSpeed(this.speed);
+  if (this.energy < ORIGINAL_ENERGY_PER_ACTION) return false;
+  this.energy -= ORIGINAL_ENERGY_PER_ACTION;
+  return true;
+ }
+}

@@ -23,8 +23,8 @@ describe("M2.36 source-grounded monster generation", () => {
     const normal = new Monster(0, 0, MonsterType.GiantWhiteMouse, 1);
     let a = 0, b = 0;
     for (let i = 0; i < 220; i++) { if (slow.canAct()) a++; if (normal.canAct()) b++; }
-    expect(a).toBe(100);
-    expect(b).toBe(110);
+    expect(a).toBe(11);
+    expect(b).toBe(22);
   });
   test("legacy monster scheduling remains unchanged", () => {
     setOriginalMonsterMode(false);

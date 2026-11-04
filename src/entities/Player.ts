@@ -11,6 +11,7 @@ import {
 import { rollWarriorHitPoints } from "../systems/WarriorHitPoints";
 import { DiceSystem } from "../systems/DiceSystem";
 import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
+import { originalXpThreshold, ORIGINAL_XP_FRACTION_SCALE, ORIGINAL_PLAYER_EXP_THRESHOLDS } from "../data/OriginalExperience";
 import { weaponScore, armorScore } from "../systems/EquipmentEvaluation";
 
 export class Player extends Entity {
@@ -19,7 +20,10 @@ export class Player extends Entity {
     public maxHealth = PLAYER_BASE_HEALTH;
 
     public level = 1;
+    /** Total accumulated experience, not experience within the current level. */
     public experience = 0;
+    /** AngbandPlus 16-bit fractional XP accumulator. */
+    public experienceFraction = 0;
     public gold = 0;
 
     /** Real-time status durations in milliseconds; only applied by original-mode attacks. */
@@ -112,14 +116,30 @@ export class Player extends Entity {
     public gainExperience(amount: number): void {
         if (!Number.isSafeInteger(amount) || amount <= 0) return;
         this.experience += amount;
+        while (this.level < ORIGINAL_PLAYER_EXP_THRESHOLDS.length && this.experience >= this.experienceToNextLevel) this.levelUp();
+    }
 
-        while (this.experience >= this.experienceToNextLevel) {
-            this.levelUp();
-        }
+    /** Original monster XP: (mexp * monster race level) / player level.
+     * The reference retains the remainder as a 16-bit fixed-point fraction. */
+    public gainMonsterExperience(numerator: number): number {
+        if (!Number.isSafeInteger(numerator) || numerator <= 0) return 0;
+        const before = this.experience;
+        const levelAtKill = this.level;
+        const whole = Math.floor(numerator / levelAtKill);
+        const remainder = numerator % levelAtKill;
+        const fraction = Math.floor(remainder * ORIGINAL_XP_FRACTION_SCALE / levelAtKill);
+        const combined = this.experienceFraction + fraction;
+        this.experienceFraction = combined % ORIGINAL_XP_FRACTION_SCALE;
+        this.gainExperience(whole + Math.floor(combined / ORIGINAL_XP_FRACTION_SCALE));
+        return this.experience - before;
     }
 
     public get experienceToNextLevel(): number {
-        return this.level * PLAYER_BASE_XP_REQUIREMENT;
+        return originalXpThreshold(Math.min(this.level, ORIGINAL_PLAYER_EXP_THRESHOLDS.length));
+    }
+
+    public get experienceAtCurrentLevel(): number {
+        return this.level <= 1 ? 0 : originalXpThreshold(this.level - 1);
     }
 
     public get isDead(): boolean {
@@ -253,8 +273,6 @@ export class Player extends Entity {
     }
 
     private levelUp(): void {
-        this.experience -= this.experienceToNextLevel;
-
         this.level++;
         this.maxHealth = this.hitPointProgression[Math.min(this.level, this.hitPointProgression.length) - 1];
 

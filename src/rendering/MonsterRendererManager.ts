@@ -1,7 +1,9 @@
 import { Container, Text } from "pixi.js";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
+import { energyAtSpeed, ORIGINAL_ENERGY_PER_ACTION, ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
 import { VisibilityState } from "../dungeon/Tile";
 import { Monster } from "../entities/Monster";
+import { Player } from "../entities/Player";
 import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { Direction, EntityRenderer } from "./EntityRenderer";
 
@@ -46,7 +48,8 @@ export class MonsterRendererManager {
     public update(
         monsters: Monster[],
         previousPositions: ReadonlyMap<Monster, { x: number; y: number }>,
-        level: DungeonLevel
+        level: DungeonLevel,
+        _player?: Player
     ): void {
         for (const monster of monsters) {
             const renderer = this.renderers.get(monster);
@@ -61,14 +64,20 @@ export class MonsterRendererManager {
                 if (direction) renderer.setDirection(direction);
             }
             if (previous && (monster.x !== previous.x || monster.y !== previous.y)) {
-                const distance = Math.abs(monster.x - previous.x) + Math.abs(monster.y - previous.y);
+                const distance = Math.max(Math.abs(monster.x - previous.x), Math.abs(monster.y - previous.y));
                 if (distance === 1) {
-                    // A monster may act only every N AI ticks (rats: 2).
-                    // Match the visual travel time to its actual action cadence,
-                    // not the global 500 ms AI tick, to avoid a stop-start gait.
-                    renderer.tweenToEntity(500 * monster.actionInterval);
+                    // Finish the approach smoothly, including the final tile into melee.
+                    // Snapping at adjacency caused visible one-tile jumps.
+                    // Match visual travel time to the next scheduled logical action.
+                    // The previous 150 ms tween ended long before the 500 ms
+                    // normal-speed energy interval, causing robotic pauses.
+                    const speed = MONSTER_DEFINITIONS[monster.type].originalSpeed ?? 110;
+                    const travelMs = monster.originalMode
+                        ? ORIGINAL_ENERGY_STEP_MS * ORIGINAL_ENERGY_PER_ACTION / energyAtSpeed(speed)
+                        : 500 * monster.actionInterval;
+                    renderer.tweenToEntity(travelMs);
                 } else {
-                    // Teleports should not slide across the dungeon.
+                    // Actual teleports should remain instantaneous.
                     renderer.updatePosition();
                 }
             }

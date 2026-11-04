@@ -77,6 +77,10 @@ export class EntityRenderer extends Container {
     }
 
     public updatePosition(): void {
+        // A hard snap must cancel any old movement tween; otherwise the next
+        // render frame can pull the sprite back away from its logical tile.
+        this.moveDurationMs = 0;
+        this.moveElapsedMs = 0;
         this.position.set(
             this.entity.x * TILE_SIZE,
             this.entity.y * TILE_SIZE

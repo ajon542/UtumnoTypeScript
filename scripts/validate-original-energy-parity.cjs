@@ -1,0 +1,15 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+const game=fs.readFileSync(path.join(root,'src/core/Game.ts'),'utf8');
+const sim=fs.readFileSync(path.join(root,'scripts/simulate-dungeon.cjs'),'utf8');
+assert.match(game,/ORIGINAL_ENERGY_STEP_MS/);
+assert.match(game,/updateMonsters\("original"\)/);
+assert.match(game,/updateMonsters\("legacy"\)/);
+assert.match(sim,/ORIGINAL_ENERGY_STEP_MS.*load\('systems\/OriginalEnergy.ts'\)/);
+assert.match(sim,/while\(originalMonsterClock>=ORIGINAL_ENERGY_STEP_MS/);
+assert.match(sim,/while\(monsterClock>=500/);
+assert.match(sim,/runMonsterStep\('original'\)/);
+assert.match(sim,/runMonsterStep\('legacy'\)/);
+assert.match(sim,/ai.update\(monsters,player,mode\)/);
+assert.doesNotMatch(sim,/ai.update\(monsters,player\)/);
+console.log('PASS: simulator original/legacy scheduling matches production clock structure');

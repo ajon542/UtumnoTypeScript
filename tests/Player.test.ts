@@ -36,8 +36,8 @@ describe("Player", () => {
         player.gainExperience(10);
 
         expect(player.level).toBe(2);
-        expect(player.experience).toBe(0);
-        expect(player.experienceToNextLevel).toBe(20);
+        expect(player.experience).toBe(10);
+        expect(player.experienceToNextLevel).toBe(25);
     });
 
     test("carries excess experience into the next level", () => {
@@ -46,7 +46,7 @@ describe("Player", () => {
         player.gainExperience(15);
 
         expect(player.level).toBe(2);
-        expect(player.experience).toBe(5);
+        expect(player.experience).toBe(15);
     });
 
     test("increases max health without healing on level up", () => {
@@ -70,7 +70,7 @@ describe("Player", () => {
         player.gainExperience(35);
 
         expect(player.level).toBe(3);
-        expect(player.experience).toBe(5);
+        expect(player.experience).toBe(35);
         expect(player.maxHealth).toBeGreaterThan(19);
         expect(player.maxHealth).toBeLessThanOrEqual(57);
     });

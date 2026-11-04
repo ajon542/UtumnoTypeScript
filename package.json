@@ -13,7 +13,10 @@
     "validate:quick": "node scripts/validate-all.cjs quick",
     "validate:parity": "node scripts/validate-all.cjs parity",
     "validate:full": "node scripts/validate-all.cjs full",
-    "validate:baseline": "node scripts/compare-simulation-baseline.cjs"
+    "validate:baseline": "node scripts/compare-simulation-baseline.cjs",
+    "simulate:dungeon": "node scripts/simulate-dungeon.cjs",
+    "validate:energy-parity": "node scripts/validate-original-energy-parity.cjs",
+    "audit:dungeon": "node scripts/audit-dungeon-run.cjs"
   },
   "keywords": [],
   "author": "",

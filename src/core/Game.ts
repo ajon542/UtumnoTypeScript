@@ -24,6 +24,7 @@ import { ConsumableSystem } from "../systems/ConsumableSystem";
 import { InputSystem } from "../systems/InputSystem";
 import { GroundItemSystem } from "../systems/GroundItemSystem";
 import { PlayerCombatSystem } from "../systems/PlayerCombatSystem";
+import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
 import { LevelGenerationSystem } from "../systems/LevelGenerationSystem";
 import { createStartingPlayer } from "../systems/PlayerCreationSystem";
@@ -61,6 +62,7 @@ export class Game {
     private deepestDepthReached = 1;
     private isGameOver = false;
     private monsterUpdateTimer = 0;
+    private originalMonsterUpdateTimer = 0;
     private input!: InputSystem;
     private navigation!: PlayerNavigationSystem;
     private readonly shopSystem = new ShopSystem(this.townGenerator, this.hud);
@@ -133,12 +135,17 @@ export class Game {
             this.player.isParalyzed ? `PARALYZED ${Math.ceil(this.player.paralysisRemainingMs / 1000)}s` : ""
         ].filter(Boolean).join("  ");
         if (this.player.isDead) { this.gameOver(); return; }
-        // Keep AI steps on a stable 500 ms clock instead of accumulating
-        // frame-dependent delays. Never discard the leftover frame time.
+        // Both clocks use fixed steps; preserve fractional frame time and catch up
+        // after slow frames. Original monsters use the reference energy table.
+        this.originalMonsterUpdateTimer += deltaMs;
+        while (this.originalMonsterUpdateTimer >= ORIGINAL_ENERGY_STEP_MS && !this.isGameOver) {
+            this.originalMonsterUpdateTimer -= ORIGINAL_ENERGY_STEP_MS;
+            this.updateMonsters("original");
+        }
         this.monsterUpdateTimer += deltaMs;
-        if (this.monsterUpdateTimer >= 500) {
-            this.monsterUpdateTimer %= 500;
-            this.updateMonsters();
+        while (this.monsterUpdateTimer >= 500 && !this.isGameOver) {
+            this.monsterUpdateTimer -= 500;
+            this.updateMonsters("legacy");
         }
         this.monsterRenderers.updateTweens(deltaMs);
     }
@@ -580,18 +587,18 @@ export class Game {
         return true;
     }
 
-    private updateMonsters(): void {
+    private updateMonsters(mode: "original" | "legacy"): void {
         const previousPositions = new Map(this.monsters.map(monster => [monster, { x: monster.x, y: monster.y }] as const));
         const healthBefore = this.player.health;
-        this.monsterSystem.update(this.monsters, this.player);
+        this.monsterSystem.update(this.monsters, this.player, mode);
         if (this.player.health < healthBefore) {
             this.playerHealthBarTimeMs = this.playerHealthBarDurationMs;
             const attacker = this.monsters.find(monster => !monster.isDead &&
-                Math.abs(monster.x - this.player.x) + Math.abs(monster.y - this.player.y) === 1);
+                Math.max(Math.abs(monster.x - this.player.x), Math.abs(monster.y - this.player.y)) === 1);
             if (attacker) this.playerRenderer.showHit(attacker.x, attacker.y);
         }
         this.playerRenderer.zIndex = this.player.y;
-        this.monsterRenderers.update(this.monsters, previousPositions, this.level);
+        this.monsterRenderers.update(this.monsters, previousPositions, this.level, this.player);
         this.updateHud();
         this.updateMonsterVisibility();
         if (this.combatTarget &&
@@ -629,6 +636,7 @@ export class Game {
         this.player = createStartingPlayer(0, 0);
         this.returnPortalDepth = null;
         this.monsterUpdateTimer = 0;
+        this.originalMonsterUpdateTimer = 0;
         this.hud.hideInventory();
         this.hud.hideLootNotification();
         this.hud.hideGameOver();

@@ -1,5 +1,6 @@
 import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Entity } from "./Entity";
+import { OriginalEnergyMeter, energyAtSpeed } from "../systems/OriginalEnergy";
 import { MONSTER_DEPTH_SCALING_INTERVAL, MONSTER_HEALTH_PER_DEPTH } from "../core/GameConfig";
 
 export { MonsterType } from "../data/MonsterConfig";
@@ -10,11 +11,13 @@ export class Monster extends Entity {
     public readonly maxHealth: number;
     public readonly actionInterval: number;
     public readonly experienceReward: number;
+    /** Original monster experience numerator (mexp * monster race level). */
+    public readonly originalExperienceNumerator?: number;
     public readonly damage!: number;
     public readonly originalMode: boolean;
     public readonly originalArmorClass?: number;
     public readonly originalRandomMovement: number;
-    private originalActionCredit = 0;
+    private originalEnergyMeter?: OriginalEnergyMeter;
     public readonly attackDice?: readonly [number, number];
     public readonly originalBlows?: readonly import("../data/MonsterConfig").MonsterBlow[];
     public readonly attackEffect?: string;
@@ -49,11 +52,15 @@ export class Monster extends Entity {
             ? rollDice(definition.originalHpDice)
             : definition.baseHealth + depthHealthBonus;
         this.damage = definition.baseDamage + Math.floor(depthTier / 2);
-        this.experienceReward = definition.baseExperience + depthTier;
-        // Real-time adaptation: 110 is normal; lower speed acts less often.
-        // Original energy scheduling is not yet reproduced exactly.
+        this.experienceReward = this.originalMode && definition.originalExperience !== undefined
+            ? definition.originalExperience * (definition.originalDepth ?? 1)
+            : definition.baseExperience + depthTier;
+        this.originalExperienceNumerator = this.originalMode && definition.originalExperience !== undefined
+            ? this.experienceReward : undefined;
+        // Original source speed-to-energy table; 50 ms is one energy turn.
+        if (this.originalMode) this.originalEnergyMeter = new OriginalEnergyMeter(definition.originalSpeed ?? 110);
         this.actionInterval = this.originalMode && definition.originalSpeed !== undefined
-            ? Math.max(1, Math.round(2 * 110 / definition.originalSpeed))
+            ? Math.max(1, Math.ceil(100 / energyAtSpeed(definition.originalSpeed)))
             : definition.actionInterval;
 
         this.health = this.maxHealth;
@@ -70,13 +77,7 @@ export class Monster extends Entity {
 
     public canAct(): boolean {
         if (this.originalMode) {
-            // Fractional energy preserves differences such as speed 100 vs 110,
-            // which integer rounding previously erased. 110 acts every 2 ticks.
-            const speed = MONSTER_DEFINITIONS[this.type].originalSpeed ?? 110;
-            this.originalActionCredit += speed / 220;
-            if (this.originalActionCredit + 1e-9 < 1) return false;
-            this.originalActionCredit -= 1;
-            return true;
+            return this.originalEnergyMeter!.step();
         }
         if (this.turnsUntilAction > 0) {
             this.turnsUntilAction--;

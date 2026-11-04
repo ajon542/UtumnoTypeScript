@@ -18,7 +18,7 @@ describe("player attack feedback", () => {
         const combat = new PlayerCombatSystem(groundItems);
         const animate = jest.fn();
         const hp = monster.health;
-        jest.spyOn(Math, "random").mockReturnValue(0.99);
+        jest.spyOn(Math, "random").mockReturnValue(0.07); // Original test_hit: percentile 5–9 is an automatic miss.
         expect(combat.attack(player, monster, 1, animate)).toBe(false);
         expect(animate).toHaveBeenCalledTimes(1);
         expect(monster.health).toBe(hp);
