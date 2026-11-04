@@ -16,7 +16,8 @@
     "validate:baseline": "node scripts/compare-simulation-baseline.cjs",
     "simulate:dungeon": "node scripts/simulate-dungeon.cjs",
     "validate:energy-parity": "node scripts/validate-original-energy-parity.cjs",
-    "audit:dungeon": "node scripts/audit-dungeon-run.cjs"
+    "audit:dungeon": "node scripts/audit-dungeon-run.cjs",
+    "validate:repo": "node scripts/validate-repository-hygiene.cjs"
   },
   "keywords": [],
   "author": "",
