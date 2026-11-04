@@ -444,7 +444,9 @@ export class DungeonRenderer extends Container {
                     return dx * dx + dy * dy < 49;
                 });
                 if (near.length > 0) {
-                    const resolution = 32;
+                    // 24x24 preserves sub-tile occlusion while cutting the expensive
+                    // per-light ray samples by 44% compared with 32x32.
+                    const resolution = 24;
                     const canvas = document.createElement("canvas");
                     canvas.width = resolution;
                     canvas.height = resolution;
@@ -457,35 +459,20 @@ export class DungeonRenderer extends Container {
                                 const wx = x + (px + 0.5) / resolution;
                                 const wy = y + (py + 0.5) / resolution;
                                 let strength = 0;
-                                // Sample the fractional visibility of each lantern at the
-                                // pixel boundary. A 3x3 filter is used only at partial
-                                // shadows; fully lit or blocked pixels retain the cheaper
-                                // 2x2 filter. All samples stay inside their source pixel,
-                                // avoiding blur across the actual wall geometry.
-                                const sampleLight = (offsets: readonly number[]): { sum: number; hits: number } => {
-                                    let sum = 0;
-                                    let hits = 0;
-                                    for (const ox of offsets) for (const oy of offsets) {
-                                        const sampleX = wx + ox / resolution;
-                                        const sampleY = wy + oy / resolution;
-                                        for (const t of near) {
-                                            const dist = Math.hypot(sampleX - t.sx, sampleY - t.sy);
-                                            if (dist < 6.2 && lightReaches(t, sampleX, sampleY)) {
-                                                sum += Math.max(0, 1 - dist / 6.2) ** 1.5;
-                                                hits++;
-                                            }
-                                        }
-                                    }
-                                    return { sum, hits };
-                                };
-                                const coarse = sampleLight([-0.35, 0.35]);
-                                // A partial shadow is where at least one but not every
-                                // sub-sample reaches the lantern; refine only those pixels.
-                                const partiallyOccluded = coarse.hits > 0 &&
-                                    coarse.hits < 4 * near.length;
-                                const refined = partiallyOccluded
-                                    ? sampleLight([-0.42, 0, 0.42]) : null;
-                                strength = refined ? refined.sum * (4 / 9) : coarse.sum;
+                                // Fast lighting: one occlusion ray per texel/light instead of
+                                // 4-13 nearly identical rays. Keep the 24x24 texture,
+                                // wall occlusion, radius, colour and falloff unchanged.
+                                // This trades sub-texel edge antialiasing for dramatically
+                                // faster synchronous dungeon transitions.
+                                for (const t of near) {
+                                    const dx = wx - t.sx;
+                                    const dy = wy - t.sy;
+                                    const distanceSquared = dx * dx + dy * dy;
+                                    if (distanceSquared >= 6.2 * 6.2) continue;
+                                    if (!lightReaches(t, wx, wy)) continue;
+                                    const dist = Math.sqrt(distanceSquared);
+                                    strength += 4 * Math.max(0, 1 - dist / 6.2) ** 1.5;
+                                }
                                 const alpha = Math.min(0.28, strength * 0.08);
                                 const offset = (py * resolution + px) * 4;
                                 pixels.data[offset] = 255;

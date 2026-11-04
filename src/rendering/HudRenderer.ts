@@ -471,7 +471,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 if (this.shopWindow.visible && this.currentShop?.name === shop.name) {
                     this.setShopArtwork(texture);
                 }
-            }).catch(error => console.warn("Shop artwork unavailable:", artPath, error));
+            }).catch(error => console.warn("[UTUMNO][WARN][SHOP_ARTWORK] Unavailable:", artPath, error));
         }
         this.currentShop = shop;
         this.currentGold = gold;
@@ -559,12 +559,11 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 : item.type === ItemType.Weapon && item.damage
                     ? `DMG ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
                     : item.effect === ConsumableEffect.Heal ? `HEAL ${item.strength}` : "CONSUMABLE";
-            const isSelected = this.selectedShopIndex === this.shopPage * 5 + i;
-            // Keep equipment comparisons inside the selected card, not over the transaction controls.
-            // Unselected cards retain the original positions and spacing.
+            // Every equipment card shows its comparison without requiring selection.
+            // Compare armour against its own slot, never against an unrelated piece.
             const worn = item.type === ItemType.Weapon ? equippedWeapon
                 : item.type === ItemType.Armor ? armorSlots[(item.equipmentSlot ?? EquipmentSlot.Chest) as ArmorSlot] ?? (item.equipmentSlot === EquipmentSlot.Chest ? equippedArmor : undefined) : undefined;
-            const delta = isSelected && item.type !== ItemType.Consumable
+            const delta = item.type !== ItemType.Consumable
                 ? (item.type === ItemType.Weapon
                     ? (item.damage ? item.damage.count * (item.damage.sides + 1) / 2 + item.damage.bonus : 0)
                         - (worn?.damage ? worn.damage.count * (worn.damage.sides + 1) / 2 + worn.damage.bonus : 0)

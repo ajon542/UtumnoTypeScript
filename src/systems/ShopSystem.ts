@@ -74,7 +74,7 @@ export class ShopSystem {
         this.currentPlayer = player;
         this.mode = "buy";
         this.hud.showShop(shop, player.gold, player.inventory, this.mode, player.equippedWeapon, player.equippedArmor, player.equippedArmorSlots);
-        console.log(`[BALANCE][SHOP] Opened ${shop.name}`);
+        console.log(`[UTUMNO][BALANCE][UTUMNO][SHOP] Opened ${shop.name}`);
     }
 
     public handleKey(key: string, player: Player): void {
@@ -137,8 +137,8 @@ export class ShopSystem {
                         ? `Not enough gold! Need ${item.value - player.gold} more.`
                         : `Unable to purchase ${item.name}.`, !purchased);
                 console.log(purchased
-                    ? `[BALANCE][SHOP] Purchased ${item.name}`
-                    : "[BALANCE][SHOP] Purchase failed");
+                    ? `[UTUMNO][BALANCE][UTUMNO][SHOP] Purchased ${item.name}`
+                    : "[UTUMNO][BALANCE][UTUMNO][SHOP] Purchase failed");
             }
         } else {
             const sellableItems = shopListings(player.inventory.filter(item => shop.acceptedTypes.includes(item.type)));
@@ -149,8 +149,8 @@ export class ShopSystem {
                     ? `Sold ${item.name} for ${item.sellValue} gold.`
                     : `Unable to sell ${item.name}.`, !sold);
                 console.log(sold
-                    ? `[BALANCE][SHOP] Sold ${item.name} for ${item.sellValue} gold`
-                    : "[BALANCE][SHOP] Unable to sell item");
+                    ? `[UTUMNO][BALANCE][UTUMNO][SHOP] Sold ${item.name} for ${item.sellValue} gold`
+                    : "[UTUMNO][BALANCE][UTUMNO][SHOP] Unable to sell item");
             }
         }
         this.refresh(player);

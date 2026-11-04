@@ -28,7 +28,7 @@ export class GroundItemSystem {
         this.renderers.add(groundItem);
 
         console.log(
-            `[BALANCE][LOOT][DROP] ${MonsterType[monster.type]} | Gold ${loot.gold} | Items ${loot.items.map(item => item.name).join(", ") || "none"}`
+            `[UTUMNO][BALANCE][LOOT][DROP] ${MonsterType[monster.type]} | Gold ${loot.gold} | Items ${loot.items.map(item => item.name).join(", ") || "none"}`
         );
     }
 

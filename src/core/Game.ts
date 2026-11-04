@@ -158,13 +158,21 @@ export class Game {
             this.deepestDepthReached = depth;
             if (depth % 3 === 0) {
                 this.shopSystem.restockAll();
-                console.log(`[SHOP] All shops restocked at depth ${depth}`);
+                console.log(`[UTUMNO][SHOP] All shops restocked at depth ${depth}`);
             }
         }
         if (depth === 0 && this.depth === 0) {
             // Only called on actual transitions to town, not when opening a shop.
             this.shopSystem.replenishHealthPotions();
         }
+        const transitionStarted = performance.now();
+        let stageStarted = transitionStarted;
+        const stages: string[] = [];
+        const recordStage = (name: string): void => {
+            const now = performance.now();
+            stages.push(`${name}=${(now - stageStarted).toFixed(1)}ms`);
+            stageStarted = now;
+        };
         this.combatTarget = null;
         this.playerHealthBarTimeMs = 0;
         this.shopSystem.close();
@@ -175,21 +183,24 @@ export class Game {
         this.groundItemSystem.clear();
         this.treasureChestSystem.clear();
         const generated = this.levelGeneration.generate(depth, enteringFrom, this.player);
+        recordStage("generation");
         this.level = generated.level;
         this.player = generated.player;
         this.updateHud();
         this.updateStairPrompt();
         console.log(
-            `[BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
+            `[UTUMNO][BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
         );
         this.monsters = depth === 0
             ? []
             : this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
+        recordStage("spawn");
         this.movementSystem = new MovementSystem(this.level);
         this.navigation = new PlayerNavigationSystem(this.level);
         this.monsterSystem = new MonsterSystem(this.level);
         this.visibilitySystem = new VisibilitySystem(this.level);
         this.visibilitySystem.update(this.player);
+        recordStage("visibility");
         if (depth === 0) {
             for (const row of this.level.tiles) {
                 for (const tile of row) {
@@ -201,6 +212,7 @@ export class Game {
             this.debugSystem.revealMap(this.level);
         }
         this.dungeonRenderer = new DungeonRenderer(this.level);
+        recordStage("terrain-renderer");
         this.dungeonRenderer.zIndex = -1;
         this.world.sortableChildren = true;
         this.playerRenderer = new EntityRenderer(this.player, 0x00ff00, "assets/sprites/player.png");
@@ -220,7 +232,9 @@ export class Game {
             this.world.addChild(this.portalRenderer);
         }
         this.monsterRenderers.initialize(this.monsters, this.level);
+        recordStage("monster-renderers");
         this.treasureChestSystem.spawn(this.level, this.player, this.monsters);
+        recordStage("chests");
         this.camera = new Camera(
             this.world,
             this.player,
@@ -230,6 +244,8 @@ export class Game {
             this.app.screen.width,
             this.app.screen.height
         );
+        recordStage("entities-and-camera");
+        console.info(`[UTUMNO][PERF][STAIRS] Depth ${depth} | monsters=${this.monsters.length} | total=${(performance.now() - transitionStarted).toFixed(1)}ms | ${stages.join(" | ")}`);
     }
 
     private handleMovementKey(key: string): void {

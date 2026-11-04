@@ -35,11 +35,14 @@ export class Player extends Entity {
         if (this.isDead) return;
         if (effect === "POISON") this.poisonRemainingMs = Math.max(this.poisonRemainingMs, 6000);
         else this.paralysisRemainingMs = Math.max(this.paralysisRemainingMs, 1200);
+        console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][APPLY] ${effect} | Poison ${this.poisonRemainingMs}ms | Paralysis ${this.paralysisRemainingMs}ms | HP ${this.health}/${this.maxHealth}`);
     }
     /** Shared browser/headless status clock. Status damage bypasses armour. */
     public updateMonsterStatuses(deltaMs: number): void {
         const dt = Math.max(0, deltaMs);
         if (this.isDead) return;
+        const wasPoisoned = this.poisonRemainingMs > 0;
+        const wasParalyzed = this.paralysisRemainingMs > 0;
         if (this.poisonRemainingMs > 0) {
             const active = Math.min(dt, this.poisonRemainingMs);
             this.poisonRemainingMs = Math.max(0, this.poisonRemainingMs - dt);
@@ -47,9 +50,12 @@ export class Player extends Entity {
             while (this.poisonTickMs >= 1000 && !this.isDead) {
                 this.poisonTickMs -= 1000;
                 this.health = Math.max(0, this.health - 1);
+                console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][POISON_TICK] HP ${this.health}/${this.maxHealth}`);
             }
         } else this.poisonTickMs = 0;
         this.paralysisRemainingMs = Math.max(0, this.paralysisRemainingMs - dt);
+        if (wasPoisoned && this.poisonRemainingMs === 0) console.log("[UTUMNO][BALANCE][PLAYER][STATUS][END] POISON");
+        if (wasParalyzed && this.paralysisRemainingMs === 0) console.log("[UTUMNO][BALANCE][PLAYER][STATUS][END] PARALYZE");
     }
     private regenerationTimer = 0;
     public readonly inventory: Item[] = [];
@@ -94,7 +100,7 @@ export class Player extends Entity {
         this.regenerationTimer = 0;
 
         console.log(
-            `[BALANCE][PLAYER][DAMAGE] Incoming ${amount} | Defense ${this.defensePower} | Damage ${damage} | HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
+            `[UTUMNO][BALANCE][PLAYER][DAMAGE] Incoming ${amount} | Defense ${this.defensePower} | Damage ${damage} | HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
         );
     }
 
@@ -107,7 +113,7 @@ export class Player extends Entity {
         this.health = Math.min(this.maxHealth, this.health + amount);
 
         console.log(
-            `[BALANCE][PLAYER][HEAL] HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
+            `[UTUMNO][BALANCE][PLAYER][HEAL] HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
         );
 
         return this.health - healthBefore;
@@ -166,7 +172,7 @@ export class Player extends Entity {
             this.regenerationTimer = 0;
 
             console.log(
-                `[BALANCE][PLAYER][REGEN] HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
+                `[UTUMNO][BALANCE][PLAYER][REGEN] HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
             );
         }
     }
@@ -277,7 +283,7 @@ export class Player extends Entity {
         this.maxHealth = this.hitPointProgression[Math.min(this.level, this.hitPointProgression.length) - 1];
 
         console.log(
-            `[BALANCE][PLAYER][LEVEL] Level ${this.level} | Max HP ${this.maxHealth} | XP to next ${this.experienceToNextLevel}`
+            `[UTUMNO][BALANCE][PLAYER][LEVEL] Level ${this.level} | Max HP ${this.maxHealth} | XP to next ${this.experienceToNextLevel}`
         );
     }
 
