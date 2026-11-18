@@ -1,3 +1,8 @@
+import { DungeonLevel } from "../dungeon/DungeonLevel";
+import { TileType } from "../dungeon/Tile";
+import { canWalkAt } from "./StairCollision";
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
+import { originalObjectAttempts } from "../data/OriginalPopulationRules";
 
 import { GroundItem } from "../entities/GroundItem";
 import { Monster, MonsterType } from "../entities/Monster";
@@ -16,6 +21,41 @@ export class GroundItemSystem {
     public clear(): void {
         this.groundItems = [];
         this.renderers.clear();
+    }
+
+    /** Original generate.cpp uses room objects (mean 9), general objects (3), gold (3). */
+    public populateFloor(level: DungeonLevel, player: Player, monsters: readonly Monster[]): void {
+        if (!isOriginalMonsterMode() || level.depth === 0) return;
+        const occupied = new Set<string>([`${player.x},${player.y}`, ...monsters.map(m=>`${m.x},${m.y}`)]);
+        const rooms = new Set<string>();
+        for (const room of level.rooms) {
+            for (let y=room.y;y<room.y+room.height;y++) for(let x=room.x;x<room.x+room.width;x++) rooms.add(`${x},${y}`);
+        }
+        const candidates: {x:number;y:number;room:boolean}[]=[];
+        for(let y=1;y<level.height-1;y++) for(let x=1;x<level.width-1;x++) {
+            if(level.getTile(x,y)?.type!==TileType.Floor || !canWalkAt(level,x,y) || occupied.has(`${x},${y}`)) continue;
+            candidates.push({x,y,room:rooms.has(`${x},${y}`)});
+        }
+        const place=(count:number,roomOnly:boolean,gold:boolean)=>{
+            for(let i=0;i<count;i++) {
+                const pool=roomOnly?candidates.filter(c=>c.room):candidates;
+                if(!pool.length) break;
+                const position=pool[Math.floor(Math.random()*pool.length)];
+                candidates.splice(candidates.indexOf(position),1);
+                const allocated=gold?null:this.lootSystem.generateOriginalAllocatedItem(level.depth);
+                // Unsupported original categories still consume their original
+                // allocation attempt; they do not become replacement equipment.
+                if(!gold && !allocated)continue;
+                const loot:LootDrop=gold?{gold:Math.max(1,Math.floor((level.depth+1)*(1+Math.random()*4))),items:[]}:
+                    {gold:0,items:[allocated!]};
+                const item=new GroundItem(position.x,position.y,loot);
+                this.groundItems.push(item);
+                this.renderers.add(item);
+            }
+        };
+        place(originalObjectAttempts(9),true,false);
+        place(originalObjectAttempts(3),false,false);
+        place(originalObjectAttempts(3),false,true);
     }
 
     public drop(monster: Monster, depth: number): void {

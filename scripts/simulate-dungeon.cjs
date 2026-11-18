@@ -212,7 +212,7 @@ try{
    player.x=entry.centerX;player.y=entry.centerY-2;
    if(!canWalkAt(level,player.x,player.y)){const pos=dirs.map(([dx,dy])=>({x:entry.centerX+dx*2,y:entry.centerY+dy*2})).find(p=>canWalkAt(level,p.x,p.y));if(!pos){reason='invalid-entry';break;}player.x=pos.x;player.y=pos.y;}
    const monsters=spawner.spawn(level,player.x,player.y),ai=new MonsterSystem(level),movement=new MovementSystem(level);
-   ground.clear();chests.clear();chests.spawn(level,player,monsters);
+   ground.clear();chests.clear();chests.spawn(level,player,monsters);ground.populateFloor(level,player,monsters);
    snapshotLevel=level;snapshotMonsters=monsters;snapshotGround=ground;snapshotChests=chests;
    const exitPositions=[],upPositions=[];
    for(let y=0;y<level.height;y++)for(let x=0;x<level.width;x++)

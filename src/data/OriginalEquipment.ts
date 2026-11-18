@@ -1,3 +1,4 @@
+import { ORIGINAL_ITEM_ALLOCATIONS } from "./OriginalPopulationData";
 /** Source-derived equipment kinds from Matt Craighead Utumno v1.0a6 dat/k_info.txt.
  * Weapon dice P: and base AC P: are source values. Spawn/quality formulas are adaptations.
  * Only supported five armour slots are included; shields, cloaks and ranged gear deferred.
@@ -13,20 +14,28 @@ export function eligibleOriginalKinds<T extends {depth:number}>(kinds:readonly T
  const candidates=kinds.filter(k=>k.depth<=Math.max(1,depth)+2);
  return candidates.length?candidates:[...kinds.filter(k=>k.depth===Math.min(...kinds.map(x=>x.depth)))];
 }
-export function chooseOriginalKind<T extends {depth:number}>(kinds:readonly T[], depth:number, rng:()=>number=Math.random): T {
- const pool=eligibleOriginalKinds(kinds,depth);
- const weights=pool.map(k=>1/(1+Math.max(0,depth-k.depth)*0.20));
- const total=weights.reduce((a,b)=>a+b,0);let r=rng()*total;
- for(let i=0;i<pool.length;i++){r-=weights[i];if(r<0)return pool[i];}
- return pool[pool.length-1];
+export function chooseOriginalKind<T extends {depth:number;sourceId?:number}>(kinds:readonly T[], depth:number, rng:()=>number=Math.random): T {
+ const pool=kinds.filter(k=>{
+  const allocations=k.sourceId === undefined ? undefined : ORIGINAL_ITEM_ALLOCATIONS[k.sourceId];
+  return allocations ? allocations.some(([level])=>level<=Math.max(1,depth)) : k.depth<=depth;
+ });
+ const eligible=pool.length?pool:eligibleOriginalKinds(kinds,depth);
+ // Angband's allocation table uses inverse chance. Multiple allocation entries add weight.
+ const weights=eligible.map(k=>{
+  const entries=k.sourceId===undefined?undefined:ORIGINAL_ITEM_ALLOCATIONS[k.sourceId];
+  return entries?entries.filter(([level])=>level<=Math.max(1,depth)).reduce((sum,[,chance])=>sum+1/Math.max(1,chance),0):1;
+ });
+ const total=weights.reduce((a,b)=>a+b,0);
+ let ticket=rng()*total;
+ for(let i=0;i<eligible.length;i++){ticket-=weights[i];if(ticket<0)return eligible[i];}
+ return eligible[eligible.length-1];
 }
 /** Small, depth-limited enchantments. No guaranteed enchantment, no deep item in starter shop. */
 export function rollOriginalBonus(depth:number,rng:()=>number=Math.random):number {
  if(rng()>=Math.min(.35,.06+depth*.008))return 0;
  return 1+Math.floor(rng()*Math.min(3,1+Math.floor(depth/15)));
 }
-export function generateOriginalWeapon(depth:number,rng:()=>number=Math.random):Item {
- const k=chooseOriginalKind(ORIGINAL_WEAPON_KINDS,depth,rng);
+export function createOriginalWeaponKind(k:OriginalWeaponKind,depth:number,rng:()=>number=Math.random):Item {
  const bonus=rollOriginalBonus(depth,rng);
  return new Item(k.name+(bonus?` (+${bonus})`:''),ItemType.Weapon,{
   damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage+bonus},
@@ -34,12 +43,18 @@ export function generateOriginalWeapon(depth:number,rng:()=>number=Math.random):
   baseValue:k.value+bonus*bonus*30,originalKindId:k.sourceId
  });
 }
-export function generateOriginalArmor(depth:number,rng:()=>number=Math.random):Item {
- const k=chooseOriginalKind(ORIGINAL_ARMOR_KINDS,depth,rng);
+export function createOriginalArmorKind(k:OriginalArmorKind,depth:number,rng:()=>number=Math.random):Item {
  const bonus=rollOriginalBonus(depth,rng);
  const slot=EquipmentSlot[k.slot as keyof typeof EquipmentSlot];
  return new Item(k.name+(bonus?` (+${bonus})`:''),ItemType.Armor,{
   equipmentSlot:slot,defense:Math.max(0,k.armor+bonus),toHit:k.toHit,
   baseValue:k.value+bonus*bonus*30,originalKindId:k.sourceId
  });
+}
+
+export function generateOriginalWeapon(depth:number,rng:()=>number=Math.random):Item {
+ return createOriginalWeaponKind(chooseOriginalKind(ORIGINAL_WEAPON_KINDS,depth,rng),depth,rng);
+}
+export function generateOriginalArmor(depth:number,rng:()=>number=Math.random):Item {
+ return createOriginalArmorKind(chooseOriginalKind(ORIGINAL_ARMOR_KINDS,depth,rng),depth,rng);
 }

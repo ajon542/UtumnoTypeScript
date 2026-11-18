@@ -234,7 +234,8 @@ export class Game {
         this.monsterRenderers.initialize(this.monsters, this.level);
         recordStage("monster-renderers");
         this.treasureChestSystem.spawn(this.level, this.player, this.monsters);
-        recordStage("chests");
+        this.groundItemSystem.populateFloor(this.level, this.player, this.monsters);
+        recordStage("chests-and-floor-loot");
         this.camera = new Camera(
             this.world,
             this.player,
