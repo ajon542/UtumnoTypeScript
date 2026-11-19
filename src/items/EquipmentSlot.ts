@@ -22,7 +22,10 @@ export const ARMOR_SLOTS = [
     EquipmentSlot.Feet
 ] as const;
 
-export type ArmorSlot = typeof ARMOR_SLOTS[number];
+/** Equippable protection includes shields; the wearable loot catalogue remains five slots. */
+export const EQUIPPABLE_ARMOR_SLOTS = [...ARMOR_SLOTS, EquipmentSlot.OffHand] as const;
+
+export type ArmorSlot = typeof EQUIPPABLE_ARMOR_SLOTS[number];
 
 /** Non-armour slots are reserved for later gameplay work. */
 export const EQUIPMENT_SLOTS = Object.values(EquipmentSlot);

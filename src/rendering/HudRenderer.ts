@@ -1,4 +1,4 @@
-import { ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
+import { ARMOR_SLOTS, EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
 import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
@@ -315,7 +315,8 @@ export class HudRenderer extends Container {
             { item: armorSlots[EquipmentSlot.Hands], x: 37, y: 306, symbol: "G", label: "HANDS", slot: EquipmentSlot.Hands },
             { item: armorSlots[EquipmentSlot.Legs], x: 273, y: 221, symbol: "L", label: "LEGS", slot: EquipmentSlot.Legs },
             { item: armorSlots[EquipmentSlot.Feet], x: 273, y: 306, symbol: "B", label: "BOOTS", slot: EquipmentSlot.Feet },
-            { item: equippedWeapon, x: 273, y: 136, symbol: "⚔", label: "WEAPON", slot: "weapon" }
+            { item: equippedWeapon, x: 273, y: 136, symbol: "⚔", label: "WEAPON", slot: "weapon" },
+            { item: armorSlots[EquipmentSlot.OffHand], x: 155, y: 384, symbol: "S", label: "SHIELD", slot: EquipmentSlot.OffHand }
         ];
         for (const e of equipment) {
             const g = new Graphics().roundRect(e.x, e.y, 64, 66, 4).fill(0x172025)
@@ -351,7 +352,7 @@ export class HudRenderer extends Container {
             this.invIcon(item, x + 57, y + 32, 49);
             if (item.type !== ItemType.Consumable) {
                 const worn = item.type === ItemType.Weapon ? equippedWeapon
-                    : ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
+                    : EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
                         ? armorSlots[item.equipmentSlot as ArmorSlot] : undefined;
                 const comparison = equipmentComparison(item, worn);
                 const match = comparison?.match(/([+-]?\d+(?:\.\d+)?)\s+(avg damage|defence)$/);
@@ -373,11 +374,12 @@ export class HudRenderer extends Container {
             this.invText(item.name, 36, 440, 20, 0xffe2ad);
             const detail = item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
                 : item.type === ItemType.Armor ? `Defense: ${item.defense}`
-                : item.effect === ConsumableEffect.Heal ? `Restores ${item.strength} health` : "Returns you to town";
+                : item.effect === ConsumableEffect.Heal ? `Restores ${item.strength} health`
+                : item.effect === ConsumableEffect.TownPortal ? "Returns you to town" : "Supplies (effects not yet implemented)";
             this.invText(`${detail}    •    Value: ${item.value} gold`, 36, 476, 15, 0xcbb69b);
             if (!this.selectedEquipment && item.type !== ItemType.Consumable) {
                 const worn = item.type === ItemType.Weapon ? equippedWeapon
-                    : ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
+                    : EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
                         ? armorSlots[item.equipmentSlot as ArmorSlot] : undefined;
                 // Match shop comparison wording and keep it on the detail row,
                 // in the free space before the action buttons.
@@ -397,7 +399,7 @@ export class HudRenderer extends Container {
                 this.invButton("UNEQUIP", 515, 448, 110, 44, () => this.onEquipmentUnequip?.(slot), true, true);
             } else {
                 this.invButton(item.type === ItemType.Consumable ? "USE" : "EQUIP", 515, 448, 110, 44,
-                    () => this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)), true, true);
+                    () => this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)), item.type !== ItemType.Consumable || item.effect !== undefined, true);
                 this.invButton("DROP", 641, 448, 112, 44, () => {
                     this.onInventoryAction?.("d");
                     this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1));

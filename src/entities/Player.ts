@@ -1,4 +1,4 @@
-import { ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
+import { EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
 import { Entity } from "./Entity";
 import { Item, ItemType } from "../items/Item";
 import {
@@ -14,6 +14,7 @@ import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { originalXpThreshold, ORIGINAL_XP_FRACTION_SCALE, ORIGINAL_PLAYER_EXP_THRESHOLDS } from "../data/OriginalExperience";
 import { weaponScore, armorScore } from "../systems/EquipmentEvaluation";
 import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
+import { WARRIOR_BASE_STATS, WARRIOR_STARTING_STR_INDEX, WARRIOR_STARTING_DEX_INDEX } from "../systems/WarriorStartingAttributes";
 
 export class Player extends Entity {
     public health: number;
@@ -26,6 +27,9 @@ export class Player extends Entity {
     /** AngbandPlus 16-bit fractional XP accumulator. */
     public experienceFraction = 0;
     public gold = 0;
+    public readonly baseStats = { ...WARRIOR_BASE_STATS };
+    public strengthIndex = WARRIOR_STARTING_STR_INDEX;
+    public dexterityIndex = WARRIOR_STARTING_DEX_INDEX;
 
     /** Real-time status durations in milliseconds; only applied by original-mode attacks. */
     public poisonRemainingMs = 0;
@@ -128,7 +132,7 @@ export class Player extends Entity {
     }
 
     public isEquipped(item: Item): boolean {
-        return this.equippedWeapon === item || ARMOR_SLOTS.some(slot => this.equippedArmorSlots[slot] === item);
+        return this.equippedWeapon === item || EQUIPPABLE_ARMOR_SLOTS.some(slot => this.equippedArmorSlots[slot] === item);
     }
 
     constructor(
@@ -287,7 +291,7 @@ export class Player extends Entity {
             this.equippedWeapon = undefined;
         }
 
-        for (const slot of ARMOR_SLOTS) {
+        for (const slot of EQUIPPABLE_ARMOR_SLOTS) {
             if (this.equippedArmorSlots[slot] === item) delete this.equippedArmorSlots[slot];
         }
 
@@ -304,7 +308,7 @@ export class Player extends Entity {
             this.equippedWeapon = item;
         } else if (item.type === ItemType.Armor) {
             const slot = item.equipmentSlot;
-            if (!slot || !ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
+            if (!slot || !EQUIPPABLE_ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
             const armorSlot = slot as ArmorSlot;
             const previous = this.equippedArmorSlots[armorSlot];
             this.inventory.splice(index, 1);
@@ -317,7 +321,7 @@ export class Player extends Entity {
         if (this.equippedWeapon === item) {
             this.equippedWeapon = undefined;
         } else {
-            const slot = ARMOR_SLOTS.find(slot => this.equippedArmorSlots[slot] === item);
+            const slot = EQUIPPABLE_ARMOR_SLOTS.find(slot => this.equippedArmorSlots[slot] === item);
             if (!slot) return;
             delete this.equippedArmorSlots[slot];
         }
@@ -329,7 +333,7 @@ export class Player extends Entity {
             if (!this.equippedWeapon || weaponScore(item, isOriginalMonsterMode()) > weaponScore(this.equippedWeapon, isOriginalMonsterMode())) this.equipItem(item);
         } else if (item.type === ItemType.Armor) {
             const slot = item.equipmentSlot;
-            if (!slot || !ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
+            if (!slot || !EQUIPPABLE_ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
             const current = this.equippedArmorSlots[slot as ArmorSlot];
             if (!current || armorScore(item) > armorScore(current)) this.equipItem(item);
         }
@@ -340,7 +344,7 @@ export class Player extends Entity {
     }
 
     public get defensePower(): number {
-        return ARMOR_SLOTS.reduce((total, slot) => total + (this.equippedArmorSlots[slot]?.defense ?? 0), 0);
+        return EQUIPPABLE_ARMOR_SLOTS.reduce((total, slot) => total + (this.equippedArmorSlots[slot]?.defense ?? 0), 0);
     }
 
     /** Pre-rolled Human Warrior maximum HP at a given level. */

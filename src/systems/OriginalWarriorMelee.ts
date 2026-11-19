@@ -1,5 +1,6 @@
 import { Item } from "../items/Item";
 import { ORIGINAL_WEAPON_KINDS } from "../data/OriginalEquipment";
+import { WARRIOR_STARTING_STR_INDEX, WARRIOR_STARTING_DEX_INDEX } from "./WarriorStartingAttributes";
 import { energyAtSpeed, ORIGINAL_ENERGY_STEP_MS } from "./OriginalEnergy";
 
 /** AngbandPlus src/tables.cpp: actual STR/DEX indices and blows_table. */
@@ -7,12 +8,11 @@ const STR_BLOW = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 30, 4
 const DEX_BLOW = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 20, 20];
 const BLOWS = [[1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3], [1, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4], [1, 1, 2, 2, 3, 3, 4, 4, 4, 5, 5, 5], [1, 2, 2, 3, 3, 4, 4, 4, 5, 5, 5, 5], [1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 5], [2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 5, 6], [2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 5, 6], [2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 5, 6], [3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6], [3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6], [3, 3, 4, 4, 4, 4, 5, 5, 5, 6, 6, 6], [3, 3, 4, 4, 4, 4, 5, 5, 6, 6, 6, 6]];
 
-/** Temporary Human Warrior baseline, NOT a claim of character-stat generation fidelity.
- * Indices 16 = STR 18/10 and DEX 18/10. Full character attributes are a later milestone.
- * Warrior class parameters from AngbandPlus src/xtra1.cpp: max=6, min weight=30, multiplier=5.
+/** Human Warrior 20-point starting allocation. Full character creation is future work.
+ * Warrior class parameters: max=6, minimum weapon weight=30, multiplier=5.
  */
-export const WARRIOR_BASE_STR_INDEX = 16;
-export const WARRIOR_BASE_DEX_INDEX = 16;
+export const WARRIOR_BASE_STR_INDEX = WARRIOR_STARTING_STR_INDEX;
+export const WARRIOR_BASE_DEX_INDEX = WARRIOR_STARTING_DEX_INDEX;
 export const WARRIOR_BASE_SPEED = 110;
 
 /** Unknown/custom weapons use one blow, rather than inventing weight. */
@@ -31,7 +31,7 @@ export function warriorBlowsPerRound(weapon: Item | undefined, strIndex = WARRIO
  * The game's realtime input clock approximates this via a millisecond cooldown;
  * player movement remains independent and is deliberately out of scope.
  */
-export function warriorAttackIntervalMs(weapon: Item | undefined, speed = WARRIOR_BASE_SPEED): number {
-    const cost = Math.floor(100 / warriorBlowsPerRound(weapon));
+export function warriorAttackIntervalMs(weapon: Item | undefined, speed = WARRIOR_BASE_SPEED, strIndex = WARRIOR_BASE_STR_INDEX, dexIndex = WARRIOR_BASE_DEX_INDEX): number {
+    const cost = Math.floor(100 / warriorBlowsPerRound(weapon, strIndex, dexIndex));
     return ORIGINAL_ENERGY_STEP_MS * cost / energyAtSpeed(speed);
 }

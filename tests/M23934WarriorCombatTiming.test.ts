@@ -50,7 +50,6 @@ describe("M2.39.34 Warrior combat timing", () => {
     test("equipment comparison scores source equipment using the same melee timing", () => {
         const sword = weapon("Smallsword");
         expect(weaponScore(sword, true)).toBeGreaterThan(0);
-        // Original-mode weapon damage includes +1 base attack: E[1d6 + 1] = 4.5.
         const expected = (4.5 * 0.95 * 1000) / warriorAttackIntervalMs(sword);
         expect(weaponScore(sword, true)).toBeCloseTo(expected, 2);
     });
