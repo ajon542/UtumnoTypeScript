@@ -108,6 +108,52 @@ export class PathfindingSystem {
         return undefined;
     }
 
+    /** Bounded eight-way shortest route for the optional hybrid monster AI.
+     * Diagonal destination-only collision matches existing original movement.
+     * The limit is used for *hearing* so walls obstruct awareness by route length.
+     * Does not alter the legacy four-way pathfinder.
+     */
+    public findPathWithin(
+        start: Position, target: Position, maxSteps?: number,
+        occupied: ReadonlySet<string> = new Set<string>()
+    ): Position[] | undefined {
+        if (start.x === target.x && start.y === target.y) return [];
+        const directions = [
+            { x: 1, y: 1 }, { x: 1, y: 0 }, { x: 0, y: 1 },
+            { x: -1, y: 1 }, { x: 1, y: -1 }, { x: -1, y: 0 },
+            { x: 0, y: -1 }, { x: -1, y: -1 }
+        ];
+        const key = (pos: Position) => `${pos.x},${pos.y}`;
+        const queue: Array<{ position: Position; steps: number }> = [{position: start, steps: 0}];
+        const visited = new Set<string>([key(start)]);
+        const previous = new Map<string, Position>();
+        let head = 0;
+        while (head < queue.length) {
+            const { position, steps } = queue[head++];
+            if (maxSteps !== undefined && steps >= maxSteps) continue;
+            for (const direction of directions) {
+                const next = { x: position.x + direction.x, y: position.y + direction.y };
+                const nextKey = key(next);
+                if (visited.has(nextKey) || occupied.has(nextKey) || !canWalkAt(this.level, next.x, next.y)) continue;
+                visited.add(nextKey);
+                previous.set(nextKey, position);
+                if (next.x === target.x && next.y === target.y) {
+                    const path = [next];
+                    let cursor = position;
+                    while (cursor.x !== start.x || cursor.y !== start.y) {
+                        path.unshift(cursor);
+                        const parent = previous.get(key(cursor));
+                        if (!parent) return undefined;
+                        cursor = parent;
+                    }
+                    return path;
+                }
+                queue.push({ position: next, steps: steps + 1 });
+            }
+        }
+        return undefined;
+    }
+
     private getFirstStep(
         start: Position,
         target: Position,

@@ -3,10 +3,12 @@ import { TILE_SIZE } from "../core/GameConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Tile, TileType, VisibilityState } from "../dungeon/Tile";
 import { STAIR_HALF_WIDTH } from "../systems/StairFootprint";
+import { TOWN_PATH_WEAR_TEXTURES } from "./TownTextureManifest";
 
 export class DungeonRenderer extends Container {
 
     private readonly tileRenderers = new Map<Tile, Container>();
+    private readonly ownedLightTextures: Texture[] = [];
     // Stair illustrations render above terrain, but inherit their anchor tile's fog state.
     private readonly stairRenderers = new Map<Tile, Sprite>();
     private readonly wallDebug = new Container();
@@ -110,6 +112,13 @@ export class DungeonRenderer extends Container {
     public override destroy(options?: Parameters<Container["destroy"]>[0]): void {
         DungeonRenderer.activeRenderers.delete(this);
         super.destroy(options);
+        for (const texture of this.ownedLightTextures) texture.destroy(true);
+        this.ownedLightTextures.length = 0;
+        this.tileRenderers.clear();
+        this.stairRenderers.clear();
+        this.visibilityTargets.clear();
+        this.torchGlowLayers.length = 0;
+        this.townSmoke.length = 0;
     }
 
     // Only walls touching walkable dungeon tiles are drawn; others form the black void.
@@ -385,7 +394,7 @@ export class DungeonRenderer extends Container {
                         // Apply it only to established path tiles, so grass edges
                         // keep their organic neighbor-aware blending.
                         if (pathTiles.has(`${x},${y}`)) {
-                            const wear = new Sprite(Assets.get(`assets/town/path-wear-${((y & 7) * 8) + (x & 7)}.png`));
+                            const wear = new Sprite(Assets.get(TOWN_PATH_WEAR_TEXTURES[((y & 7) * 8) + (x & 7)]));
                             wear.width = TILE_SIZE;
                             wear.height = TILE_SIZE;
                             container.addChild(wear);
@@ -490,7 +499,9 @@ export class DungeonRenderer extends Container {
                         }
                         if (lit) {
                             context.putImageData(pixels, 0, 0);
-                            const glow = new Sprite(Texture.from(canvas));
+                            const lightTexture = Texture.from(canvas);
+                            this.ownedLightTextures.push(lightTexture);
+                            const glow = new Sprite(lightTexture);
                             glow.width = TILE_SIZE;
                             glow.height = TILE_SIZE;
                             container.addChild(glow);

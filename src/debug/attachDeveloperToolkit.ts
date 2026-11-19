@@ -62,7 +62,10 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
             if (enabled) { lastLevel = adapter.getLevel(); rebuildLabels(); updateLabels(); }
         },
         () => adapter.getDepth(),
-        change => adapter.changeDepth(change)
+        change => adapter.changeDepth(change),
+        () => adapter.getPlayerLevel(),
+        level => adapter.setPlayerLevel(level),
+        () => adapter.restoreHealth()
     );
     app.ticker.add(updateLabels);
     let wasRunning = false;

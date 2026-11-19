@@ -23,6 +23,15 @@ export class GameAdapter {
         if (change !== 1 && change !== -1) return;
         this.internals.debugChangeDepth(change);
     }
+    getPlayerLevel(): number { return this.internals.player.level; }
+    setPlayerLevel(level: number): void {
+        this.internals.player.debugSetLevel(level);
+        this.internals.updateHud();
+    }
+    restoreHealth(): void {
+        this.internals.player.heal(this.internals.player.maxHealth);
+        this.internals.updateHud();
+    }
     getGold(): number { return this.internals.player.gold; }
     addGold(amount: number): void {
         this.internals.player.addGold(amount);

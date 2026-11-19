@@ -11,7 +11,10 @@ export class DeveloperToolkit {
         private readonly getRoomLabelsEnabled: () => boolean,
         private readonly setRoomLabelsEnabled: (enabled: boolean) => void,
         private readonly getDepth: () => number,
-        private readonly changeDepth: (change: number) => void) {
+        private readonly changeDepth: (change: number) => void,
+        private readonly getPlayerLevel: () => number,
+        private readonly setPlayerLevel: (level: number) => void,
+        private readonly restoreHealth: () => void) {
         this.root = document.createElement("div");
         this.root.id = "utumno-dev-toolkit";
         this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
@@ -58,7 +61,26 @@ export class DeveloperToolkit {
         makeButton("+1,000 gold", () => this.addGold(1000));
         makeButton("+10,000 gold", () => this.addGold(10000));
         makeButton("Reset to 100", () => this.setGold(100));
+        makeButton("Restore full HP", () => this.restoreHealth());
         panel.append(buttons);
+        const levelForm = document.createElement("form");
+        levelForm.style.cssText = "display:flex;gap:8px;margin:10px 0";
+        const levelInput = document.createElement("input");
+        levelInput.type = "number"; levelInput.min = "1"; levelInput.max = "50";
+        levelInput.placeholder = "Character level (1–50)";
+        levelInput.style.cssText = "flex:1;min-width:0;background:#0c131c;color:white;padding:9px";
+        const levelButton = document.createElement("button");
+        levelButton.type = "submit"; levelButton.textContent = "Set level";
+        levelButton.style.cssText = "background:#6b5633;color:white;padding:9px";
+        levelForm.append(levelInput, levelButton);
+        levelForm.addEventListener("submit", event => {
+            event.preventDefault();
+            const level = Number(levelInput.value);
+            if (Number.isSafeInteger(level) && level >= 1 && level <= 50) {
+                this.setPlayerLevel(level); this.refresh(); levelInput.value = "";
+            }
+        });
+        panel.append(levelForm);
         const roomRow = document.createElement("label");
         roomRow.style.cssText = "display:flex;gap:10px;align-items:center;margin:12px 0 18px;cursor:pointer";
         const roomToggle = document.createElement("input");
@@ -106,7 +128,7 @@ export class DeveloperToolkit {
     }
     private refresh(): void {
         this.goldLabel.textContent = `Current gold: ${this.getGold().toLocaleString()}`;
-        this.depthLabel.textContent = `Current dungeon depth: ${this.getDepth()}`;
+        this.depthLabel.textContent = `Current dungeon depth: ${this.getDepth()} | Character level: ${this.getPlayerLevel()}`;
         this.upButton.disabled = this.getDepth() <= 1;
         this.upButton.style.opacity = this.upButton.disabled ? "0.45" : "1";
     }

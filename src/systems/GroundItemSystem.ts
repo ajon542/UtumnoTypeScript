@@ -18,6 +18,8 @@ export class GroundItemSystem {
 
     constructor(private readonly renderers: GroundItemRendererManager) {}
 
+    public updateVisibility(level: DungeonLevel): void { this.renderers.updateVisibility(level); }
+
     public clear(): void {
         this.groundItems = [];
         this.renderers.clear();
@@ -25,6 +27,7 @@ export class GroundItemSystem {
 
     /** Original generate.cpp uses room objects (mean 9), general objects (3), gold (3). */
     public populateFloor(level: DungeonLevel, player: Player, monsters: readonly Monster[]): void {
+        this.renderers.setLevel(level);
         if (!isOriginalMonsterMode() || level.depth === 0) return;
         const occupied = new Set<string>([`${player.x},${player.y}`, ...monsters.map(m=>`${m.x},${m.y}`)]);
         const rooms = new Set<string>();

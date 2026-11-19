@@ -74,7 +74,8 @@ export class VisibilitySystem {
         return distance <= this.visionRadius;
     }
 
-    private hasLineOfSight(
+    /** Same tile occlusion used by dungeon visibility; monsters reuse it for sight. */
+    public hasLineOfSight(
         startX: number,
         startY: number,
         targetX: number,

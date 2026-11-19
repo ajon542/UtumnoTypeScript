@@ -1,3 +1,4 @@
+import { originalMoveDirections, originalRandomDirection, originalMonsterWillRun } from "./OriginalMonsterMovement";
 import { applyOriginalMonsterBlows } from "./OriginalMonsterCombat";
 import { chebyshevDistance } from "./MeleeRange";
 import { canWalkAt } from "./StairCollision";
@@ -7,18 +8,26 @@ import { Monster, rollDice } from "../entities/Monster";
 import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { Player } from "../entities/Player";
 import { PathfindingSystem } from "./PathfindingSystem";
+import { VisibilitySystem } from "./VisibilitySystem";
 import { MONSTER_DETECTION_RANGE } from "../core/GameConfig";
 
 export class MonsterSystem {
     private readonly pathfinding: PathfindingSystem;
+    private readonly lineOfSight: VisibilitySystem;
     private readonly spawnPositions = new Map<Monster, { x: number; y: number }>();
     private readonly wanderChance = 0.3;
     private readonly wanderRange = 4;
+    // Hybrid playability AI: do not continuously track unseen player coordinates.
+    // State is per-monster and is released with the level's MonsterSystem.
+    private readonly awarenessMemory = new Map<Monster, { x: number; y: number; remaining: number }>();
+    private readonly hearingRange = 6;
+    private readonly memoryActions = 7;
 
     constructor(
         private readonly level: DungeonLevel
     ) {
         this.pathfinding = new PathfindingSystem(level);
+        this.lineOfSight = new VisibilitySystem(level);
     }
 
 
@@ -40,46 +49,51 @@ export class MonsterSystem {
                 continue;
             }
 
-            const behavior = MONSTER_DEFINITIONS[monster.type].behavior;
-            const healthPercentage = monster.health / monster.maxHealth;
+            // Original AngbandPlus uses mon_will_run() inside get_moves(), not
+            // the legacy HP-threshold flee/regeneration state machine.
+            // Keep these mechanisms completely separate.
+            if (!monster.originalMode) {
+                const behavior = MONSTER_DEFINITIONS[monster.type].behavior;
+                const healthPercentage = monster.health / monster.maxHealth;
 
-            if (behavior.fleeDecision === "chance-once") {
-                if (!monster.hasDecidedToFlee && healthPercentage < behavior.fleeBelowHealth) {
-                    monster.hasDecidedToFlee = true;
-                    monster.isFleeing = Math.random() < behavior.fleeChance;
+                if (behavior.fleeDecision === "chance-once") {
+                    if (!monster.hasDecidedToFlee && healthPercentage < behavior.fleeBelowHealth) {
+                        monster.hasDecidedToFlee = true;
+                        monster.isFleeing = Math.random() < behavior.fleeChance;
+                    }
+                } else if (healthPercentage < behavior.fleeBelowHealth) {
+                    monster.isFleeing = true;
                 }
-            } else if (healthPercentage < behavior.fleeBelowHealth) {
-                monster.isFleeing = true;
-            }
 
-            if (monster.isFleeing) {
-                if (behavior.regenerationEveryFleeActions > 1) {
-                    monster.regenerationCounter++;
+                if (monster.isFleeing) {
+                    if (behavior.regenerationEveryFleeActions > 1) {
+                        monster.regenerationCounter++;
 
-                    if (monster.regenerationCounter >= behavior.regenerationEveryFleeActions) {
+                        if (monster.regenerationCounter >= behavior.regenerationEveryFleeActions) {
+                            monster.regenerate();
+                            monster.regenerationCounter = 0;
+                        }
+                    } else if (behavior.regenerationEveryFleeActions === 1) {
                         monster.regenerate();
-                        monster.regenerationCounter = 0;
-                    }
-                } else if (behavior.regenerationEveryFleeActions === 1) {
-                    monster.regenerate();
-                }
-
-                if (behavior.recoverAtHealth !== null &&
-                    monster.health / monster.maxHealth >= behavior.recoverAtHealth) {
-                    monster.isFleeing = false;
-                } else {
-                    const distance = this.getDistance(
-                        monster.x,
-                        monster.y,
-                        player.x,
-                        player.y
-                    );
-
-                    if (distance <= MONSTER_DETECTION_RANGE) {
-                        this.flee(monster, monsters, player);
                     }
 
-                    continue;
+                    if (behavior.recoverAtHealth !== null &&
+                        monster.health / monster.maxHealth >= behavior.recoverAtHealth) {
+                        monster.isFleeing = false;
+                    } else {
+                        const distance = this.getDistance(
+                            monster.x,
+                            monster.y,
+                            player.x,
+                            player.y
+                        );
+
+                        if (distance <= MONSTER_DETECTION_RANGE) {
+                            this.flee(monster, monsters, player);
+                        }
+
+                        continue;
+                    }
                 }
             }
 
@@ -90,25 +104,86 @@ export class MonsterSystem {
                 player.y
             );
 
-            if (monster.immobile) {
-                if (distance === 1 && monster.originalBlows) applyOriginalMonsterBlows(monster, player);
-                continue;
-            }
-            if (distance > MONSTER_DETECTION_RANGE) {
+            if (monster.immobile && !monster.originalMode) continue;
+            let awarenessTarget: { x: number; y: number } | undefined;
+            let seesPlayer = false;
+            if (monster.originalMode) {
+                // Practical hybrid: visual detection or terrain-aware short-range hearing.
+                // Use the original racial awareness value only as an upper bound;
+                // it must not provide omniscient detection through arbitrary walls.
+                const awareness = MONSTER_DEFINITIONS[monster.type].originalAwareness ?? 0;
+                seesPlayer = distance <= 10 && this.lineOfSight.hasLineOfSight(
+                    monster.x, monster.y, player.x, player.y);
+                const audible = !seesPlayer && awareness > 0 &&
+                    this.pathfinding.findPathWithin(
+                        { x: monster.x, y: monster.y }, { x: player.x, y: player.y },
+                        Math.min(this.hearingRange, awareness)) !== undefined;
+                if (seesPlayer || audible) {
+                    awarenessTarget = { x: player.x, y: player.y };
+                    this.awarenessMemory.set(monster, { ...awarenessTarget, remaining: this.memoryActions });
+                } else {
+                    const previous = this.awarenessMemory.get(monster);
+                    if (previous && previous.remaining > 0) {
+                        previous.remaining--;
+                        awarenessTarget = { x: previous.x, y: previous.y };
+                        if ((monster.x === previous.x && monster.y === previous.y) || previous.remaining === 0) {
+                            this.awarenessMemory.delete(monster);
+                            awarenessTarget = undefined;
+                        }
+                    }
+                }
+                if (!awarenessTarget) {
+                    // Don't track an unseen player; only occasional local wandering.
+                    if (!monster.immobile && Math.random() < 0.15) this.wanderOriginal(monster, player, monsters);
+                    continue;
+                }
+            } else if (distance > MONSTER_DETECTION_RANGE) {
                 this.wander(monster, monsters, player);
                 continue;
             }
 
-            if (distance === 1) {
-                // Resolve all original melee blows and their effects.
-                if (monster.originalBlows) applyOriginalMonsterBlows(monster, player);
-                else player.takeDamage(monster.damage);
-                continue;
-            }
-
-            if (monster.originalMode && monster.originalRandomMovement > 0 &&
-                Math.random() * 100 < monster.originalRandomMovement) {
-                this.randomStep(monster, monsters, player);
+            if (monster.originalMode) {
+                const target = awarenessTarget!;
+                const randomMovement = monster.originalRandomMovement > 0 && Math.random() * 100 < monster.originalRandomMovement;
+                if (randomMovement) {
+                    this.moveOriginalRandom(monster, player, monsters);
+                } else {
+                    const definition = MONSTER_DEFINITIONS[monster.type];
+                    const fleeing = seesPlayer && originalMonsterWillRun({
+                        distance, afraid: false, // Fear status is not yet represented by Monster.
+                        playerLevel: player.level,
+                        playerHealth: player.health, playerMaxHealth: player.maxHealth,
+                        monsterLevel: definition.originalDepth ?? 1,
+                        monsterHealth: monster.health, monsterMaxHealth: monster.maxHealth
+                    });
+                    if (fleeing || monster.immobile || seesPlayer) {
+                        // Visible pursuit, adjacent melee and retreat preserve
+                        // the source-ordered local decisions. Only blocked moves
+                        // get a longer route rather than repeatedly pushing a wall.
+                        const moved = this.moveOriginal(monster, player, monsters,
+                            originalMoveDirections(monster.x, monster.y, target.x, target.y, fleeing));
+                        if (moved || fleeing || monster.immobile) continue;
+                    }
+                    {
+                        // Route around terrain and other monsters rather than pressing into a wall.
+                        const occupied = new Set(monsters.filter(m => m !== monster && !m.isDead)
+                            .map(m => `${m.x},${m.y}`));
+                        const route = this.pathfinding.findPathWithin(
+                            { x: monster.x, y: monster.y }, target, undefined, occupied);
+                        const next = route?.[0];
+                        if (next && next.x === player.x && next.y === player.y) {
+                            if (monster.originalBlows) applyOriginalMonsterBlows(monster, player);
+                        } else if (next && !monster.immobile) {
+                            monster.x = next.x; monster.y = next.y;
+                        } else if (seesPlayer) {
+                            // Local original fallback for temporarily blocked corridors.
+                            this.moveOriginal(monster, player, monsters,
+                                originalMoveDirections(monster.x, monster.y, target.x, target.y));
+                        }
+                    }
+                }
+            } else if (distance === 1) {
+                player.takeDamage(monster.damage);
             } else {
                 this.moveTowardPlayer(monster, player, monsters);
             }
@@ -235,17 +310,45 @@ export class MonsterSystem {
         monster.y = nextY;
     }
 
-    /** Source RAND_25/RAND_50: movement occasionally ignores pursuit. */
-    private randomStep(monster: Monster, monsters: Monster[], player: Player): void {
-        const directions = [[0, -1], [0, 1], [-1, 0], [1, 0]];
-        const [dx, dy] = directions[Math.floor(Math.random() * directions.length)];
-        const x = monster.x + dx;
-        const y = monster.y + dy;
-        if (x === player.x && y === player.y) return;
-        if (!this.level.getTile(x, y)?.isWalkable || !canWalkAt(this.level, x, y)) return;
-        if (monsters.some(other => other !== monster && other.x === x && other.y === y)) return;
-        monster.x = x;
-        monster.y = y;
+    private wanderOriginal(monster: Monster, player: Player, monsters: Monster[]): void {
+        const spawn = this.spawnPositions.get(monster);
+        if (!spawn) return;
+        const [dx, dy] = originalRandomDirection();
+        if (this.getDistance(monster.x + dx, monster.y + dy, spawn.x, spawn.y) > this.wanderRange) return;
+        this.moveOriginal(monster, player, monsters, [[dx, dy]]);
+    }
+
+    /** Random movements draw a new direction only if the previous attempt failed. */
+    private moveOriginalRandom(monster: Monster, player: Player, monsters: Monster[]): void {
+        for (let i = 0; i < 4; i++) {
+            if (this.moveOriginal(monster, player, monsters, [originalRandomDirection()])) return;
+        }
+    }
+
+    /** AngbandPlus melee2.cpp tries ordered local moves instead of legacy BFS.
+     * Source door/wall abilities are not faked in the current tile model.
+     */
+    private moveOriginal(
+        monster: Monster, player: Player, monsters: Monster[],
+        choices: readonly (readonly [number, number])[]
+    ): boolean {
+        for (const [dx, dy] of choices) {
+            const x = monster.x + dx;
+            const y = monster.y + dy;
+            if (!canWalkAt(this.level, x, y)) continue;
+            if (x === player.x && y === player.y) {
+                // melee2.cpp: attack only when the selected, legal move
+                // lands on the player's grid. NEVER_MOVE monsters can attack.
+                if (monster.originalBlows) applyOriginalMonsterBlows(monster, player);
+                return true;
+            }
+            if (monster.immobile) continue;
+            if (monsters.some(other => other !== monster && !other.isDead && other.x === x && other.y === y)) continue;
+            monster.x = x;
+            monster.y = y;
+            return true;
+        }
+        return false;
     }
 
     private moveTowardPlayer(

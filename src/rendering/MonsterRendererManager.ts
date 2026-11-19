@@ -12,8 +12,16 @@ export class MonsterRendererManager {
 
     constructor(private readonly world: Container) {}
 
-    public initialize(monsters: Monster[], level: DungeonLevel): void {
+    public clear(): void {
+        for (const renderer of this.renderers.values()) {
+            this.world.removeChild(renderer);
+            renderer.destroy({ children: true });
+        }
         this.renderers.clear();
+    }
+
+    public initialize(monsters: Monster[], level: DungeonLevel): void {
+        this.clear();
         for (const monster of monsters) {
             const definition = MONSTER_DEFINITIONS[monster.type];
             const renderer = new EntityRenderer(monster, definition.color, definition.spritePath, definition.spriteSize, definition.spriteSize);

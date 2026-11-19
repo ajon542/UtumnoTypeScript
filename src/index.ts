@@ -4,6 +4,7 @@ import {
     Assets
  } from "pixi.js";
 import { Game } from "./core/Game";
+import { TOWN_PATH_WEAR_TEXTURES } from "./rendering/TownTextureManifest";
 declare const __UTUMNO_DEV__: boolean;
 
 async function main(): Promise<void> {
@@ -52,6 +53,7 @@ async function main(): Promise<void> {
         "assets/dungeon/den/web.png",
 
         ...Array.from({length: 511}, (_, i) => `assets/town/path-blend-${i+1}.png`),
+        ...TOWN_PATH_WEAR_TEXTURES,
         "assets/sprites/player.png",
         "assets/town/illustrated-grass-0.png",
         "assets/town/illustrated-grass-1.png",

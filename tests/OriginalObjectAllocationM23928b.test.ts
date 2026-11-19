@@ -1,6 +1,10 @@
 import { ORIGINAL_OBJECT_KINDS, selectOriginalObjectKind } from '../src/data/OriginalObjectAllocation';
 import { ORIGINAL_ARMOR_KINDS, ORIGINAL_WEAPON_KINDS } from '../src/data/OriginalEquipment';
 import { LootSystem } from '../src/systems/LootSystem';
+import { GroundItemSystem } from '../src/systems/GroundItemSystem';
+import { DungeonLevel } from '../src/dungeon/DungeonLevel';
+import { TileType } from '../src/dungeon/Tile';
+import { setOriginalMonsterMode } from '../src/data/OriginalMonsterMode';
 
 function seeded(seed: number): () => number {
     let state = seed >>> 0;
@@ -76,10 +80,6 @@ test('allocation selection is deterministic under an injected RNG', () => {
 });
 
 test('floor generation no longer turns every object attempt into equipment', () => {
-    const { GroundItemSystem } = require('../src/systems/GroundItemSystem');
-    const { DungeonLevel } = require('../src/dungeon/DungeonLevel');
-    const { TileType } = require('../src/dungeon/Tile');
-    const { setOriginalMonsterMode } = require('../src/data/OriginalMonsterMode');
     const previousRandom = Math.random;
     const rng = seeded(554433);
     Math.random = rng;
@@ -94,7 +94,7 @@ test('floor generation no longer turns every object attempt into equipment', () 
         let gold = 0;
         for (let n = 0; n < 80; n++) {
             const objects: any[] = [];
-            const renderers = { add: (item: any) => objects.push(item), clear: () => undefined };
+            const renderers = { add: (item: any) => objects.push(item), clear: () => undefined, setLevel: (_level: DungeonLevel) => undefined };
             const system = new GroundItemSystem(renderers as any);
             system.populateFloor(level, { x: 2, y: 2 } as any, []);
             equipment += objects.filter(o => o.loot.items.length > 0).length;

@@ -192,8 +192,8 @@ export class HudRenderer extends Container {
             .roundRect(0, 0, 190 * fraction, 9, 3).fill(0x4595f5);
     }
 
-    public setCombatStats(attack: number, defense: number): void {
-        this.attackText.text = `ATTACK: ${attack}`;
+    public setCombatStats(attack: number | string, defense: number): void {
+        this.attackText.text = `DAMAGE: ${attack}`;
         this.defenseText.text = `DEFENSE: ${defense}`;
     }
 
@@ -348,7 +348,21 @@ export class HudRenderer extends Container {
             if (item) { g.eventMode = "static"; g.cursor = "pointer"; g.on("pointertap", () => { this.selectedInventoryIndex = index; this.selectedEquipment = null; this.updateInventory(items, equippedWeapon, equippedArmor, armorSlots); }); }
             this.inventoryWindow.addChild(g);
             if (!item) continue;
-            this.invIcon(item, x + 57, y + 36, 53);
+            this.invIcon(item, x + 57, y + 32, 49);
+            if (item.type !== ItemType.Consumable) {
+                const worn = item.type === ItemType.Weapon ? equippedWeapon
+                    : ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
+                        ? armorSlots[item.equipmentSlot as ArmorSlot] : undefined;
+                const comparison = equipmentComparison(item, worn);
+                const match = comparison?.match(/([+-]?\d+(?:\.\d+)?)\s+(avg damage|defence)$/);
+                if (match) {
+                    const difference = Number(match[1]);
+                    const signed = `${difference > 0 ? "+" : ""}${difference}`;
+                    this.invText(`${signed} ${item.type === ItemType.Weapon ? "DMG" : "DEF"}`,
+                        x + 57, y + 56, 12,
+                        difference > 0 ? 0x9de1a3 : difference < 0 ? 0xf18b83 : 0xcbb69b, true);
+                }
+            }
             if (item.quantity > 1) this.invText(`×${item.quantity}`, x + 100, y + 53, 11, 0xffd57b, true);
         }
         this.invText(`Page ${this.inventoryPage + 1} / ${totalPages}`, 572, 379, 15, 0xe0c392, true);

@@ -13,6 +13,7 @@ import { DiceSystem } from "../systems/DiceSystem";
 import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { originalXpThreshold, ORIGINAL_XP_FRACTION_SCALE, ORIGINAL_PLAYER_EXP_THRESHOLDS } from "../data/OriginalExperience";
 import { weaponScore, armorScore } from "../systems/EquipmentEvaluation";
+import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
 
 export class Player extends Entity {
     public health: number;
@@ -106,6 +107,8 @@ export class Player extends Entity {
         if (wasParalyzed && this.paralysisRemainingMs === 0) console.log("[UTUMNO][BALANCE][PLAYER][STATUS][END] PARALYZE");
     }
     private regenerationTimer = 0;
+    /** AngbandPlus player.cpp uses a 16-bit fixed-point HP remainder. */
+    private originalHpRegenFraction = 0;
     public readonly inventory: Item[] = [];
     public equippedWeapon?: Item;
     /** Independent armour slots; more equipment categories can be added later. */
@@ -145,7 +148,7 @@ export class Player extends Entity {
         const damage = alreadyReduced ? Math.max(0, Math.floor(amount)) : Math.max(1, Math.round(amount * damageReduction));
 
         this.health = Math.max(0, this.health - damage);
-        this.regenerationTimer = 0;
+        if (!isOriginalMonsterMode()) this.regenerationTimer = 0;
 
         console.log(
             `[UTUMNO][BALANCE][PLAYER][DAMAGE] Incoming ${amount} | Defense ${this.defensePower} | Damage ${damage} | HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
@@ -212,6 +215,26 @@ export class Player extends Entity {
         }
 
         this.regenerationTimer += deltaMs;
+
+        if (isOriginalMonsterMode()) {
+            // AngbandPlus player.cpp: ProcessWorld every 10 game turns, then
+            // RegenHP(PY_REGEN_NORMAL=197). Use the established 50 ms/turn
+            // runtime adapter; retain the original 16-bit fractional HP.
+            const interval = ORIGINAL_ENERGY_STEP_MS * 10;
+            while (this.regenerationTimer >= interval && this.health < this.maxHealth) {
+                this.regenerationTimer -= interval;
+                const hpFixed = this.maxHealth * 197 + 1442 + this.originalHpRegenFraction;
+                const whole = Math.floor(hpFixed / 65536);
+                this.originalHpRegenFraction = hpFixed % 65536;
+                if (whole > 0) {
+                    const before = this.health;
+                    this.health = Math.min(this.maxHealth, this.health + whole);
+                    console.log(`[UTUMNO][BALANCE][PLAYER][REGEN] HP ${before} -> ${this.health}/${this.maxHealth}`);
+                }
+            }
+            if (this.health === this.maxHealth) this.originalHpRegenFraction = 0;
+            return;
+        }
 
         if (this.regenerationTimer >= PLAYER_REGENERATION_INTERVAL_MS) {
             const healthBefore = this.health;
@@ -333,6 +356,18 @@ export class Player extends Entity {
         console.log(
             `[UTUMNO][BALANCE][PLAYER][LEVEL] Level ${this.level} | Max HP ${this.maxHealth} | XP to next ${this.experienceToNextLevel}`
         );
+    }
+
+    /** Development-only level calibration. Called exclusively by src/debug. */
+    public debugSetLevel(target: number): void {
+        if (!Number.isSafeInteger(target) || target < 1 || target > this.hitPointProgression.length) {
+            throw new RangeError("Unsupported Warrior level");
+        }
+        this.level = target;
+        this.experience = this.experienceAtCurrentLevel;
+        this.experienceFraction = 0;
+        this.maxHealth = this.maxHealthAtLevel(target);
+        this.health = Math.min(this.health, this.maxHealth);
     }
 
     public addGold(amount: number): void {

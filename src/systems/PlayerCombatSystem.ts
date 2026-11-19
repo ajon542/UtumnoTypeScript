@@ -3,6 +3,7 @@ import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { CombatSystem } from "./CombatSystem";
 import { GroundItemSystem } from "./GroundItemSystem";
+import { meleeAttackQuality, playerHitChance } from "./OriginalCombatRules";
 
 export class PlayerCombatSystem {
     private readonly combatSystem = new CombatSystem();
@@ -16,18 +17,33 @@ export class PlayerCombatSystem {
     }
 
     public attack(player: Player, monster: Monster, depth: number, onAttack?: () => void): boolean {
-        if (this.attackCooldown > 0) return false;
+        if (this.attackCooldown > 0) {
+            // No combat or animation is performed for this input; distinguish a
+            // rejected cooldown input from a source-derived to-hit miss.
+            if (isOriginalMonsterMode()) console.debug(
+                `[UTUMNO][BALANCE][MONSTER][COOLDOWN] ${MonsterType[monster.type]} | Remaining ${Math.ceil(this.attackCooldown)}ms`
+            );
+            return false;
+        }
         this.attackCooldown = isOriginalMonsterMode() ? (player.equippedWeapon?.attackIntervalMs ?? this.attackInterval) : this.attackInterval;
         onAttack?.();
         const healthBefore = monster.health;
         const hit = this.combatSystem.attack(player, monster);
         const damage = healthBefore - monster.health;
-        console.log(`[UTUMNO][BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${player.equippedWeapon?.name ?? "Unarmed"} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}`);
+        // Diagnostic only: do not alter or add any RNG calls to original melee.
+        const accuracy = isOriginalMonsterMode() ? (() => {
+            const armorToHit = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);
+            const weaponToHit = player.equippedWeapon?.toHit ?? 0;
+            const quality = meleeAttackQuality(player.level, weaponToHit, armorToHit);
+            const ac = monster.originalArmorClass ?? 0;
+            return ` | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac) * 100).toFixed(1)}%`;
+        })() : "";
+        console.log(`[UTUMNO][BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${player.equippedWeapon?.name ?? "Unarmed"} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}${accuracy}`);
         if (!monster.isDead) return false;
         const xpAwarded = monster.originalExperienceNumerator !== undefined
             ? player.gainMonsterExperience(monster.originalExperienceNumerator)
             : (player.gainExperience(monster.experienceReward), monster.experienceReward);
-        console.log(`[UTUMNO][BALANCE][MONSTER][KILL] Depth ${depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP +${xpAwarded} | Total XP ${player.experience}/${player.experienceToNextLevel}`);
+        console.log(`[UTUMNO][BALANCE][MONSTER][KILL] Depth ${depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP +${xpAwarded} | Fraction ${player.experienceFraction}/65536 | Total XP ${player.experience}/${player.experienceToNextLevel}`);
         this.groundItems.drop(monster, depth);
         return true;
     }

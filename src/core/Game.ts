@@ -178,10 +178,20 @@ export class Game {
         this.shopSystem.close();
         this.input.mouseDestination = null;
         this.hud.hideGameOver();
-        this.world.removeChildren();
-        this.portalRenderer = null;
+        // Release the previous level BEFORE discarding references. removeChildren()
+        // alone leaves old DungeonRenderer instances in its static registry.
         this.groundItemSystem.clear();
         this.treasureChestSystem.clear();
+        this.monsterRenderers.clear();
+        if (this.dungeonRenderer) this.dungeonRenderer.destroy({ children: true });
+        if (this.playerRenderer) {
+            // Prompt graphics are reused after transitions; detach them first.
+            this.playerRenderer.removeChild(this.entrancePrompt);
+            this.playerRenderer.destroy({ children: true });
+        }
+        if (this.portalRenderer) this.portalRenderer.destroy({ children: true });
+        this.world.removeChildren();
+        this.portalRenderer = null;
         const generated = this.levelGeneration.generate(depth, enteringFrom, this.player);
         recordStage("generation");
         this.level = generated.level;
@@ -630,6 +640,7 @@ export class Game {
     private updateMonsterVisibility(): void {
         this.monsterRenderers.updateVisibility(this.monsters, this.level);
         this.treasureChestSystem.updateVisibility(this.level);
+        this.groundItemSystem.updateVisibility(this.level);
     }
 
     private gameOver(): void {
@@ -673,10 +684,11 @@ export class Game {
             this.player.experience,
             this.player.experienceToNextLevel
         );
-        this.hud.setCombatStats(
-            this.player.attackPower,
-            this.player.defensePower
-        );
+        const weaponDamage = this.player.equippedWeapon?.damage;
+        const attackLabel = weaponDamage
+            ? `${Math.max(0, weaponDamage.count + this.player.attackPower + (weaponDamage.bonus ?? 0))}–${Math.max(0, weaponDamage.count * weaponDamage.sides + this.player.attackPower + (weaponDamage.bonus ?? 0))}`
+            : `${this.player.attackPower}`;
+        this.hud.setCombatStats(attackLabel, this.player.defensePower);
         this.hud.setGold(this.player.gold);
     }
 
