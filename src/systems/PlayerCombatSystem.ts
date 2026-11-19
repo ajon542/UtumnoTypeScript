@@ -4,6 +4,7 @@ import { Player } from "../entities/Player";
 import { CombatSystem } from "./CombatSystem";
 import { GroundItemSystem } from "./GroundItemSystem";
 import { meleeAttackQuality, playerHitChance } from "./OriginalCombatRules";
+import { warriorAttackIntervalMs, warriorBlowsPerRound } from "./OriginalWarriorMelee";
 
 export class PlayerCombatSystem {
     private readonly combatSystem = new CombatSystem();
@@ -25,7 +26,7 @@ export class PlayerCombatSystem {
             );
             return false;
         }
-        this.attackCooldown = isOriginalMonsterMode() ? (player.equippedWeapon?.attackIntervalMs ?? this.attackInterval) : this.attackInterval;
+        this.attackCooldown = isOriginalMonsterMode() ? warriorAttackIntervalMs(player.equippedWeapon) : this.attackInterval;
         onAttack?.();
         const healthBefore = monster.health;
         const hit = this.combatSystem.attack(player, monster);
@@ -36,7 +37,7 @@ export class PlayerCombatSystem {
             const weaponToHit = player.equippedWeapon?.toHit ?? 0;
             const quality = meleeAttackQuality(player.level, weaponToHit, armorToHit);
             const ac = monster.originalArmorClass ?? 0;
-            return ` | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac) * 100).toFixed(1)}%`;
+            return ` | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac) * 100).toFixed(1)}% | Blows ${warriorBlowsPerRound(player.equippedWeapon)} | Attack Interval ${Math.round(this.attackCooldown)}ms`;
         })() : "";
         console.log(`[UTUMNO][BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${player.equippedWeapon?.name ?? "Unarmed"} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}${accuracy}`);
         if (!monster.isDead) return false;
