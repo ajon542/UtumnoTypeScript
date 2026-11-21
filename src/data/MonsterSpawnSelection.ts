@@ -2,34 +2,53 @@ import { isOriginalMonsterMode } from "./OriginalMonsterMode";
 import { MonsterType } from "../entities/Monster";
 import { MONSTER_DEFINITIONS } from "./MonsterConfig";
 
-/** Preserve the shallow-floor zero-draw path and legacy cumulative thresholds. */
-export function rollMonsterType(depth: number, random: () => number = Math.random): MonsterType {
-    if (isOriginalMonsterMode()) {
-        // Original r_info rarity and depth guide selection. Unlike M2.34's
-        // uniform last-three-level pool, weaker monsters remain possible deeper.
-        // This is a documented real-time approximation, not Angband's allocation table.
-        const candidates = Object.keys(MONSTER_DEFINITIONS).map(Number).filter(type => {
-            const def = MONSTER_DEFINITIONS[type as MonsterType];
-            return Number.isInteger(type) && def.originalDepth !== undefined && def.originalDepth <= depth;
-        }) as MonsterType[];
-        if (candidates.length === 0) return MonsterType.GiantWhiteMouse;
-        const weights = candidates.map(type => {
-            const def = MONSTER_DEFINITIONS[type];
-            const distance = Math.max(0, depth - def.originalDepth!);
-            // Suppress shallow creatures gradually, never abruptly remove them.
-            return 1 / (Math.max(1, def.originalRarity ?? 1) * (1 + distance * distance / 16));
-        });
-        const total = weights.reduce((sum, weight) => sum + weight, 0);
-        let ticket = Math.min(1 - Number.EPSILON, Math.max(0, random())) * total;
-        for (let i = 0; i < candidates.length; i++) {
-            ticket -= weights[i];
-            if (ticket < 0) return candidates[i];
+/**
+ * AngbandPlus monster.cpp:get_mon_num adapted to the imported real-time roster.
+ * The original selects uniformly from eligible race entries, rejects by rarity,
+ * and occasionally re-rolls to prefer a higher native-depth race. It also makes
+ * two independent 1/NASTY_MON deeper-level boosts (consts.h: NASTY_MON=50).
+ *
+ * This keeps the game's existing imported roster; no unimplemented races are
+ * fabricated. At depth 1 all ten imported races have rarity 1 and native depth
+ * 1, so this cannot make Large Brown Snakes rarer than Kobolds.
+ */
+function originalMonsterSelection(depth: number, random: () => number): MonsterType {
+    let allocationDepth = Math.max(0, Math.floor(depth));
+    if (allocationDepth > 0) {
+        for (let i = 0; i < 2; i++) {
+            if (random() < 1 / 50) allocationDepth += Math.min(5, Math.floor(allocationDepth / 4) + 2);
         }
-        return candidates[candidates.length - 1];
     }
-    if (depth < MONSTER_DEFINITIONS[MonsterType.Goblin].spawn.minDepth) {
-        return MonsterType.Rat;
+    allocationDepth = Math.min(127, allocationDepth);
+    const eligible = Object.keys(MONSTER_DEFINITIONS)
+        .map(Number)
+        .filter(type => Number.isInteger(type) && MONSTER_DEFINITIONS[type as MonsterType].originalDepth !== undefined &&
+            MONSTER_DEFINITIONS[type as MonsterType].originalDepth! > 0 &&
+            MONSTER_DEFINITIONS[type as MonsterType].originalDepth! <= allocationDepth) as MonsterType[];
+    if (!eligible.length) return MonsterType.GiantWhiteMouse;
+
+    const draw = (): MonsterType => eligible[Math.min(eligible.length - 1, Math.floor(Math.max(0, random()) * eligible.length))];
+    for (let attempt = 0; attempt < 10000; attempt++) {
+        const percentile = Math.floor(random() * 100);
+        let selected = draw();
+        const chooseDeeper = () => {
+            const other = draw();
+            if ((MONSTER_DEFINITIONS[other].originalDepth ?? 0) > (MONSTER_DEFINITIONS[selected].originalDepth ?? 0)) selected = other;
+        };
+        // monster.cpp:get_mon_num: 10% pick best of three; next 50% best of two.
+        if (percentile < 10) chooseDeeper();
+        if (percentile < 60) chooseDeeper();
+        const rarity = Math.max(1, MONSTER_DEFINITIONS[selected].originalRarity ?? 1);
+        if (Math.floor(random() * rarity) === 0) return selected;
     }
+    // Only reachable if all eligible candidates are rejected repeatedly.
+    return eligible[0];
+}
+
+/** Preserve shallow-floor zero-draw path and the default-mode legacy thresholds. */
+export function rollMonsterType(depth: number, random: () => number = Math.random): MonsterType {
+    if (isOriginalMonsterMode()) return originalMonsterSelection(depth, random);
+    if (depth < MONSTER_DEFINITIONS[MonsterType.Goblin].spawn.minDepth) return MonsterType.Rat;
     const roll = random();
     const orc = MONSTER_DEFINITIONS[MonsterType.Orc].spawn;
     const goblin = MONSTER_DEFINITIONS[MonsterType.Goblin].spawn;

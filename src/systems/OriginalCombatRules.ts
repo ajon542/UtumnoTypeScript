@@ -8,23 +8,36 @@ export function clampChance(value: number): number {
 
 /** AngbandPlus 6f7afcf: tables.cpp (Human + Warrior), xtra1.cpp and cmd1.cpp:test_hit.
  * Level-1 skill = 70 + floor(45 / 10) = 74. Bonuses count three points each.
- * This models the base Human Warrior skill; stat-dependent to-hit modifiers
- * are not represented by the current player model and are a separate fidelity task.
+ * This models the base Human Warrior skill; Strength and Dexterity to-hit
+ * modifiers are incorporated separately from their original stat index tables.
  */
+/** AngbandPlus tables.cpp adj_str_th and adj_dex_th, each stored +128 in C++.
+ * Indices use 3..18 -> 0..15, 18/10 -> 16, etc. A bonus of zero is
+ * deliberately available to old bare-skill callers and tests.
+ */
+export const ORIGINAL_STR_TO_HIT = [-3, -2, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 15, 15] as const;
+export const ORIGINAL_DEX_TO_HIT = [-6, -4, -3, -2, -1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 20] as const;
+
+export function warriorStatToHitBonus(strengthIndex: number, dexterityIndex: number): number {
+    const str = Math.max(0, Math.min(ORIGINAL_STR_TO_HIT.length - 1, Math.floor(strengthIndex)));
+    const dex = Math.max(0, Math.min(ORIGINAL_DEX_TO_HIT.length - 1, Math.floor(dexterityIndex)));
+    return ORIGINAL_STR_TO_HIT[str] + ORIGINAL_DEX_TO_HIT[dex];
+}
+
 export function warriorMeleeSkill(level: number): number {
     return 70 + Math.floor(45 * Math.max(1, Math.floor(level)) / 10);
 }
 
-export function meleeAttackQuality(level: number, weaponToHit: number, armorToHit: number): number {
-    return warriorMeleeSkill(level) + 3 * (weaponToHit + armorToHit);
+export function meleeAttackQuality(level: number, weaponToHit: number, armorToHit: number, statToHit = 0): number {
+    return warriorMeleeSkill(level) + 3 * (weaponToHit + armorToHit + statToHit);
 }
 
 /** Exact discrete probability of cmd1.cpp:test_hit for a visible target.
  * First percentile roll auto-hits on 0..4 and auto-misses on 5..9.
  * Remaining 90% rolls compare rand_int(chance) against floor(AC*3/4).
  */
-export function playerHitChance(level: number, weaponToHit: number, armorToHit: number, monsterAC: number, visible = true): number {
-    let chance = meleeAttackQuality(level, weaponToHit, armorToHit);
+export function playerHitChance(level: number, weaponToHit: number, armorToHit: number, monsterAC: number, visible = true, statToHit = 0): number {
+    let chance = meleeAttackQuality(level, weaponToHit, armorToHit, statToHit);
     if (chance <= 0) return 0.05;
     if (!visible) chance = Math.floor((chance + 1) / 2);
     const threshold = Math.floor(Math.max(0, monsterAC) * 3 / 4);
@@ -35,10 +48,10 @@ export function playerHitChance(level: number, weaponToHit: number, armorToHit: 
 /** Execute the two independent rolls of the original test_hit, not a
  * single probability roll. This also preserves deterministic RNG sequencing.
  */
-export function rollPlayerHit(level: number, weaponToHit: number, armorToHit: number, monsterAC: number, visible = true, random: () => number = Math.random): boolean {
+export function rollPlayerHit(level: number, weaponToHit: number, armorToHit: number, monsterAC: number, visible = true, random: () => number = Math.random, statToHit = 0): boolean {
     const percentile = Math.floor(random() * 100);
     if (percentile < 10) return percentile < 5;
-    let chance = meleeAttackQuality(level, weaponToHit, armorToHit);
+    let chance = meleeAttackQuality(level, weaponToHit, armorToHit, statToHit);
     if (chance <= 0) return false;
     if (!visible) chance = Math.floor((chance + 1) / 2);
     return Math.floor(random() * chance) >= Math.floor(monsterAC * 3 / 4);

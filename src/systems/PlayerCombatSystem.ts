@@ -3,7 +3,7 @@ import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { CombatSystem } from "./CombatSystem";
 import { GroundItemSystem } from "./GroundItemSystem";
-import { meleeAttackQuality, playerHitChance } from "./OriginalCombatRules";
+import { meleeAttackQuality, playerHitChance, warriorStatToHitBonus } from "./OriginalCombatRules";
 import { warriorAttackIntervalMs, warriorBlowsPerRound } from "./OriginalWarriorMelee";
 
 export class PlayerCombatSystem {
@@ -35,9 +35,10 @@ export class PlayerCombatSystem {
         const accuracy = isOriginalMonsterMode() ? (() => {
             const armorToHit = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);
             const weaponToHit = player.equippedWeapon?.toHit ?? 0;
-            const quality = meleeAttackQuality(player.level, weaponToHit, armorToHit);
+            const statToHit = warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex);
+            const quality = meleeAttackQuality(player.level, weaponToHit, armorToHit, statToHit);
             const ac = monster.originalArmorClass ?? 0;
-            return ` | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac) * 100).toFixed(1)}% | Blows ${warriorBlowsPerRound(player.equippedWeapon, player.strengthIndex, player.dexterityIndex)} | Attack Interval ${Math.round(this.attackCooldown)}ms`;
+            return ` | Stat To-Hit +${statToHit} | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac, true, statToHit) * 100).toFixed(1)}% | Blows ${warriorBlowsPerRound(player.equippedWeapon, player.strengthIndex, player.dexterityIndex)} | Attack Interval ${Math.round(this.attackCooldown)}ms`;
         })() : "";
         console.log(`[UTUMNO][BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${player.equippedWeapon?.name ?? "Unarmed"} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}${accuracy}`);
         if (!monster.isDead) return false;
