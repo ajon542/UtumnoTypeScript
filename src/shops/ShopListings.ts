@@ -10,7 +10,8 @@ function listingKey(item: Item): string {
         item.name, item.type, item.effect ?? null, item.baseValue ?? null,
         damage ? [damage.count, damage.sides, damage.bonus] : null,
         item.defense, item.strength, item.equipmentSlot ?? null,
-        item.visualId ?? null, item.value, item.sellValue
+        item.visualId ?? null, item.toHit, item.attackIntervalMs ?? null,
+        item.originalKindId ?? null, item.value, item.sellValue
     ]);
 }
 

@@ -9,6 +9,7 @@ type GameInternals = {
     input: { clear(): void };
     updateHud(): void;
     depth: number;
+    shopSystem: { restockAll(): void; isOpen: boolean; close(): void };
     debugChangeDepth(change: number): void;
 };
 
@@ -27,6 +28,12 @@ export class GameAdapter {
     setPlayerLevel(level: number): void {
         this.internals.player.debugSetLevel(level);
         this.internals.updateHud();
+    }
+    restockShops(): void {
+        // If a shop is open, close the stale listing so it can be reopened with fresh stock.
+        if (this.internals.shopSystem.isOpen) this.internals.shopSystem.close();
+        this.internals.shopSystem.restockAll();
+        console.log("[UTUMNO][SHOP][DEV] All shops manually restocked");
     }
     restoreHealth(): void {
         this.internals.player.heal(this.internals.player.maxHealth);

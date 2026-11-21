@@ -14,7 +14,8 @@ export class DeveloperToolkit {
         private readonly changeDepth: (change: number) => void,
         private readonly getPlayerLevel: () => number,
         private readonly setPlayerLevel: (level: number) => void,
-        private readonly restoreHealth: () => void) {
+        private readonly restoreHealth: () => void,
+        private readonly restockShops: () => void) {
         this.root = document.createElement("div");
         this.root.id = "utumno-dev-toolkit";
         this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
@@ -62,6 +63,7 @@ export class DeveloperToolkit {
         makeButton("+10,000 gold", () => this.addGold(10000));
         makeButton("Reset to 100", () => this.setGold(100));
         makeButton("Restore full HP", () => this.restoreHealth());
+        makeButton("Restock All Shops", () => this.restockShops());
         panel.append(buttons);
         const levelForm = document.createElement("form");
         levelForm.style.cssText = "display:flex;gap:8px;margin:10px 0";

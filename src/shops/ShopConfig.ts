@@ -64,35 +64,77 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
 /** Kept as a public compatibility alias for existing callers. */
 export const cloneItem = cloneStockItem;
 
+/** Convert source equipment kinds without changing their combat stats or shop prices. */
+function originalWeaponStock(kind: typeof ORIGINAL_WEAPON_KINDS[number]): Item {
+    return new Item(kind.name, ItemType.Weapon, {
+        damage: { count: kind.dice[0], sides: kind.dice[1], bonus: kind.toDamage },
+        toHit: kind.toHit,
+        baseValue: kind.value,
+        originalKindId: kind.sourceId
+    });
+}
+
+function originalArmorStock(kind: typeof ORIGINAL_ARMOR_KINDS[number]): Item {
+    const slot = EquipmentSlot[kind.slot as keyof typeof EquipmentSlot];
+    if (!slot) throw new Error(`Unsupported original armour slot: ${kind.slot}`);
+    return new Item(kind.name, ItemType.Armor, {
+        equipmentSlot: slot, defense: kind.armor, toHit: kind.toHit,
+        baseValue: kind.value, originalKindId: kind.sourceId
+    });
+}
+
+/** Random selection without duplicate equipment kinds within a single restock. */
+function sampleDistinct<T>(pool: readonly T[], count: number): T[] {
+    const remaining = [...pool];
+    const selected: T[] = [];
+    while (selected.length < count && remaining.length > 0) {
+        const index = Math.floor(Math.random() * remaining.length);
+        selected.push(remaining.splice(index, 1)[0]);
+    }
+    return selected;
+}
+
+/** Early town stocks original, affordable kinds; these ranges are shop adaptations,
+ * not a claim to reproduce AngbandPlus's complete store generation algorithm. */
 export function generateShopInventory(definition: ShopDefinition): Item[] {
-    if(isOriginalMonsterMode() && definition.type === TownShopType.Weaponsmith) {
-        const eligible = ORIGINAL_WEAPON_KINDS.filter(k => k.depth <= 5 && k.value >= 10 && k.value <= 225);
-        // Every restock offers a stable basic dagger plus four varied, affordable weapons.
-        const basic = ORIGINAL_WEAPON_KINDS.find(k => k.sourceId === 43)!;
-        const pool = eligible.filter(k => k.sourceId !== basic.sourceId);
-        const selected = [basic, ...Array.from({length:4}, () => pool[Math.floor(Math.random()*pool.length)])];
-        return selected.map(k => new Item(k.name, ItemType.Weapon, {
-            damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage},
-            toHit:k.toHit, attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),
-            baseValue:k.value, originalKindId:k.sourceId
-        }));
-    }
-    if(isOriginalMonsterMode() && definition.type === TownShopType.Armoury) {
-        const eligible = ORIGINAL_ARMOR_KINDS.filter(k => k.depth <= 5 && k.value <= 150);
-        const fixed = [91,94,101,103,125].map(id => ORIGINAL_ARMOR_KINDS.find(k => k.sourceId === id)!);
-        const selected = fixed.map((k, i) => i < 2 ? k : eligible[Math.floor(Math.random()*eligible.length)]);
-        return selected.map(k => new Item(k.name, ItemType.Armor, {
-            equipmentSlot:EquipmentSlot[k.slot as keyof typeof EquipmentSlot],
-            defense:k.armor,toHit:k.toHit,baseValue:k.value,originalKindId:k.sourceId
-        }));
-    }
-    if(isOriginalMonsterMode() && definition.type === TownShopType.GeneralStore) {
-        const k=ORIGINAL_WEAPON_KINDS.find(x=>x.sourceId===43)!;
-        return [new Item(k.name,ItemType.Weapon,{damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage},baseValue:k.value,toHit:k.toHit,attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),originalKindId:k.sourceId})];
+    if (isOriginalMonsterMode()) {
+        switch (definition.type) {
+            case TownShopType.Weaponsmith: {
+                const basic = ORIGINAL_WEAPON_KINDS.find(k => k.sourceId === 43)!;
+                const pool = ORIGINAL_WEAPON_KINDS.filter(k =>
+                    k.sourceId !== basic.sourceId && k.depth <= 5 && k.value >= 10 && k.value <= 225
+                );
+                return [basic, ...sampleDistinct(pool, 4)].map(originalWeaponStock);
+            }
+            case TownShopType.Armoury: {
+                // At least one affordable option per represented armour slot.
+                // The imported catalogue has no leg armour; don't invent any.
+                const pool = ORIGINAL_ARMOR_KINDS.filter(k =>
+                    k.depth <= 5 && k.value > 0 && k.value <= 150 &&
+                    EquipmentSlot[k.slot as keyof typeof EquipmentSlot] !== undefined
+                );
+                const slots = ["Feet", "Head", "Chest", "Hands"];
+                const staple = slots.map(slot =>
+                    pool.filter(k => k.slot === slot).sort((a, b) => a.value - b.value)[0]
+                ).filter((kind): kind is typeof pool[number] => kind !== undefined);
+                const extra = sampleDistinct(pool.filter(k =>
+                    !staple.some(s => s.sourceId === k.sourceId)), 1);
+                return [...staple, ...extra].map(originalArmorStock);
+            }
+            case TownShopType.GeneralStore: {
+                const basic = ORIGINAL_WEAPON_KINDS.find(k => k.sourceId === 43)!;
+                const basics = [101, 125].map(id => ORIGINAL_ARMOR_KINDS.find(k => k.sourceId === id)!)
+                    .map(originalArmorStock);
+                return [
+                    originalWeaponStock(basic), ...basics,
+                    createConsumableItem(findConsumableDefinition("Health Potion")),
+                    createConsumableItem(findConsumableDefinition("Town Portal Scroll"))
+                ];
+            }
+        }
     }
     const pool = definition.inventory;
     if (pool.length === 0) return [];
-    // Preserve the original stock size, but randomize which items appear.
     return Array.from({ length: pool.length }, () =>
         cloneItem(pool[Math.floor(Math.random() * pool.length)])
     );

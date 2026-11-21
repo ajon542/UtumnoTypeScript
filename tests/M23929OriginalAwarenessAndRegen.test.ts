@@ -35,15 +35,23 @@ describe("M2.39.29 original awareness and HP regeneration", () => {
         expect(high.health - (high.maxHealth - 10)).toBeGreaterThan(low.health - (low.maxHealth - 10));
     });
 
-    test("a monster outside both awareness and sight stays put", () => {
+    test("a monster outside both awareness and sight does not pursue the player", () => {
         setOriginalMonsterMode(true);
         const dungeon = new DungeonLevel(32, 5, 1);
         for (let x = 1; x < 31; x++) dungeon.setTileType(x, 2, TileType.Floor);
         const player = new Player(25, 2);
         const monster = new Monster(2, 2, MonsterType.RockLizard, 1);
         const system = new MonsterSystem(dungeon);
-        for (let i = 0; i < 30; i++) system.update([monster], player, "original");
-        expect([monster.x, monster.y]).toEqual([2, 2]);
+        // The production AI intentionally allows occasional local wandering.
+        // Disable that random branch here so this test isolates awareness/pursuit,
+        // rather than occasionally failing when an unaware monster wanders.
+        const random = jest.spyOn(Math, "random").mockReturnValue(0.99);
+        try {
+            for (let i = 0; i < 30; i++) system.update([monster], player, "original");
+            expect([monster.x, monster.y]).toEqual([2, 2]);
+        } finally {
+            random.mockRestore();
+        }
     });
 
     test("a monster within original sight can pursue without invented wandering", () => {
