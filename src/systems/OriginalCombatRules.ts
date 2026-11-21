@@ -18,6 +18,27 @@ export function clampChance(value: number): number {
 export const ORIGINAL_STR_TO_HIT = [-3, -2, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 15, 15] as const;
 export const ORIGINAL_DEX_TO_HIT = [-6, -4, -3, -2, -1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 20] as const;
 
+/** AngbandPlus tables.cpp:adj_str_td, stored as a +128 offset in the C++ table.
+ * Item enchantment to-damage bonuses remain in DiceRoll.bonus; do not add them twice.
+ */
+export const ORIGINAL_STR_TO_DAMAGE = [-2, -2, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20] as const;
+
+/** AngbandPlus tables.cpp adj_dex_ta, offset by 128 in C++.
+ * xtra1.cpp:calc_bonuses adds this to to_a, on top of equipment AC/to_a.
+ * Keep negative modifiers (low Dexterity) rather than silently dropping them.
+ */
+export const ORIGINAL_DEX_TO_ARMOR = [-10, -7, -5, -3, -2, -1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 15, 17, 19, 21, 22, 23, 24, 25, 26, 28, 30, 32] as const;
+
+export function warriorDexterityArmorBonus(dexterityIndex: number): number {
+    const index = Math.max(0, Math.min(ORIGINAL_DEX_TO_ARMOR.length - 1, Math.floor(dexterityIndex)));
+    return ORIGINAL_DEX_TO_ARMOR[index];
+}
+
+export function warriorStrengthDamageBonus(strengthIndex: number): number {
+    const index = Math.max(0, Math.min(ORIGINAL_STR_TO_DAMAGE.length - 1, Math.floor(strengthIndex)));
+    return ORIGINAL_STR_TO_DAMAGE[index];
+}
+
 export function warriorStatToHitBonus(strengthIndex: number, dexterityIndex: number): number {
     const str = Math.max(0, Math.min(ORIGINAL_STR_TO_HIT.length - 1, Math.floor(strengthIndex)));
     const dex = Math.max(0, Math.min(ORIGINAL_DEX_TO_HIT.length - 1, Math.floor(dexterityIndex)));

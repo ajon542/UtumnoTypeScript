@@ -12,7 +12,9 @@ describe("M2.39.29 original awareness and HP regeneration", () => {
     test("HP regeneration retains the AngbandPlus fixed-point remainder", () => {
         setOriginalMonsterMode(true);
         const player = new Player(1, 1);
-        player.takeDamage(5);
+        // Apply an exact 5 HP loss: this test measures regeneration, not armour mitigation.
+        player.takeDamage(5, true);
+        expect(player.health).toBe(14);
         // 10 world processes: each receives maxHP*197+1442 fixed point.
         for (let i = 0; i < 10; i++) player.updateRegeneration(10 * ORIGINAL_ENERGY_STEP_MS);
         expect(player.health).toBe(14); // 10 * (19*197+1442) < 65536.

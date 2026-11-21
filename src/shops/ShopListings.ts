@@ -1,3 +1,6 @@
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
+import { WeaponEvaluationContext } from "../systems/EquipmentEvaluation";
+import { expectedWeaponDamage, warriorStrengthDamageBonus } from "../systems/OriginalCombatRules";
 import { Item, ItemType } from "../items/Item";
 
 export function sameShopListingItem(a: Item, b: Item): boolean {
@@ -38,9 +41,20 @@ export function shopListings(items: readonly Item[]): ShopListing[] {
 }
 
 /** A concise comparison against the item equipped in the same slot. */
-export function equipmentComparison(item: Item, equipped?: Item): string | null {
-    if (item.type === ItemType.Consumable) return null;
+export function equipmentComparison(item: Item, equipped?: Item, context?: WeaponEvaluationContext): string | null {
+    if (item.type === ItemType.Consumable || item === equipped) return null;
     if (item.type === ItemType.Weapon) {
+        if (context && isOriginalMonsterMode()) {
+            // Compare damage PER SUCCESSFUL HIT, independently of attack speed and hit chance.
+            // An empty weapon slot uses the player's existing unarmed base attack (1).
+            // The actual damage dice remain visible even if no weapon is equipped.
+            const strengthBonus = context.strengthIndex === undefined ? 1 : warriorStrengthDamageBonus(context.strengthIndex);
+            const average = (weapon?: Item): number => weapon?.damage
+                ? expectedWeaponDamage(weapon.damage.count, weapon.damage.sides, weapon.damage.bonus, strengthBonus)
+                : 1 + strengthBonus;
+            const difference = Number((average(item) - average(equipped)).toFixed(2));
+            return `vs equipped: ${difference >= 0 ? "+" : ""}${difference} avg damage`;
+        }
         const average = (weapon?: Item): number => weapon?.damage
             ? weapon.damage.count * (weapon.damage.sides + 1) / 2 + weapon.damage.bonus
             : 0;

@@ -6,6 +6,7 @@ import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType, VisibilityState } from "../dungeon/Tile";
 import { stairAtEntrance } from "../systems/StairFootprint";
 import { Player } from "../entities/Player";
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Camera } from "../rendering/Camera";
 import { DungeonRenderer } from "../rendering/DungeonRenderer";
 import { EntityRenderer } from "../rendering/EntityRenderer";
@@ -196,6 +197,7 @@ export class Game {
         recordStage("generation");
         this.level = generated.level;
         this.player = generated.player;
+        this.hud.setEquipmentComparisonPlayer(this.player);
         this.updateHud();
         this.updateStairPrompt();
         console.log(
@@ -662,6 +664,7 @@ export class Game {
         this.deepestDepthReached = 1;
         this.shopSystem.restockAll();
         this.player = createStartingPlayer(0, 0);
+        this.hud.setEquipmentComparisonPlayer(this.player);
         this.returnPortalDepth = null;
         this.monsterUpdateTimer = 0;
         this.originalMonsterUpdateTimer = 0;
@@ -687,7 +690,7 @@ export class Game {
         const weaponDamage = this.player.equippedWeapon?.damage;
         const attackLabel = weaponDamage
             ? `${Math.max(0, weaponDamage.count + this.player.attackPower + (weaponDamage.bonus ?? 0))}–${Math.max(0, weaponDamage.count * weaponDamage.sides + this.player.attackPower + (weaponDamage.bonus ?? 0))}`
-            : `${this.player.attackPower}`;
+            : `${this.player.attackPower + (isOriginalMonsterMode() ? 1 : 0)}`;
         this.hud.setCombatStats(attackLabel, this.player.defensePower);
         this.hud.setGold(this.player.gold);
     }

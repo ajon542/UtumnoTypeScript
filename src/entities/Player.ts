@@ -15,6 +15,7 @@ import { originalXpThreshold, ORIGINAL_XP_FRACTION_SCALE, ORIGINAL_PLAYER_EXP_TH
 import { weaponScore, armorScore } from "../systems/EquipmentEvaluation";
 import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
 import { WARRIOR_BASE_STATS, WARRIOR_STARTING_STR_INDEX, WARRIOR_STARTING_DEX_INDEX } from "../systems/WarriorStartingAttributes";
+import { warriorStrengthDamageBonus, warriorDexterityArmorBonus } from "../systems/OriginalCombatRules";
 
 export class Player extends Entity {
     public health: number;
@@ -328,9 +329,19 @@ export class Player extends Entity {
         this.inventory.unshift(item);
     }
 
+    private weaponEvaluationContext() {
+        return {
+            level: this.level,
+            strengthIndex: this.strengthIndex,
+            dexterityIndex: this.dexterityIndex,
+            armorToHit: Object.values(this.equippedArmorSlots).reduce((n, armor) => n + (armor?.toHit ?? 0), 0),
+            monsterAC: 10
+        };
+    }
+
     public equipIfBetter(item: Item): void {
         if (item.type === ItemType.Weapon) {
-            if (!this.equippedWeapon || weaponScore(item, isOriginalMonsterMode()) > weaponScore(this.equippedWeapon, isOriginalMonsterMode())) this.equipItem(item);
+            if (!this.equippedWeapon || weaponScore(item, isOriginalMonsterMode(), this.weaponEvaluationContext()) > weaponScore(this.equippedWeapon, isOriginalMonsterMode(), this.weaponEvaluationContext())) this.equipItem(item);
         } else if (item.type === ItemType.Armor) {
             const slot = item.equipmentSlot;
             if (!slot || !EQUIPPABLE_ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
@@ -339,12 +350,19 @@ export class Player extends Entity {
         }
     }
 
+    /** Original mode returns the character's Strength to-damage modifier.
+     * Weapon dice and the weapon's to-damage bonus are added separately.
+     * No non-weapon to-damage items are represented in the current item model.
+     */
     public get attackPower(): number {
-        return PLAYER_BASE_ATTACK;
+        return isOriginalMonsterMode() ? warriorStrengthDamageBonus(this.strengthIndex) : PLAYER_BASE_ATTACK;
     }
 
     public get defensePower(): number {
-        return EQUIPPABLE_ARMOR_SLOTS.reduce((total, slot) => total + (this.equippedArmorSlots[slot]?.defense ?? 0), 0);
+        const equipmentAC = EQUIPPABLE_ARMOR_SLOTS.reduce((total, slot) => total + (this.equippedArmorSlots[slot]?.defense ?? 0), 0);
+        // Original source xtra1.cpp adds DEX to_a to all equipped armour AC.
+        // Legacy mode retains its existing equipment-only defence calculation.
+        return equipmentAC + (isOriginalMonsterMode() ? warriorDexterityArmorBonus(this.dexterityIndex) : 0);
     }
 
     /** Pre-rolled Human Warrior maximum HP at a given level. */

@@ -3,8 +3,22 @@ import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
 import { shopListings, equipmentComparison } from "../shops/ShopListings";
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
+import { Player } from "../entities/Player";
+import { warriorAttackIntervalMs, warriorBlowsPerRound } from "../systems/OriginalWarriorMelee";
 
 export class HudRenderer extends Container {
+    private comparisonPlayer?: Player;
+    /** Read live level, STR/DEX and worn armour so comparisons track actual attacks. */
+    public setEquipmentComparisonPlayer(player: Player): void { this.comparisonPlayer = player; }
+    private compareItem(item: Item, worn?: Item): string | null {
+        const player = this.comparisonPlayer;
+        const context = player && isOriginalMonsterMode() ? {
+            level: player.level, strengthIndex: player.strengthIndex, dexterityIndex: player.dexterityIndex,
+            armorToHit: Object.values(player.equippedArmorSlots).reduce((n, armour) => n + (armour?.toHit ?? 0), 0)
+        } : undefined;
+        return equipmentComparison(item, worn, context);
+    }
     private readonly depthText: Text;
     private readonly healthText: Text;
     private readonly healthBar = new Graphics();
@@ -350,17 +364,17 @@ export class HudRenderer extends Container {
             this.inventoryWindow.addChild(g);
             if (!item) continue;
             this.invIcon(item, x + 57, y + 32, 49);
-            if (item.type !== ItemType.Consumable) {
-                const worn = item.type === ItemType.Weapon ? equippedWeapon
-                    : EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
-                        ? armorSlots[item.equipmentSlot as ArmorSlot] : undefined;
-                const comparison = equipmentComparison(item, worn);
-                const match = comparison?.match(/([+-]?\d+(?:\.\d+)?)\s+(avg damage|defence)$/);
+            if (item.type === ItemType.Weapon && item.damage) {
+                // The item card shows intrinsic damage, not a speed-weighted DPS estimate.
+                this.invText(`DMG ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`,
+                    x + 57, y + 56, 12, 0xcbb69b, true);
+            } else if (item.type === ItemType.Armor) {
+                const worn = EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
+                    ? armorSlots[item.equipmentSlot as ArmorSlot] : undefined;
+                const match = this.compareItem(item, worn)?.match(/([+-]?\d+(?:\.\d+)?)\s*defence$/);
                 if (match) {
                     const difference = Number(match[1]);
-                    const signed = `${difference > 0 ? "+" : ""}${difference}`;
-                    this.invText(`${signed} ${item.type === ItemType.Weapon ? "DMG" : "DEF"}`,
-                        x + 57, y + 56, 12,
+                    this.invText(`${difference > 0 ? "+" : ""}${difference} DEF`, x + 57, y + 56, 12,
                         difference > 0 ? 0x9de1a3 : difference < 0 ? 0xf18b83 : 0xcbb69b, true);
                 }
             }
@@ -383,16 +397,25 @@ export class HudRenderer extends Container {
                         ? armorSlots[item.equipmentSlot as ArmorSlot] : undefined;
                 // Match shop comparison wording and keep it on the detail row,
                 // in the free space before the action buttons.
-                const comparison = equipmentComparison(item, worn);
+                const comparison = this.compareItem(item, worn);
                 if (comparison) {
-                    const match = comparison.match(/([+-]?\d+(?:\.\d+)?)\s+(avg damage|defence)$/);
+                    const match = comparison.match(/([+-]?\d+(?:\.\d+)?)\s*(avg damage|defence)$/);
                     if (match) {
                         const difference = Number(match[1]);
-                        const label = `${difference > 0 ? "+" : ""}${difference} ${item.type === ItemType.Weapon ? "avg DMG" : "DEF"}`;
+                        const label = `${difference > 0 ? "+" : ""}${difference} ${item.type === ItemType.Weapon ? "DMG" : "DEF"}`;
                         this.invText(label, 390, 476, 14,
                             difference > 0 ? 0x9de1a3 : difference < 0 ? 0xf18b83 : 0xcbb69b);
                     }
                 }
+            }
+            if (item.type === ItemType.Weapon && isOriginalMonsterMode()) {
+                // Attack frequency belongs in selected item details, never on item cards.
+                const strength = this.comparisonPlayer?.strengthIndex;
+                const dexterity = this.comparisonPlayer?.dexterityIndex;
+                const blows = warriorBlowsPerRound(item, strength, dexterity);
+                const interval = warriorAttackIntervalMs(item, 110, strength, dexterity);
+                this.invText(`Attack speed: ${blows} ${blows === 1 ? "blow" : "blows"}/round (${Math.round(interval)} ms)`,
+                    36, 498, 13, 0xcbb69b);
             }
             if (this.selectedEquipment) {
                 const slot = this.selectedEquipment;
@@ -579,17 +602,14 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
             // Compare armour against its own slot, never against an unrelated piece.
             const worn = item.type === ItemType.Weapon ? equippedWeapon
                 : item.type === ItemType.Armor ? armorSlots[(item.equipmentSlot ?? EquipmentSlot.Chest) as ArmorSlot] ?? (item.equipmentSlot === EquipmentSlot.Chest ? equippedArmor : undefined) : undefined;
-            const delta = item.type !== ItemType.Consumable
-                ? (item.type === ItemType.Weapon
-                    ? (item.damage ? item.damage.count * (item.damage.sides + 1) / 2 + item.damage.bonus : 0)
-                        - (worn?.damage ? worn.damage.count * (worn.damage.sides + 1) / 2 + worn.damage.bonus : 0)
-                    : item.defense - (worn?.defense ?? 0))
-                : null;
+            const comparison = item.type === ItemType.Armor ? this.compareItem(item, worn) : null;
+            const match = comparison?.match(/([+-]?\d+(?:\.\d+)?)\s*defence$/);
+            const delta = match ? Number(match[1]) : null;
             this.drawLabel(stat, x + tileW / 2, y + (delta === null ? 175 : 165), 15, 0xc4c5bc, true);
             if (delta !== null) {
                 const value = Number(delta.toFixed(2));
                 const sign = value > 0 ? "+" : "";
-                this.drawLabel(`${sign}${value} ${item.type === ItemType.Weapon ? "avg DMG" : "DEF"}`,
+                this.drawLabel(`${sign}${value} DEF`,
                     x + tileW / 2, y + 184, 12, value > 0 ? 0x9de1a3 : value < 0 ? 0xff9e91 : 0xc4c5bc, true);
             }
             const listing = items[this.shopPage * 5 + i];

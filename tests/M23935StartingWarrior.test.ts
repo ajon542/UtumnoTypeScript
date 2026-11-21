@@ -28,7 +28,7 @@ describe("M2.39.35 Human Warrior starting foundation", () => {
         player.equipItem(player.inventory.find(i => i.name === "Chain Mail")!);
         player.equipItem(player.inventory.find(i => i.name === "Small Metal Shield")!);
         expect(player.equippedArmorSlots[EquipmentSlot.OffHand]?.name).toBe("Small Metal Shield");
-        expect(player.defensePower).toBe(17);
+        expect(player.defensePower).toBe(20); // Chain Mail 14 + Shield 3 + DEX 17 (+3 AC)
     });
     test("legacy character creation does not receive original-mode kit", () => {
         setOriginalMonsterMode(false);
