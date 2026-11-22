@@ -8,11 +8,11 @@ describe("M2.39.37 source-derived monster selection", () => {
 
     test("depth-1 roster shares the original native-depth and rarity (including snakes)", () => {
         const levelOne = Object.values(MONSTER_DEFINITIONS).filter(def => def.originalDepth === 1);
-        expect(levelOne).toHaveLength(10);
+        expect(levelOne).toHaveLength(14);
         expect(levelOne.every(def => def.originalRarity === 1)).toBe(true);
         expect(MONSTER_DEFINITIONS[MonsterType.Kobold].originalHpDice).toEqual([3, 7]);
         expect(MONSTER_DEFINITIONS[MonsterType.SmallKobold].originalHpDice).toEqual([2, 7]);
-        expect(MONSTER_DEFINITIONS[MonsterType.LargeBrownSnake].originalArmorClass).toBe(99);
+        expect(MONSTER_DEFINITIONS[MonsterType.LargeBrownSnake].originalArmorClass).toBe(35);
     });
 
     test("normal-depth selection cannot yield an unimported or deeper monster", () => {
@@ -38,7 +38,10 @@ describe("M2.39.37 source-derived monster selection", () => {
         const seq = [0, 0.5, 0.8, 0.99999, 0];
         let i = 0;
         const selected = rollMonsterType(1, () => seq[i++] ?? 0);
-        expect(MONSTER_DEFINITIONS[selected].originalDepth).toBe(2);
+        // The exact selected native depth depends on which source races have
+        // been implemented; the roll must remain legal and out of depth.
+        expect(MONSTER_DEFINITIONS[selected].originalDepth).toBeGreaterThan(1);
+        expect(MONSTER_DEFINITIONS[selected].originalDepth).toBeLessThanOrEqual(3);
     });
 
     test("default monster mode still uses the unchanged shallow Rat rule", () => {

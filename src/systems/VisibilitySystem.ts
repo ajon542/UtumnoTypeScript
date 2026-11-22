@@ -14,6 +14,9 @@ export class VisibilitySystem {
 
     public update(player: Player): void {
         this.markVisibleTilesAsExplored();
+        // Source blindness prevents seeing the map while preserving explored
+        // history. Re-expose tiles when the status expires.
+        if (player.isBlind) return;
 
         for (
             let y = player.y - this.visionRadius;

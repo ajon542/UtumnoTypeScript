@@ -17,7 +17,9 @@ import { Item } from "../items/Item";
 export class PlayerActionClock {
     private remainingMs = 0;
 
-    constructor(private readonly playerSpeed: number = WARRIOR_BASE_SPEED) {}
+    constructor(private playerSpeed: number = WARRIOR_BASE_SPEED) {}
+    /** Source temporary slowing changes speed-to-energy conversion, not turn cost. */
+    public setSpeed(speed: number): void { this.playerSpeed = speed; }
 
     public get isReady(): boolean { return this.remainingMs <= 0; }
     public get waitMs(): number { return this.remainingMs; }

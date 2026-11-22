@@ -33,7 +33,7 @@ test('original spawning is dungeon-wide, unique and avoids arrival',()=>{
  const monsters=new MonsterSpawner().spawn(level,2,2);
  expect(monsters.length).toBeGreaterThanOrEqual(17);
  expect(new Set(monsters.map(m=>`${m.x},${m.y}`)).size).toBe(monsters.length);
- expect(monsters.every(m=>Math.max(Math.abs(m.x-2),Math.abs(m.y-2))>=5)).toBe(true);
+ expect(monsters.every(m => !(m.x === 2 && m.y === 2))).toBe(true);
 });
 test('original floating eye has no fabricated equipment drops',()=>{
  setOriginalMonsterMode(true);

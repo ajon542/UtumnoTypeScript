@@ -1,5 +1,6 @@
 import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Monster } from "../entities/Monster";
+import { originalMonsterDetected } from "./OriginalMonsterVisibility";
 import { Player } from "../entities/Player";
 import { DiceSystem } from "./DiceSystem";
 import { ORIGINAL_WEAPON_KINDS } from "../data/OriginalEquipment";
@@ -8,10 +9,13 @@ import { nonNegativeDamage, rollPlayerHit, warriorStatToHitBonus } from "./Origi
 
 export class CombatSystem {
     public attack(player: Player, monster: Monster): boolean {
+        // Source cmd1.cpp refuses melee while afraid. Also enforce here so
+        // headless and browser combat share the same damage boundary.
+        if (isOriginalMonsterMode() && player.isAfraid) return false;
         const weapon = player.equippedWeapon;
         if (isOriginalMonsterMode()) {
             const armorPenalty = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);
-            if (!rollPlayerHit(player.level, weapon?.toHit ?? 0, armorPenalty, monster.originalArmorClass ?? 0, true, Math.random, warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex))) return false;
+            if (!rollPlayerHit(player.level, weapon?.toHit ?? 0, armorPenalty, monster.originalArmorClass ?? 0, !player.isBlind && originalMonsterDetected(monster, player), Math.random, warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex))) return false;
         }
 
         const original = isOriginalMonsterMode();

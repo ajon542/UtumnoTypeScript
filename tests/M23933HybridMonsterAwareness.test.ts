@@ -17,16 +17,16 @@ const monster = (x: number, y: number) => ({
 });
 const player = (x: number, y: number) => ({x, y, level: 1, health: 19, maxHealth: 19, takeDamage: jest.fn()});
 
-describe('M2.39.33 practical hybrid awareness and navigation', () => {
-    test('hearing uses walkable path distance, not proximity through a wall', () => {
+describe('M2.39.33 awareness regression and navigation compatibility', () => {
+    test('awareness cannot pass through a completely impassable wall barrier', () => {
         const map = level();
         for (let y = 1; y < 16; y++) map.setTileType(7, y, TileType.Wall);
         const system = new MonsterSystem(map), m = monster(5, 8), p = player(9, 8);
         const oldRandom = Math.random;
-        Math.random = () => 0.99; // suppress incidental idle wandering
+        Math.random = () => 0.99; // deterministic random-movement branch
         try { for (let i = 0; i < 12; i++) system.update([m as any], p as any, 'original'); }
         finally { Math.random = oldRandom; }
-        expect([m.x, m.y]).toEqual([5, 8]);
+        expect(m.x).toBeLessThan(7); // senses through the wall but cannot cross it
         expect(new PathfindingSystem(map).findPathWithin({x:5,y:8}, {x:9,y:8}, 6)).toBeUndefined();
     });
     test('alerted monsters route around a wall through an available opening', () => {

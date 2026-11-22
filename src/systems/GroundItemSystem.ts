@@ -18,6 +18,11 @@ export class GroundItemSystem {
 
     constructor(private readonly renderers: GroundItemRendererManager) {}
 
+    /** Occupancy used when reserving naked floor for original traps. */
+    public listPositions(): {x: number; y: number}[] {
+        return this.groundItems.map(item => ({x: item.x, y: item.y}));
+    }
+
     public updateVisibility(level: DungeonLevel): void { this.renderers.updateVisibility(level); }
 
     public clear(): void {

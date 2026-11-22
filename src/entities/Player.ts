@@ -14,7 +14,7 @@ import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { originalXpThreshold, ORIGINAL_XP_FRACTION_SCALE, ORIGINAL_PLAYER_EXP_THRESHOLDS } from "../data/OriginalExperience";
 import { weaponScore, armorScore } from "../systems/EquipmentEvaluation";
 import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
-import { WARRIOR_BASE_STATS, WARRIOR_STARTING_STR_INDEX, WARRIOR_STARTING_DEX_INDEX } from "../systems/WarriorStartingAttributes";
+import { WARRIOR_BASE_STATS, WARRIOR_CLASS_BONUS, WARRIOR_STARTING_STR_INDEX, WARRIOR_STARTING_DEX_INDEX, modifiedStat, statIndex } from "../systems/WarriorStartingAttributes";
 import { warriorStrengthDamageBonus, warriorDexterityArmorBonus } from "../systems/OriginalCombatRules";
 
 export class Player extends Entity {
@@ -28,6 +28,18 @@ export class Player extends Entity {
     /** AngbandPlus 16-bit fractional XP accumulator. */
     public experienceFraction = 0;
     public gold = 0;
+    /** No mana for a Human Warrior. The source DRAIN_MANA spell is harmless at zero mana. */
+    public mana = 0;
+    public maxMana = 0;
+    /** Temporary stat damage reduces current, not maximum, stats (spells1.cpp). */
+    public readonly currentStats: Record<"str" | "dex" | "con" | "int" | "wis" | "chr", number> = {
+        str: modifiedStat(WARRIOR_BASE_STATS.str, WARRIOR_CLASS_BONUS.str),
+        dex: modifiedStat(WARRIOR_BASE_STATS.dex, WARRIOR_CLASS_BONUS.dex),
+        con: modifiedStat(WARRIOR_BASE_STATS.con, WARRIOR_CLASS_BONUS.con),
+        int: modifiedStat(WARRIOR_BASE_STATS.int, WARRIOR_CLASS_BONUS.int),
+        wis: modifiedStat(WARRIOR_BASE_STATS.wis, WARRIOR_CLASS_BONUS.wis),
+        chr: modifiedStat(WARRIOR_BASE_STATS.chr, WARRIOR_CLASS_BONUS.chr)
+    };
     public readonly baseStats = { ...WARRIOR_BASE_STATS };
     public strengthIndex = WARRIOR_STARTING_STR_INDEX;
     public dexterityIndex = WARRIOR_STARTING_DEX_INDEX;
@@ -37,10 +49,56 @@ export class Player extends Entity {
     public paralysisRemainingMs = 0;
     /** Brief recovery protection so a stationary gazer cannot permanently lock controls. */
     public paralysisRecoveryMs = 0;
+    /** AngbandPlus: timed blind/confused/afraid decrease every 10 game turns.
+     * Runtime adapter: current game tick (30ms) x 10 per status unit. */
+    public blindnessRemainingMs = 0;
+    public confusionRemainingMs = 0;
+    public fearRemainingMs = 0;
+    /** Source traps apply timed slowness, temporary cut wounds, poison and sleep.
+     * Duration is converted from original 10-world-tick status units. */
+    public slowRemainingMs = 0;
+    public cutSeverity = 0;
+    private cutTickMs = 0;
+    public get isSlowed(): boolean { return this.slowRemainingMs > 0; }
+    public applyOriginalSlowTurns(turns: number): void {
+        this.slowRemainingMs += Math.max(0, turns) * 10 * ORIGINAL_ENERGY_STEP_MS;
+    }
+    public applyOriginalCut(amount: number): void {
+        this.cutSeverity = Math.min(1000, this.cutSeverity + Math.max(0, Math.floor(amount)));
+    }
+    public applyOriginalPoisonTurns(turns: number): void {
+        if (this.statusDefenses.poisonResistance || this.statusDefenses.poisonOpposition) return;
+        this.poisonRemainingMs += Math.max(0, turns) * 10 * ORIGINAL_ENERGY_STEP_MS;
+    }
+    public applyOriginalSleepTurns(turns: number): void {
+        if (this.statusDefenses.freeAction) return;
+        this.paralysisRemainingMs += Math.max(0, turns) * 10 * ORIGINAL_ENERGY_STEP_MS;
+    }
+
+    public get isBlind(): boolean { return this.blindnessRemainingMs > 0; }
+    public get isConfused(): boolean { return this.confusionRemainingMs > 0; }
+    public get isAfraid(): boolean { return this.fearRemainingMs > 0; }
+    /** Deterministic direction perturbation for the current top-down control adapter. */
+    public confusedMovement(dx: number, dy: number, random: () => number = Math.random): readonly [number, number] {
+        if (!this.isConfused) return [dx, dy];
+        // Unlike a plain UI label, confusion interferes with choosing a precise
+        // direction. No extra player action is granted or charged here.
+        const directions: readonly (readonly [number, number])[] = [
+            [-1,-1], [0,-1], [1,-1], [-1,0], [1,0], [-1,1], [0,1], [1,1]
+        ];
+        return directions[Math.min(7, Math.floor(Math.max(0, random()) * 8))];
+    }
     private poisonTickMs = 0;
     /** Original-style status defenses. No equipment currently grants these flags;
      * the equipment-property integration is a separate milestone. */
-    public statusDefenses = { freeAction: false, poisonResistance: false, poisonOpposition: false, savingThrowPercent: 0 };
+    public statusDefenses = {
+        freeAction: false, featherFall: false, poisonResistance: false, poisonOpposition: false,
+        savingThrowPercent: 0, blindnessResistance: false, confusionResistance: false, fearResistance: false,
+        acidResistance: false, elecResistance: false, fireResistance: false, coldResistance: false,
+        acidOpposition: false, elecOpposition: false, fireOpposition: false, coldOpposition: false,
+        acidImmunity: false, elecImmunity: false, fireImmunity: false, coldImmunity: false,
+        strengthSustain: false, dexteritySustain: false, constitutionSustain: false, disenchantResistance: false, seeInvisible: false
+    };
     private statusRoll: () => number = Math.random;
     /** Injectable for deterministic browser/headless regression tests. */
     public setStatusRandomSource(random: () => number): void { this.statusRoll = random; }
@@ -61,6 +119,142 @@ export class Player extends Entity {
                 console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][RESIST] PARALYZE | Reason saving throw | Chance ${chance}%`);
                 return true;
             }
+        }
+        return false;
+    }
+    /** Source melee2.cpp RF5_SCARE, RF5_BLIND, RF5_CONF, RF5_CAUSE_1.
+     * One save per spell (not per animation frame); original spell durations
+     * use max(current, old+new), represented in 500ms world-tick units. */
+    public resistOriginalSpell(spell: "SCARE" | "BLIND" | "CONF" | "CAUSE_1"): boolean {
+        const d = this.statusDefenses;
+        if ((spell === "SCARE" && d.fearResistance) ||
+            (spell === "BLIND" && d.blindnessResistance) ||
+            (spell === "CONF" && d.confusionResistance)) return true;
+        return this.statusRoll() * 100 < Math.max(0, Math.min(100, d.savingThrowPercent));
+    }
+    public applyOriginalSpellStatus(spell: "SCARE" | "BLIND" | "CONF", turns: number): void {
+        if (this.isDead) return;
+        const ms = Math.max(0, Math.floor(turns)) * 10 * ORIGINAL_ENERGY_STEP_MS;
+        if (spell === "SCARE") this.fearRemainingMs += ms;
+        if (spell === "BLIND") this.blindnessRemainingMs += ms;
+        if (spell === "CONF") this.confusionRemainingMs += ms;
+        console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][APPLY] ${spell} | Added ${ms}ms | HP ${this.health}/${this.maxHealth}`);
+    }
+    /** melee1.cpp RBE_BLIND/CONFUSE/TERRIFY: successful hit applies status;
+     * only fear has a saving throw. Duration is randint(monster level)+10 or +3. */
+    public applyOriginalMeleeCondition(effect: "BLIND" | "CONFUSE" | "TERRIFY", level: number, random: () => number = Math.random): void {
+        if (this.isDead) return;
+        const defenses = this.statusDefenses;
+        if (effect === "BLIND" && defenses.blindnessResistance) return;
+        if (effect === "CONFUSE" && defenses.confusionResistance) return;
+        if (effect === "TERRIFY" && (defenses.fearResistance ||
+            this.statusRoll() * 100 < Math.max(0, Math.min(100, defenses.savingThrowPercent)))) return;
+        const turns = (effect === "BLIND" ? 10 : 3) + 1 +
+            Math.floor(Math.max(0, random()) * Math.max(1, Math.floor(level)));
+        this.applyOriginalSpellStatus(effect === "BLIND" ? "BLIND" : effect === "CONFUSE" ? "CONF" : "SCARE", turns);
+    }
+
+    /** spells1.cpp acid_dam/elec_dam/fire_dam/cold_dam.
+     * The current item system cannot yet represent elemental inventory damage
+     * or acid erosion of an enchantment; HP resistance/immunity is source-derived. */
+    public takeOriginalElementalDamage(element: "ACID" | "ELEC" | "FIRE" | "COLD", incoming: number): number {
+        const prefix = element.toLowerCase() as "acid" | "elec" | "fire" | "cold";
+        const defenses = this.statusDefenses;
+        if (incoming <= 0 || defenses[`${prefix}Immunity`]) return 0;
+        let damage = Math.max(0, Math.floor(incoming));
+        if (defenses[`${prefix}Resistance`]) damage = Math.floor((damage + 2) / 3);
+        if (defenses[`${prefix}Opposition`]) damage = Math.floor((damage + 2) / 3);
+        this.takeDamage(damage, true);
+        return damage;
+    }
+
+    /** spells1.cpp dec_stat(stat, 10, FALSE): current stat only, sustains block.
+     * STR/DEX indices are refreshed immediately for combat and AC calculations. */
+    public applyOriginalStatDrain(stat: "STR" | "DEX" | "CON" | "INT" | "WIS" | "CHR", random: () => number = Math.random): boolean {
+        const key = stat.toLowerCase() as keyof typeof this.currentStats;
+        if ((stat === "STR" && this.statusDefenses.strengthSustain) ||
+            (stat === "DEX" && this.statusDefenses.dexteritySustain) ||
+            (stat === "CON" && this.statusDefenses.constitutionSustain)) return false;
+        let current = this.currentStats[key];
+        if (current <= 3) return false;
+        if (current <= 18) current--;
+        else {
+            const maxLossRoll = Math.floor((Math.floor((current - 18) / 2) + 1) / 2) + 1;
+            const loss = Math.max(5, Math.floor(((1 + Math.floor(Math.max(0, random()) * maxLossRoll)) + maxLossRoll) * 10 / 100));
+            current = Math.max(18, current - loss);
+        }
+        this.currentStats[key] = Math.max(3, current);
+        if (stat === "STR") this.strengthIndex = statIndex(current);
+        if (stat === "DEX") this.dexterityIndex = statIndex(current);
+        console.log(`[UTUMNO][BALANCE][PLAYER][STAT_DRAIN] ${stat} | Current ${current}`);
+        return true;
+    }
+
+    /** melee2.cpp RF5_DRAIN_MANA: randint(race level)/2 + 1 mana;
+     * heals the caster for 6 per drained point. Warriors begin at zero. */
+    public drainOriginalMana(raceLevel: number, random: () => number = Math.random): number {
+        if (this.mana <= 0) return 0;
+        const drain = Math.min(this.mana, Math.floor((1 + Math.floor(Math.max(0, random()) * Math.max(1, raceLevel))) / 2) + 1);
+        this.mana -= drain;
+        return drain;
+    }
+
+    /** Original thief dex saving throw from tables.cpp adj_dex_safe. */
+    public resistsOriginalTheft(random: () => number = Math.random): boolean {
+        const dexSafety = [0,1,2,3,4,5,5,6,6,7,7,8,8,9,9,10,10,15,15,20,25,30,35,40,45,50,60,70,80,90,100,100,100,100,100,100,100,100];
+        const chance = Math.min(100, dexSafety[Math.min(37, Math.max(0, this.dexterityIndex))] + this.level);
+        return !this.isParalyzed && random() * 100 < chance;
+    }
+
+    /** melee1.cpp EAT_GOLD: (gold+randint(gold))/15, min 2, max gold. */
+    public stealOriginalGold(random: () => number = Math.random): number {
+        if (this.gold === 0) return 0;
+        const amount = Math.min(this.gold, Math.max(2, Math.floor((this.gold + 1 + Math.floor(random() * this.gold)) / 15)));
+        this.gold -= amount;
+        console.log(`[UTUMNO][BALANCE][PLAYER][THEFT] GOLD | Lost ${amount} | Remaining ${this.gold}`);
+        return amount;
+    }
+
+    /** melee1.cpp RBE_EAT_ITEM: try ten random pack slots, leave artifacts
+     * and worn equipment alone; a stack loses only one item. */
+    public stealOriginalPackItem(random: () => number = Math.random): boolean {
+        for (let i = 0; i < 10; i++) {
+            const index = Math.min(22, Math.floor(Math.max(0, random()) * 23));
+            const item = this.inventory[index];
+            if (!item || item.originalArtifact) continue;
+            if (this.removeItem(item)) {
+                console.log(`[UTUMNO][BALANCE][PLAYER][THEFT] ITEM | ${item.name}`);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** spells1.cpp: uniformly pick one of eight original equipment slots;
+     * unsupported bow/cloak/shield positions consume their chance harmlessly. */
+    public applyOriginalDisenchantment(random: () => number = Math.random): boolean {
+        if (this.statusDefenses.disenchantResistance) return false;
+        const slot = 1 + Math.min(7, Math.floor(Math.max(0, random()) * 8));
+        const item = slot === 1 ? this.equippedWeapon :
+            slot === 3 ? this.equippedArmorSlots[EquipmentSlot.Chest] :
+            slot === 6 ? this.equippedArmorSlots[EquipmentSlot.Head] :
+            slot === 7 ? this.equippedArmorSlots[EquipmentSlot.Hands] :
+            slot === 8 ? this.equippedArmorSlots[EquipmentSlot.Feet] : undefined;
+        if (!item) return false;
+        const changed = item.disenchantOriginalBonuses(random);
+        if (changed) console.log(`[UTUMNO][BALANCE][PLAYER][DISENCHANT] ${item.name} | Slot ${slot}`);
+        return changed;
+    }
+
+    /** Only food is edible: never confuse healing/portal consumables with TV_FOOD. */
+    public eatOriginalFood(random: () => number = Math.random): boolean {
+        // INVEN_PACK is 23 slots. Each source attempt may select an empty slot.
+        for (let i = 0; i < 10; i++) {
+            const item = this.inventory[Math.floor(random() * 23)];
+            if (!item || item.type !== ItemType.Consumable || !/^(ration of food|food ration|piece of elvish waybread|slime mold|biscuit|jerky)$/i.test(item.name)) continue;
+            this.removeItem(item);
+            console.log(`[UTUMNO][BALANCE][PLAYER][THEFT] FOOD | ${item.name}`);
+            return true;
         }
         return false;
     }
@@ -88,6 +282,22 @@ export class Player extends Entity {
         const dt = Math.max(0, deltaMs);
         if (this.isDead) return;
         const wasPoisoned = this.poisonRemainingMs > 0;
+        // The AngbandPlus world tick decrements blindness, confusion, fear
+        // once per 10 game turns; fractional wall-clock time is retained.
+        this.blindnessRemainingMs = Math.max(0, this.blindnessRemainingMs - dt);
+        this.confusionRemainingMs = Math.max(0, this.confusionRemainingMs - dt);
+        this.fearRemainingMs = Math.max(0, this.fearRemainingMs - dt);
+        this.slowRemainingMs = Math.max(0, this.slowRemainingMs - dt);
+        if (this.cutSeverity > 0) {
+            this.cutTickMs += dt;
+            while (this.cutTickMs >= 10 * ORIGINAL_ENERGY_STEP_MS && this.cutSeverity > 0 && !this.isDead) {
+                this.cutTickMs -= 10 * ORIGINAL_ENERGY_STEP_MS;
+                const bleeding = this.cutSeverity > 200 ? 3 : this.cutSeverity > 100 ? 2 : 1;
+                this.health = Math.max(0, this.health - bleeding);
+                this.cutSeverity = Math.max(0, this.cutSeverity - 1);
+                console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][CUT] Damage ${bleeding} | HP ${this.health}/${this.maxHealth}`);
+            }
+        } else this.cutTickMs = 0;
         const wasParalyzed = this.paralysisRemainingMs > 0;
         if (this.poisonRemainingMs > 0) {
             const active = Math.min(dt, this.poisonRemainingMs);

@@ -26,7 +26,8 @@ export function energyAtSpeed(speed: number): number {
 }
 export class OriginalEnergyMeter {
  private energy = 0;
- constructor(private readonly speed: number) {}
+ constructor(private speed: number) {}
+ setSpeed(speed: number): void { this.speed = speed; }
  step(): boolean {
   this.energy += energyAtSpeed(this.speed);
   if (this.energy < ORIGINAL_ENERGY_PER_ACTION) return false;

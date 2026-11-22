@@ -69,7 +69,11 @@ export function cloneStockItem(item: Item): Item {
         visualId: item.visualId,
         toHit: item.toHit,
         attackIntervalMs: item.attackIntervalMs,
-        originalKindId: item.originalKindId
+        originalKindId: item.originalKindId,
+        originalBaseToHit: item.originalBaseToHit,
+        originalBaseToDamage: item.originalBaseToDamage,
+        originalBaseDefense: item.originalBaseDefense,
+        originalArtifact: item.originalArtifact
     });
 }
 
@@ -81,6 +85,10 @@ export function cloneSoldConsumable(item: Item): Item {
         damage: item.damage,
         defense: item.defense,
         strength: item.strength,
-        originalKindId: item.originalKindId
+        originalKindId: item.originalKindId,
+        originalBaseToHit: item.originalBaseToHit,
+        originalBaseToDamage: item.originalBaseToDamage,
+        originalBaseDefense: item.originalBaseDefense,
+        originalArtifact: item.originalArtifact
     });
 }

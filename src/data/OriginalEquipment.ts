@@ -40,7 +40,8 @@ export function createOriginalWeaponKind(k:OriginalWeaponKind,depth:number,rng:(
  return new Item(k.name+(bonus?` (+${bonus})`:''),ItemType.Weapon,{
   damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage+bonus},
   toHit:k.toHit+bonus,attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),
-  baseValue:k.value+bonus*bonus*30,originalKindId:k.sourceId
+  baseValue:k.value+bonus*bonus*30,originalKindId:k.sourceId,
+  originalBaseToHit:k.toHit,originalBaseToDamage:k.toDamage
  });
 }
 export function createOriginalArmorKind(k:OriginalArmorKind,depth:number,rng:()=>number=Math.random):Item {
@@ -48,7 +49,7 @@ export function createOriginalArmorKind(k:OriginalArmorKind,depth:number,rng:()=
  const slot=EquipmentSlot[k.slot as keyof typeof EquipmentSlot];
  return new Item(k.name+(bonus?` (+${bonus})`:''),ItemType.Armor,{
   equipmentSlot:slot,defense:Math.max(0,k.armor+bonus),toHit:k.toHit,
-  baseValue:k.value+bonus*bonus*30,originalKindId:k.sourceId
+  baseValue:k.value+bonus*bonus*30,originalKindId:k.sourceId,originalBaseDefense:k.armor
  });
 }
 

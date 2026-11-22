@@ -28,6 +28,8 @@ import { GroundItemSystem } from "../systems/GroundItemSystem";
 import { PlayerCombatSystem } from "../systems/PlayerCombatSystem";
 import { PlayerActionClock } from "../systems/PlayerActionClock";
 import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
+import { WARRIOR_BASE_SPEED } from "../systems/OriginalWarriorMelee";
+import { OriginalDungeonPressure } from "../systems/OriginalDungeonPressure";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
 import { LevelGenerationSystem } from "../systems/LevelGenerationSystem";
 import { createStartingPlayer } from "../systems/PlayerCreationSystem";
@@ -69,6 +71,8 @@ export class Game {
     private readonly groundItemSystem = new GroundItemSystem(new GroundItemRendererManager(this.world));
     private readonly playerCombatSystem = new PlayerCombatSystem(this.groundItemSystem);
     private readonly playerActionClock = new PlayerActionClock();
+    private originalPressure: OriginalDungeonPressure | null = null;
+    private readonly trapMarkers = new Map<string, Graphics>();
     private activePlayerStep: PlayerMoveInProgress | null = null;
     private depth = 1;
     private deepestDepthReached = 1;
@@ -88,6 +92,8 @@ export class Game {
     private combatTarget: Monster | null = null;
     private playerHealthBarTimeMs = 0;
     private readonly playerHealthBarDurationMs = 5000;
+    private trapAlertRemainingMs = 0;
+    private trapAlertText = "";
     constructor(
         private readonly app: Application
     ) {
@@ -134,6 +140,7 @@ export class Game {
         this.monsterRenderers.updateCombatEffects(deltaMs, this.combatTarget);
         this.playerRenderer.updateCombatEffects(deltaMs);
         this.playerHealthBarTimeMs = Math.max(0, this.playerHealthBarTimeMs - deltaMs);
+        this.trapAlertRemainingMs = Math.max(0, this.trapAlertRemainingMs - deltaMs);
         this.playerRenderer.setHealthBar(this.player.health, this.player.maxHealth, this.playerHealthBarTimeMs > 0);
         this.camera.update(this.app.screen.width, this.app.screen.height);
         const promptTarget = this.entrancePrompt.visible ? 1 : 0;
@@ -143,7 +150,10 @@ export class Game {
             return;
         }
         this.playerCombatSystem.update(deltaMs);
-        if (isOriginalMonsterMode()) this.playerActionClock.update(deltaMs);
+        if (isOriginalMonsterMode()) {
+            this.playerActionClock.setSpeed(WARRIOR_BASE_SPEED - (this.player.isSlowed ? 10 : 0));
+            this.playerActionClock.update(deltaMs);
+        }
         this.input.update(
             deltaMs,
             !this.shopSystem.isOpen && !this.hud.isInventoryOpen &&
@@ -151,10 +161,21 @@ export class Game {
             key => this.handleMovementKey(key),
             () => this.followAutomaticMovement()
         );
+        const wasBlind = this.player.isBlind;
         this.player.updateRegeneration(Math.min(deltaMs, 100));
+        if (wasBlind !== this.player.isBlind) {
+            this.visibilitySystem.update(this.player);
+            this.updateMonsterVisibility();
+        }
         this.monsterStatusText.text = [
             this.player.poisonRemainingMs > 0 ? `POISONED ${Math.ceil(this.player.poisonRemainingMs / 1000)}s` : "",
-            this.player.isParalyzed ? `PARALYZED ${Math.ceil(this.player.paralysisRemainingMs / 1000)}s` : ""
+            this.player.isParalyzed ? `PARALYZED ${Math.ceil(this.player.paralysisRemainingMs / 1000)}s` : "",
+            this.player.isBlind ? `BLIND ${Math.ceil(this.player.blindnessRemainingMs / 1000)}s` : "",
+            this.player.isConfused ? `CONFUSED ${Math.ceil(this.player.confusionRemainingMs / 1000)}s` : "",
+            this.player.isAfraid ? `AFRAID ${Math.ceil(this.player.fearRemainingMs / 1000)}s` : "",
+            this.player.isSlowed ? `SLOWED ${Math.ceil(this.player.slowRemainingMs / 1000)}s` : "",
+            this.player.cutSeverity > 0 ? `BLEEDING ${this.player.cutSeverity}` : "",
+            this.trapAlertRemainingMs > 0 ? this.trapAlertText : ""
         ].filter(Boolean).join("  ");
         if (this.player.isDead) { this.gameOver(); return; }
         // Both clocks use fixed steps; preserve fractional frame time and catch up
@@ -163,6 +184,13 @@ export class Game {
         while (this.originalMonsterUpdateTimer >= ORIGINAL_ENERGY_STEP_MS && !this.isGameOver) {
             this.originalMonsterUpdateTimer -= ORIGINAL_ENERGY_STEP_MS;
             this.updateMonsters("original");
+            if (this.originalPressure && !this.isGameOver) {
+                const added = this.originalPressure.worldStep();
+                if (added.length) {
+                    this.monsterRenderers.add(added, this.level, this.player);
+                    this.updateMonsterVisibility();
+                }
+            }
         }
         this.monsterUpdateTimer += deltaMs;
         while (this.monsterUpdateTimer >= 500 && !this.isGameOver) {
@@ -197,7 +225,11 @@ export class Game {
         };
         this.combatTarget = null;
         this.activePlayerStep = null;
+        this.originalPressure = null;
+        for (const marker of this.trapMarkers.values()) marker.destroy();
+        this.trapMarkers.clear();
         this.playerHealthBarTimeMs = 0;
+        this.trapAlertRemainingMs = 0;
         this.shopSystem.close();
         this.input.mouseDestination = null;
         this.hud.hideGameOver();
@@ -265,10 +297,15 @@ export class Game {
             this.portalRenderer = new PortalRenderer(21, 19);
             this.world.addChild(this.portalRenderer);
         }
-        this.monsterRenderers.initialize(this.monsters, this.level);
+        this.monsterRenderers.initialize(this.monsters, this.level, this.player);
         recordStage("monster-renderers");
         this.treasureChestSystem.spawn(this.level, this.player, this.monsters);
         this.groundItemSystem.populateFloor(this.level, this.player, this.monsters);
+        if (depth > 0 && isOriginalMonsterMode()) {
+            this.originalPressure = new OriginalDungeonPressure(this.level, this.monsterSpawner, this.monsters, this.player, Math.random,
+                () => [...this.treasureChestSystem.listPositions(), ...this.groundItemSystem.listPositions()]);
+            this.originalPressure.generateTraps([...this.treasureChestSystem.listPositions(), ...this.groundItemSystem.listPositions()]);
+        }
         recordStage("chests-and-floor-loot");
         this.camera = new Camera(
             this.world,
@@ -363,6 +400,7 @@ export class Game {
     }
 
     private followAutomaticMovement(): void {
+        if (this.player.isConfused) return; // Cannot navigate to a precise target.
         if (this.combatTarget) this.followCombatTarget();
         else this.followMouseDestination();
     }
@@ -524,6 +562,10 @@ export class Game {
     private movePlayer(deltaX: number, deltaY: number): void {
         if (this.player.isParalyzed) return;
         if (isOriginalMonsterMode() && !this.playerActionClock.isReady) return;
+        // Confusion changes the intended direction of a paid tile action.
+        if (isOriginalMonsterMode() && this.player.isConfused) {
+            [deltaX, deltaY] = this.player.confusedMovement(deltaX, deltaY);
+        }
         this.setPlayerTravelFacing(deltaX, deltaY);
         const targetX = this.player.x + deltaX;
         const targetY = this.player.y + deltaY;
@@ -544,7 +586,8 @@ export class Game {
                 if (monster.health < healthBefore) this.monsterRenderers.showHit(monster, this.player.x, this.player.y);
             }
             if (killed) {
-                this.monsters = this.monsters.filter(existingMonster => existingMonster !== monster);
+                // Keep the same array reference: OriginalDungeonPressure owns the live list.
+                this.monsters.splice(this.monsters.indexOf(monster), 1);
                 this.monsterRenderers.remove(monster);
                 if (this.combatTarget === monster) this.combatTarget = null;
             }
@@ -585,6 +628,26 @@ export class Game {
     }
 
     private completePlayerMovement(): void {
+        if (this.originalPressure) {
+            const effect = this.originalPressure.triggerAt(this.player.x, this.player.y);
+            if (effect) {
+                if (effect.addedMonsters.length) this.monsterRenderers.add(effect.addedMonsters, this.level, this.player);
+                this.trapAlertText = `TRAP: ${effect.kind.replace(/_/g, " ")}`;
+                this.trapAlertRemainingMs = 2600;
+                this.refreshTrapMarkers();
+                if (effect.damage) this.playerHealthBarTimeMs = this.playerHealthBarDurationMs;
+                if (this.player.isDead) { this.gameOver(); return; }
+                if (effect.descend) {
+                    this.depth++;
+                    this.loadLevel(this.depth, "up");
+                    return;
+                }
+                if (effect.moved) {
+                    this.input.mouseDestination = null;
+                    this.playerRenderer.updatePosition();
+                }
+            }
+        }
         const loot = this.groundItemSystem.pickup(this.player, this.depth);
         if (loot) {
             this.hud.showLootNotification(loot.gold, loot.items);
@@ -598,6 +661,7 @@ export class Game {
         this.playerRenderer.zIndex = this.player.y;
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
+        this.refreshTrapMarkers();
         this.updateStairPrompt();
         this.checkReturnPortal();
     }
@@ -716,7 +780,9 @@ export class Game {
     private updateMonsters(mode: "original" | "legacy"): void {
         const previousPositions = new Map(this.monsters.map(monster => [monster, { x: monster.x, y: monster.y }] as const));
         const healthBefore = this.player.health;
+        const wasBlind = this.player.isBlind;
         this.monsterSystem.update(this.monsters, this.player, mode);
+        if (this.player.isBlind !== wasBlind) this.visibilitySystem.update(this.player);
         if (this.player.health < healthBefore) {
             this.playerHealthBarTimeMs = this.playerHealthBarDurationMs;
             const attacker = this.monsters.find(monster => !monster.isDead &&
@@ -736,10 +802,31 @@ export class Game {
         }
     }
 
+    /** Previously triggered traps remain visible in revealed/explored tiles.
+     * They are deliberately hidden until triggered, like the original game. */
+    private refreshTrapMarkers(): void {
+        if (!this.originalPressure) return;
+        for (const [key, trap] of this.originalPressure.traps) {
+            let marker = this.trapMarkers.get(key);
+            if (!marker && trap.known && !trap.removed) {
+                marker = new Graphics();
+                marker.circle(0, 0, 5).fill(0xab2727);
+                marker.circle(0, 0, 2).fill(0xffd580);
+                marker.position.set(trap.x * TILE_SIZE + TILE_SIZE / 2, trap.y * TILE_SIZE + TILE_SIZE / 2);
+                marker.zIndex = -0.5;
+                this.world.addChild(marker);
+                this.trapMarkers.set(key, marker);
+            }
+            if (marker) marker.visible = !trap.removed && trap.known &&
+                this.level.getTile(trap.x, trap.y)?.visibility !== VisibilityState.Unexplored;
+        }
+    }
+
     private updateMonsterVisibility(): void {
-        this.monsterRenderers.updateVisibility(this.monsters, this.level);
+        this.monsterRenderers.updateVisibility(this.monsters, this.level, this.player);
         this.treasureChestSystem.updateVisibility(this.level);
         this.groundItemSystem.updateVisibility(this.level);
+        this.refreshTrapMarkers();
     }
 
     private gameOver(): void {
@@ -766,6 +853,7 @@ export class Game {
         this.monsterUpdateTimer = 0;
         this.originalMonsterUpdateTimer = 0;
         this.playerActionClock.reset();
+        this.monsterSpawner.uniqueRegistry.reset();
         this.hud.hideInventory();
         this.hud.hideLootNotification();
         this.hud.hideGameOver();

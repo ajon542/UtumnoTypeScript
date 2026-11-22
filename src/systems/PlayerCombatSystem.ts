@@ -2,6 +2,7 @@ import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { CombatSystem } from "./CombatSystem";
+import { originalMonsterDetected } from "./OriginalMonsterVisibility";
 import { GroundItemSystem } from "./GroundItemSystem";
 import { meleeAttackQuality, playerHitChance, warriorStatToHitBonus } from "./OriginalCombatRules";
 import { warriorAttackIntervalMs, warriorBlowsPerRound } from "./OriginalWarriorMelee";
@@ -28,6 +29,10 @@ export class PlayerCombatSystem {
         }
         this.attackCooldown = isOriginalMonsterMode() ? warriorAttackIntervalMs(player.equippedWeapon, 110, player.strengthIndex, player.dexterityIndex) : this.attackInterval;
         onAttack?.();
+        if (isOriginalMonsterMode() && player.isAfraid) {
+            console.log(`[UTUMNO][BALANCE][PLAYER][FEAR_BLOCKED] ${MonsterType[monster.type]}`);
+            return false;
+        }
         const healthBefore = monster.health;
         const hit = this.combatSystem.attack(player, monster);
         const damage = healthBefore - monster.health;
@@ -38,7 +43,7 @@ export class PlayerCombatSystem {
             const statToHit = warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex);
             const quality = meleeAttackQuality(player.level, weaponToHit, armorToHit, statToHit);
             const ac = monster.originalArmorClass ?? 0;
-            return ` | Stat To-Hit +${statToHit} | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac, true, statToHit) * 100).toFixed(1)}% | Blows ${warriorBlowsPerRound(player.equippedWeapon, player.strengthIndex, player.dexterityIndex)} | Attack Interval ${Math.round(this.attackCooldown)}ms`;
+            return ` | Stat To-Hit +${statToHit} | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac, !player.isBlind && originalMonsterDetected(monster, player), statToHit) * 100).toFixed(1)}% | Blows ${warriorBlowsPerRound(player.equippedWeapon, player.strengthIndex, player.dexterityIndex)} | Attack Interval ${Math.round(this.attackCooldown)}ms`;
         })() : "";
         console.log(`[UTUMNO][BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${player.equippedWeapon?.name ?? "Unarmed"} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}${accuracy}`);
         if (!monster.isDead) return false;

@@ -15,6 +15,11 @@ export class TreasureChestSystem {
 
     constructor(private readonly renderers: TreasureChestRendererManager) {}
 
+    /** Occupancy used when reserving naked floor for original traps. */
+    public listPositions(): {x: number; y: number}[] {
+        return this.chests.map(chest => ({x: chest.x, y: chest.y}));
+    }
+
     public clear(): void {
         this.chests = [];
         this.renderers.clear();

@@ -1,6 +1,7 @@
 import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Entity } from "./Entity";
 import { OriginalEnergyMeter, energyAtSpeed } from "../systems/OriginalEnergy";
+import { originalSleepAfterAction, originalStartingSleep } from "../systems/OriginalMonsterAwareness";
 import { MONSTER_DEPTH_SCALING_INTERVAL, MONSTER_HEALTH_PER_DEPTH } from "../core/GameConfig";
 
 export { MonsterType } from "../data/MonsterConfig";
@@ -22,6 +23,11 @@ export class Monster extends Entity {
     public readonly originalBlows?: readonly import("../data/MonsterConfig").MonsterBlow[];
     public readonly attackEffect?: string;
     public readonly immobile: boolean;
+    /** Original monster sleep counter; spawner initializes sleeping monsters. */
+    public originalSleep = 0;
+    /** Set by the run-scoped unique registry; invoked exactly once on lethal damage. */
+    public onOriginalDeath?: () => void;
+    public originalHasteActions = 0;
     public hitsTaken = 0;
     private turnsUntilAction = 0;
     public isFleeing = false;
@@ -49,7 +55,9 @@ export class Monster extends Entity {
         this.attackEffect = this.originalMode ? definition.originalAttackEffect : undefined;
         this.immobile = this.originalMode && !!definition.immobile;
         this.maxHealth = this.originalMode && definition.originalHpDice
-            ? rollDice(definition.originalHpDice)
+            ? definition.originalFlags?.includes("FORCE_MAXHP")
+                ? definition.originalHpDice[0] * definition.originalHpDice[1]
+                : rollDice(definition.originalHpDice)
             : definition.baseHealth + depthHealthBonus;
         this.damage = definition.baseDamage + Math.floor(depthTier / 2);
         this.experienceReward = this.originalMode && definition.originalExperience !== undefined
@@ -57,7 +65,7 @@ export class Monster extends Entity {
             : definition.baseExperience + depthTier;
         this.originalExperienceNumerator = this.originalMode && definition.originalExperience !== undefined
             ? this.experienceReward : undefined;
-        // Original source speed-to-energy table; 50 ms is one energy turn.
+        // Original source speed-to-energy table; shared real-time step in OriginalEnergy.
         if (this.originalMode) this.originalEnergyMeter = new OriginalEnergyMeter(definition.originalSpeed ?? 110);
         this.actionInterval = this.originalMode && definition.originalSpeed !== undefined
             ? Math.max(1, Math.ceil(100 / energyAtSpeed(definition.originalSpeed)))
@@ -67,17 +75,43 @@ export class Monster extends Entity {
     }
 
     public takeDamage(amount: number): void {
+        if (this.originalMode && amount > 0) this.originalSleep = 0; // cmd1.cpp: successful melee wakes victim.
+        const wasAlive = !this.isDead;
         this.health = Math.max(0, this.health - amount);
         this.hitsTaken++;
+        if (wasAlive && this.isDead) this.onOriginalDeath?.();
+    }
+
+    /** Called for monsters created by the dungeon spawner (PM_FORCE_SLEEP). */
+    public initializeOriginalSleep(random: () => number = Math.random): void {
+        if (!this.originalMode) return;
+        this.originalSleep = originalStartingSleep(MONSTER_DEFINITIONS[this.type].originalSleep ?? 0, random);
+    }
+
+    public processOriginalSleep(distance: number, random: () => number = Math.random): boolean {
+        if (!this.originalMode || this.originalSleep <= 0) return false;
+        this.originalSleep = originalSleepAfterAction(this.originalSleep, distance, undefined, random);
+        return this.originalSleep > 0;
     }
 
     public get isDead(): boolean {
         return this.health <= 0;
     }
 
+    /** Aggravation increases source speed by 10 for a short period.
+     * The real-time adapter counts monster actions rather than C++ world turns. */
+    public applyOriginalHaste(actions = 10): void {
+        if (!this.originalMode) return;
+        this.originalHasteActions = Math.max(this.originalHasteActions, actions);
+    }
+
     public canAct(): boolean {
         if (this.originalMode) {
-            return this.originalEnergyMeter!.step();
+            const base = MONSTER_DEFINITIONS[this.type].originalSpeed ?? 110;
+            this.originalEnergyMeter!.setSpeed(base + (this.originalHasteActions > 0 ? 10 : 0));
+            const ready = this.originalEnergyMeter!.step();
+            if (ready && this.originalHasteActions > 0) this.originalHasteActions--;
+            return ready;
         }
         if (this.turnsUntilAction > 0) {
             this.turnsUntilAction--;

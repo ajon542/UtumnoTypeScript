@@ -31,13 +31,16 @@ describe("M2.39.36 original source-derived Warrior melee accuracy", () => {
         const player = new Player(0, 0);
         const monster = new Monster(1, 0, MonsterType.GiantWhiteCentipede, 1);
         const combat = new CombatSystem();
-        // The visible-source roll is deterministic, and a failed hit does not roll damage.
+        // Same rolls, different attribute bonuses. Centipede AC 10 gives a
+        // defense threshold of floor(10 * 3 / 4) = 7.
+        // Starting attributes: quality 86, floor(0.10 * 86) = 8 -> hit.
+        // Minimum attributes: quality 47, floor(0.10 * 47) = 4 -> miss.
         const rng = jest.spyOn(Math, "random");
-        rng.mockReturnValueOnce(0.10).mockReturnValueOnce(29 / 86); // 74 + 3*4=86
-        expect(combat.attack(player, monster)).toBe(false);
+        rng.mockReturnValueOnce(0.10).mockReturnValueOnce(0.10);
+        expect(combat.attack(player, monster)).toBe(true);
         player.strengthIndex = 0;
         player.dexterityIndex = 0;
-        rng.mockReset().mockReturnValueOnce(0.10).mockReturnValueOnce(0);
+        rng.mockReset().mockReturnValueOnce(0.10).mockReturnValueOnce(0.10);
         expect(combat.attack(player, monster)).toBe(false);
     });
 });

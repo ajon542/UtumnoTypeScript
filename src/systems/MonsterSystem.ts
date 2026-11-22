@@ -1,6 +1,8 @@
 import { originalMoveDirections, originalRandomDirection, originalMonsterWillRun } from "./OriginalMonsterMovement";
 import { applyOriginalMonsterBlows } from "./OriginalMonsterCombat";
+import { tryOriginalMonsterSpell, blinkOriginalMonster } from "./OriginalMonsterSpells";
 import { chebyshevDistance } from "./MeleeRange";
+import { originalMonsterDistance, originalMonsterSensesPlayer } from "./OriginalMonsterAwareness";
 import { canWalkAt } from "./StairCollision";
 
 import { DungeonLevel } from "../dungeon/DungeonLevel";
@@ -17,11 +19,6 @@ export class MonsterSystem {
     private readonly spawnPositions = new Map<Monster, { x: number; y: number }>();
     private readonly wanderChance = 0.3;
     private readonly wanderRange = 4;
-    // Hybrid playability AI: do not continuously track unseen player coordinates.
-    // State is per-monster and is released with the level's MonsterSystem.
-    private readonly awarenessMemory = new Map<Monster, { x: number; y: number; remaining: number }>();
-    private readonly hearingRange = 6;
-    private readonly memoryActions = 7;
 
     constructor(
         private readonly level: DungeonLevel
@@ -105,61 +102,43 @@ export class MonsterSystem {
             );
 
             if (monster.immobile && !monster.originalMode) continue;
-            let awarenessTarget: { x: number; y: number } | undefined;
             let seesPlayer = false;
             if (monster.originalMode) {
-                // Practical hybrid: visual detection or terrain-aware short-range hearing.
-                // Use the original racial awareness value only as an upper bound;
-                // it must not provide omniscient detection through arbitrary walls.
+                const sourceDistance = originalMonsterDistance(monster.x, monster.y, player.x, player.y);
                 const awareness = MONSTER_DEFINITIONS[monster.type].originalAwareness ?? 0;
-                seesPlayer = distance <= 10 && this.lineOfSight.hasLineOfSight(
+                seesPlayer = sourceDistance <= 10 && this.lineOfSight.hasLineOfSight(
                     monster.x, monster.y, player.x, player.y);
-                const audible = !seesPlayer && awareness > 0 &&
-                    this.pathfinding.findPathWithin(
-                        { x: monster.x, y: monster.y }, { x: player.x, y: player.y },
-                        Math.min(this.hearingRange, awareness)) !== undefined;
-                if (seesPlayer || audible) {
-                    awarenessTarget = { x: player.x, y: player.y };
-                    this.awarenessMemory.set(monster, { ...awarenessTarget, remaining: this.memoryActions });
-                } else {
-                    const previous = this.awarenessMemory.get(monster);
-                    if (previous && previous.remaining > 0) {
-                        previous.remaining--;
-                        awarenessTarget = { x: previous.x, y: previous.y };
-                        if ((monster.x === previous.x && monster.y === previous.y) || previous.remaining === 0) {
-                            this.awarenessMemory.delete(monster);
-                            awarenessTarget = undefined;
-                        }
-                    }
-                }
-                if (!awarenessTarget) {
-                    // Don't track an unseen player; only occasional local wandering.
-                    if (!monster.immobile && Math.random() < 0.15) this.wanderOriginal(monster, player, monsters);
-                    continue;
-                }
+                // Source awareness is immediate and racial, not 6-tile path hearing
+                // and not a 7-action last-seen memory. Sleeping monsters only
+                // progress toward waking when they can sense the player.
+                if (!originalMonsterSensesPlayer(sourceDistance, awareness, seesPlayer)) continue;
+                if (monster.processOriginalSleep?.(sourceDistance)) continue;
             } else if (distance > MONSTER_DETECTION_RANGE) {
                 this.wander(monster, monsters, player);
                 continue;
             }
 
             if (monster.originalMode) {
-                const target = awarenessTarget!;
+                // Source melee2.cpp: spells are attempted before random movement,
+                // approach and melee, using the same earned monster action.
+                if (tryOriginalMonsterSpell(monster, player, this.level, monsters)) continue;
+                const target = { x: player.x, y: player.y };
                 const randomMovement = monster.originalRandomMovement > 0 && Math.random() * 100 < monster.originalRandomMovement;
                 if (randomMovement) {
                     this.moveOriginalRandom(monster, player, monsters);
                 } else {
                     const definition = MONSTER_DEFINITIONS[monster.type];
-                    const fleeing = seesPlayer && originalMonsterWillRun({
-                        distance, afraid: false, // Fear status is not yet represented by Monster.
+                    const fleeing = originalMonsterWillRun({
+                        distance: originalMonsterDistance(monster.x, monster.y, player.x, player.y), afraid: false, // Fear status is not yet represented by Monster.
                         playerLevel: player.level,
                         playerHealth: player.health, playerMaxHealth: player.maxHealth,
                         monsterLevel: definition.originalDepth ?? 1,
                         monsterHealth: monster.health, monsterMaxHealth: monster.maxHealth
                     });
-                    if (fleeing || monster.immobile || seesPlayer) {
-                        // Visible pursuit, adjacent melee and retreat preserve
-                        // the source-ordered local decisions. Only blocked moves
-                        // get a longer route rather than repeatedly pushing a wall.
+                    if (fleeing || monster.immobile || seesPlayer || definition.originalFlags?.includes("PASS_WALL")) {
+                        // Source-ordered local decisions when the monster sees the
+                        // player, must flee, or cannot move. Unseen but sensed
+                        // targets use terrain-aware routing to avoid wall loops.
                         const moved = this.moveOriginal(monster, player, monsters,
                             originalMoveDirections(monster.x, monster.y, target.x, target.y, fleeing));
                         if (moved || fleeing || monster.immobile) continue;
@@ -172,7 +151,7 @@ export class MonsterSystem {
                             { x: monster.x, y: monster.y }, target, undefined, occupied);
                         const next = route?.[0];
                         if (next && next.x === player.x && next.y === player.y) {
-                            if (monster.originalBlows) applyOriginalMonsterBlows(monster, player);
+                            if (monster.originalBlows) this.attackOriginal(monster, player, monsters);
                         } else if (next && !monster.immobile) {
                             monster.x = next.x; monster.y = next.y;
                         } else if (seesPlayer) {
@@ -328,6 +307,13 @@ export class MonsterSystem {
     /** AngbandPlus melee2.cpp tries ordered local moves instead of legacy BFS.
      * Source door/wall abilities are not faked in the current tile model.
      */
+    private attackOriginal(monster: Monster, player: Player, monsters: Monster[]): void {
+        if (applyOriginalMonsterBlows(monster, player)) {
+            // melee1.cpp: thieves teleport after finishing all blows.
+            blinkOriginalMonster(monster, player, monsters, this.level, Math.random, 25);
+        }
+    }
+
     private moveOriginal(
         monster: Monster, player: Player, monsters: Monster[],
         choices: readonly (readonly [number, number])[]
@@ -335,11 +321,17 @@ export class MonsterSystem {
         for (const [dx, dy] of choices) {
             const x = monster.x + dx;
             const y = monster.y + dy;
-            if (!canWalkAt(this.level, x, y)) continue;
+            const passWall = MONSTER_DEFINITIONS[monster.type].originalFlags?.includes("PASS_WALL");
+            // The tile model has no permanent-vs-minable distinction: preserve
+            // map border walls as impassable, allow ordinary interior walls.
+            const canEnter = canWalkAt(this.level, x, y) ||
+                (passWall && x > 0 && y > 0 && x < this.level.width - 1 && y < this.level.height - 1 &&
+                 this.level.getTile(x, y) !== undefined);
+            if (!canEnter) continue;
             if (x === player.x && y === player.y) {
                 // melee2.cpp: attack only when the selected, legal move
                 // lands on the player's grid. NEVER_MOVE monsters can attack.
-                if (monster.originalBlows) applyOriginalMonsterBlows(monster, player);
+                if (monster.originalBlows) this.attackOriginal(monster, player, monsters);
                 return true;
             }
             if (monster.immobile) continue;

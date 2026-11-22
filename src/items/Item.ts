@@ -28,6 +28,10 @@ export interface ItemOptions {
     toHit?: number;
     attackIntervalMs?: number;
     originalKindId?: number;
+    originalBaseToHit?: number;
+    originalBaseToDamage?: number;
+    originalBaseDefense?: number;
+    originalArtifact?: boolean;
 }
 
 export class Item {
@@ -37,14 +41,18 @@ export class Item {
     public readonly type: ItemType;
     public readonly effect?: ConsumableEffect;
     public readonly baseValue?: number;
-    public readonly damage?: DiceRoll;
-    public readonly defense: number;
+    public damage?: DiceRoll;
+    public defense: number;
     public readonly strength: number;
     public readonly equipmentSlot?: EquipmentSlot;
     public readonly visualId?: string;
-    public readonly toHit: number;
+    public toHit: number;
     public readonly attackIntervalMs?: number;
     public readonly originalKindId?: number;
+    public readonly originalBaseToHit: number;
+    public readonly originalBaseToDamage: number;
+    public readonly originalBaseDefense: number;
+    public readonly originalArtifact: boolean;
 
     constructor(
         name: string,
@@ -64,6 +72,30 @@ export class Item {
         this.toHit = options.toHit ?? 0;
         this.attackIntervalMs = options.attackIntervalMs;
         this.originalKindId = options.originalKindId;
+        this.originalBaseToHit = options.originalBaseToHit ?? 0;
+        this.originalBaseToDamage = options.originalBaseToDamage ?? 0;
+        this.originalBaseDefense = options.originalBaseDefense ?? this.defense;
+        this.originalArtifact = options.originalArtifact ?? false;
+    }
+
+    /** AngbandPlus spells1.cpp apply_disenchant: enchantment to_h, to_d,
+     * to_a decrease, but base weapon dice and armour AC never do. */
+    public disenchantOriginalBonuses(random: () => number = Math.random): boolean {
+        const toDam = this.damage?.bonus ?? 0;
+        const toHit = this.toHit;
+        const toAC = this.defense;
+        if (toHit <= 0 && toDam <= 0 && toAC <= this.originalBaseDefense) return false;
+        if (this.originalArtifact && random() < 0.60) return false;
+        const lower = (value: number, floor: number): number => {
+            if (value <= 0 || value <= floor) return value;
+            let next = value - 1;
+            if (next > 5 && random() < 0.20) next--;
+            return Math.max(floor, next);
+        };
+        this.toHit = lower(this.toHit, this.originalBaseToHit);
+        if (this.damage) this.damage = { ...this.damage, bonus: lower(toDam, this.originalBaseToDamage) };
+        this.defense = lower(this.defense, this.originalBaseDefense);
+        return toHit !== this.toHit || toDam !== (this.damage?.bonus ?? 0) || toAC !== this.defense;
     }
 
     public get value(): number {

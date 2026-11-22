@@ -8,7 +8,7 @@ describe("M2.36 source-grounded monster generation", () => {
   afterEach(() => setOriginalMonsterMode(false));
   test("original source rarity, AC and random movement are present", () => {
     expect(MONSTER_DEFINITIONS[MonsterType.GreyMold].originalRarity).toBe(1);
-    expect(MONSTER_DEFINITIONS[MonsterType.GreyMold].originalArmorClass).toBe(0);
+    expect(MONSTER_DEFINITIONS[MonsterType.GreyMold].originalArmorClass).toBe(1);
     expect(MONSTER_DEFINITIONS[MonsterType.GiantWhiteCentipede].originalRandomMovement).toBe(50);
     expect(MONSTER_DEFINITIONS[MonsterType.WhiteIckyThing].originalRandomMovement).toBe(75);
   });

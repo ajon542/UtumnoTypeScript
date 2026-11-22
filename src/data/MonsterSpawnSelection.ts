@@ -12,7 +12,7 @@ import { MONSTER_DEFINITIONS } from "./MonsterConfig";
  * fabricated. At depth 1 all ten imported races have rarity 1 and native depth
  * 1, so this cannot make Large Brown Snakes rarer than Kobolds.
  */
-function originalMonsterSelection(depth: number, random: () => number): MonsterType {
+function originalMonsterSelection(depth: number, random: () => number, available: (type: MonsterType) => boolean): MonsterType {
     let allocationDepth = Math.max(0, Math.floor(depth));
     if (allocationDepth > 0) {
         for (let i = 0; i < 2; i++) {
@@ -24,7 +24,7 @@ function originalMonsterSelection(depth: number, random: () => number): MonsterT
         .map(Number)
         .filter(type => Number.isInteger(type) && MONSTER_DEFINITIONS[type as MonsterType].originalDepth !== undefined &&
             MONSTER_DEFINITIONS[type as MonsterType].originalDepth! > 0 &&
-            MONSTER_DEFINITIONS[type as MonsterType].originalDepth! <= allocationDepth) as MonsterType[];
+            MONSTER_DEFINITIONS[type as MonsterType].originalDepth! <= allocationDepth && available(type as MonsterType)) as MonsterType[];
     if (!eligible.length) return MonsterType.GiantWhiteMouse;
 
     const draw = (): MonsterType => eligible[Math.min(eligible.length - 1, Math.floor(Math.max(0, random()) * eligible.length))];
@@ -46,8 +46,8 @@ function originalMonsterSelection(depth: number, random: () => number): MonsterT
 }
 
 /** Preserve shallow-floor zero-draw path and the default-mode legacy thresholds. */
-export function rollMonsterType(depth: number, random: () => number = Math.random): MonsterType {
-    if (isOriginalMonsterMode()) return originalMonsterSelection(depth, random);
+export function rollMonsterType(depth: number, random: () => number = Math.random, available: (type: MonsterType) => boolean = () => true): MonsterType {
+    if (isOriginalMonsterMode()) return originalMonsterSelection(depth, random, available);
     if (depth < MONSTER_DEFINITIONS[MonsterType.Goblin].spawn.minDepth) return MonsterType.Rat;
     const roll = random();
     const orc = MONSTER_DEFINITIONS[MonsterType.Orc].spawn;

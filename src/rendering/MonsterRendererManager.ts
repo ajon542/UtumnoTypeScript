@@ -5,6 +5,7 @@ import { VisibilityState } from "../dungeon/Tile";
 import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
+import { originalMonsterRendered } from "../systems/OriginalMonsterVisibility";
 import { Direction, EntityRenderer } from "./EntityRenderer";
 
 export class MonsterRendererManager {
@@ -20,7 +21,7 @@ export class MonsterRendererManager {
         this.renderers.clear();
     }
 
-    public initialize(monsters: Monster[], level: DungeonLevel): void {
+    public initialize(monsters: Monster[], level: DungeonLevel, player?: Player): void {
         this.clear();
         for (const monster of monsters) {
             const definition = MONSTER_DEFINITIONS[monster.type];
@@ -50,7 +51,26 @@ export class MonsterRendererManager {
             this.renderers.set(monster, renderer);
             this.world.addChild(renderer);
         }
-        this.updateVisibility(monsters, level);
+        this.updateVisibility(monsters, level, player);
+    }
+
+    /** Add periodically spawned monsters without destroying active movement tweens. */
+    public add(monsters: readonly Monster[], level: DungeonLevel, player?: Player): void {
+        for (const monster of monsters) {
+            if (this.renderers.has(monster)) continue;
+            const race = MONSTER_DEFINITIONS[monster.type];
+            const renderer = new EntityRenderer(monster, race.color, race.spritePath, race.spriteSize, race.spriteSize);
+            if (monster.originalMode && race.name) {
+                const label = new Text({text: race.name, resolution: 4,
+                    style: {fontFamily: "Arial, sans-serif", fontSize: 8, fill: 0xffffff, align: "center"}});
+                label.anchor.set(0.5, 1); label.position.set(16, -17); label.eventMode = "none";
+                renderer.addChild(label);
+            }
+            renderer.zIndex = monster.y;
+            this.renderers.set(monster, renderer);
+            this.world.addChild(renderer);
+        }
+        this.updateVisibility(monsters as Monster[], level, player);
     }
 
     public update(
@@ -101,7 +121,7 @@ export class MonsterRendererManager {
             }
             renderer.zIndex = monster.y;
         }
-        this.updateVisibility(monsters, level);
+        this.updateVisibility(monsters, level, _player);
     }
 
     public updateTweens(deltaMs: number): void {
@@ -110,12 +130,12 @@ export class MonsterRendererManager {
         }
     }
 
-    public updateVisibility(monsters: Monster[], level: DungeonLevel): void {
+    public updateVisibility(monsters: Monster[], level: DungeonLevel, player?: Player): void {
         for (const monster of monsters) {
             const renderer = this.renderers.get(monster);
             if (!renderer) continue;
             const tile = level.getTile(monster.x, monster.y);
-            renderer.visible = tile?.visibility === VisibilityState.Visible;
+            renderer.visible = originalMonsterRendered(monster, tile?.visibility, player);
         }
     }
 
