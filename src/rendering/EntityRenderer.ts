@@ -87,6 +87,8 @@ export class EntityRenderer extends Container {
         );
     }
 
+    public get isMovementTweenActive(): boolean { return this.moveDurationMs > 0; }
+
     public tweenToEntity(durationMs: number): void {
         this.moveStartX = this.position.x;
         this.moveStartY = this.position.y;

@@ -21,8 +21,8 @@ describe('M2.39.39 reference DPS equipment comparisons', () => {
     test('DPS scores use original attack interval, not raw per-swing dice averages', () => {
         const sword = originalWeapon('Smallsword');
         const broad = originalWeapon('Broadsword');
-        expect(warriorAttackIntervalMs(sword)).toBe(250);
-        expect(warriorAttackIntervalMs(broad)).toBe(500);
+        expect(warriorAttackIntervalMs(sword)).toBe(150);
+        expect(warriorAttackIntervalMs(broad)).toBe(300);
         const context = { level: 6, strengthIndex: 17, dexterityIndex: 17, armorToHit: -2, monsterAC: 10 };
         const improvement = Math.round((weaponScore(sword, true, context) / weaponScore(broad, true, context) - 1) * 100);
         setOriginalMonsterMode(true);

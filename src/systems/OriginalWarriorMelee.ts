@@ -27,9 +27,9 @@ export function warriorBlowsPerRound(weapon: Item | undefined, strIndex = WARRIO
 }
 
 /** One AngbandPlus melee call charges floor(100 / blows) energy. At normal
- * player speed 110, the same table as monsters gives 10 energy per 50 ms.
- * The game's realtime input clock approximates this via a millisecond cooldown;
- * player movement remains independent and is deliberately out of scope.
+ * player speed 110, the same table as monsters gives 10 energy per 30 ms.
+ * The real-time shared PlayerActionClock now uses this same energy cost
+ * for melee, while movement and stair use consume the full 100 energy.
  */
 export function warriorAttackIntervalMs(weapon: Item | undefined, speed = WARRIOR_BASE_SPEED, strIndex = WARRIOR_BASE_STR_INDEX, dexIndex = WARRIOR_BASE_DEX_INDEX): number {
     const cost = Math.floor(100 / warriorBlowsPerRound(weapon, strIndex, dexIndex));

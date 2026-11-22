@@ -3,6 +3,8 @@ import { VisibilityState } from "../dungeon/Tile";
 import { Player } from "../entities/Player";
 import { Monster } from "../entities/Monster";
 import { PathfindingSystem } from "./PathfindingSystem";
+import { canWalkAt } from "./StairCollision";
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 export class PlayerNavigationSystem {
     private readonly pathfinding: PathfindingSystem;
     constructor(private readonly level: DungeonLevel) {
@@ -15,7 +17,11 @@ export class PlayerNavigationSystem {
     ): { x: number; y: number } | undefined {
         const directions = [
             { x: 0, y: -1 }, { x: 0, y: 1 },
-            { x: -1, y: 0 }, { x: 1, y: 0 }
+            { x: -1, y: 0 }, { x: 1, y: 0 },
+            ...(isOriginalMonsterMode() ? [
+                { x: -1, y: -1 }, { x: 1, y: -1 },
+                { x: -1, y: 1 }, { x: 1, y: 1 }
+            ] : [])
         ];
         const occupied = new Set(monsters.filter(monster => !monster.isDead).map(monster => `${monster.x},${monster.y}`));
         let best: { x: number; y: number } | undefined;
@@ -23,7 +29,8 @@ export class PlayerNavigationSystem {
         for (const direction of directions) {
             const destination = { x: target.x + direction.x, y: target.y + direction.y };
             const tile = this.level.getTile(destination.x, destination.y);
-            if (!tile?.isWalkable || occupied.has(`${destination.x},${destination.y}`)) continue;
+            if (!tile?.isWalkable || !canWalkAt(this.level, destination.x, destination.y) ||
+                occupied.has(`${destination.x},${destination.y}`)) continue;
             if (destination.x === player.x && destination.y === player.y) return destination;
             const path = this.pathfinding.findPath(
                 { x: player.x, y: player.y }, destination, occupied

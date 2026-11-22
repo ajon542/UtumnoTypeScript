@@ -77,13 +77,23 @@ export class MonsterRendererManager {
                     // Finish the approach smoothly, including the final tile into melee.
                     // Snapping at adjacency caused visible one-tile jumps.
                     // Match visual travel time to the next scheduled logical action.
-                    // The previous 150 ms tween ended long before the 500 ms
-                    // normal-speed energy interval, causing robotic pauses.
+                    // The previous 150ms tween could end before the normal-speed
+                    // energy interval, causing robotic pauses.
                     const speed = MONSTER_DEFINITIONS[monster.type].originalSpeed ?? 110;
                     const travelMs = monster.originalMode
                         ? ORIGINAL_ENERGY_STEP_MS * ORIGINAL_ENERGY_PER_ACTION / energyAtSpeed(speed)
                         : 500 * monster.actionInterval;
-                    renderer.tweenToEntity(travelMs);
+                    // A movement is reported on a discrete energy tick, while
+                    // frames may arrive slightly before/after that tick. Ending
+                    // interpolation exactly at the expected next tick produces
+                    // a tiny stop/start on each step. Let the visual segment
+                    // overlap the next tick by up to ~one frame + one tick;
+                    // tweenToEntity retargets from the current *rendered*
+                    // position, without changing logical tile occupancy.
+                    const continuityMs = monster.originalMode
+                        ? Math.min(ORIGINAL_ENERGY_STEP_MS + 16, travelMs * 0.15)
+                        : 0;
+                    renderer.tweenToEntity(travelMs + continuityMs);
                 } else {
                     // Actual teleports should remain instantaneous.
                     renderer.updatePosition();

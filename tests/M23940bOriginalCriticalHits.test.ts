@@ -66,15 +66,16 @@ describe("M2.39.40b original melee criticals and timing", () => {
         expect(spy).toHaveBeenLastCalledWith(4);
     });
 
-    test("original weapon blows and millisecond timings remain unchanged", () => {
+    test("original weapon blows follow the 300ms shared real-time action clock", () => {
         const make = (id: number) => new Item("Test", ItemType.Weapon, { originalKindId: id });
         const dagger = make(43), broad = make(34), small = make(46);
         expect(warriorBlowsPerRound(dagger)).toBe(3);
         expect(warriorBlowsPerRound(small)).toBe(2);
         expect(warriorBlowsPerRound(broad)).toBe(1);
-        expect(warriorAttackIntervalMs(dagger)).toBeCloseTo(165);
-        expect(warriorAttackIntervalMs(small)).toBe(250);
-        expect(warriorAttackIntervalMs(broad)).toBe(500);
+        // 3 blows: floor(100 / 3) = 33 energy, at 30 ms per 10 energy = 99 ms.
+        expect(warriorAttackIntervalMs(dagger)).toBeCloseTo(99);
+        expect(warriorAttackIntervalMs(small)).toBe(150);
+        expect(warriorAttackIntervalMs(broad)).toBe(300);
         expect(ORIGINAL_WEAPON_KINDS.find(k => k.sourceId === 34)?.weight).toBe(150);
     });
 });

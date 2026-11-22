@@ -1,5 +1,6 @@
 import { canWalkAt } from "./StairCollision";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 
 export interface Position {
     x: number;
@@ -23,10 +24,11 @@ export class PathfindingSystem {
         const previous = new Map<string, Position>();
 
         const directions: Position[] = [
-            { x: 0, y: -1 },
-            { x: 0, y: 1 },
-            { x: -1, y: 0 },
-            { x: 1, y: 0 }
+            { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 1, y: 0 },
+            ...(isOriginalMonsterMode() ? [
+                { x: -1, y: -1 }, { x: 1, y: -1 },
+                { x: -1, y: 1 }, { x: 1, y: 1 }
+            ] : [])
         ];
 
         while (queue.length > 0) {
@@ -82,7 +84,13 @@ export class PathfindingSystem {
         let head = 0;
         const previous = new Map<string, Position>();
         const visited = new Set<string>([this.getKey(start.x, start.y)]);
-        const directions = [{ x: 0, y: -1 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 1, y: 0 }];
+        const directions = [
+            { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 1, y: 0 },
+            ...(isOriginalMonsterMode() ? [
+                { x: -1, y: -1 }, { x: 1, y: -1 },
+                { x: -1, y: 1 }, { x: 1, y: 1 }
+            ] : [])
+        ];
         while (head < queue.length) {
             const current = queue[head++];
             if (current.x === target.x && current.y === target.y) {

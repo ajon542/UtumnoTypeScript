@@ -2,6 +2,67 @@ import { Application, Container } from "pixi.js";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { VisibilityState } from "../dungeon/Tile";
 import { TILE_SIZE } from "../core/GameConfig";
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
+
+export type MovementFacing = "up" | "down" | "left" | "right";
+export type MovementVector = readonly [number, number];
+
+/** Cardinal keys, plus the original Angband keypad directions.
+ * KeyboardEvent.code recognises the numpad even when NumLock is off.
+ */
+export function movementKey(event: Pick<KeyboardEvent, "key"> & { code?: string }): string {
+    const code = event.code?.toLowerCase();
+    if (code && /^numpad[1-9]$/.test(code) && code !== "numpad5") return code;
+    return event.key.toLowerCase();
+}
+
+export function movementVectorForKey(key: string): MovementVector | undefined {
+    const vectors: Readonly<Record<string, MovementVector>> = {
+        arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1],
+        arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0],
+        numpad1: [-1, 1], numpad2: [0, 1], numpad3: [1, 1],
+        numpad4: [-1, 0], numpad6: [1, 0], numpad7: [-1, -1],
+        numpad8: [0, -1], numpad9: [1, -1]
+    };
+    return vectors[key];
+}
+
+/** Most-recent key wins when opposing cardinal keys are held. A numpad key
+ * specifies an entire vector; WASD and arrow keys can be combined diagonally.
+ */
+export function movementVectorForHeldKeys(keys: ReadonlySet<string>): MovementVector | undefined {
+    let x = 0;
+    let y = 0;
+    let explicit: MovementVector | undefined;
+    for (const key of keys) {
+        const vector = movementVectorForKey(key);
+        if (!vector) continue;
+        if (key.startsWith("numpad")) explicit = vector;
+        else {
+            if (vector[0]) x = vector[0];
+            if (vector[1]) y = vector[1];
+        }
+    }
+    return explicit ?? (x || y ? [x, y] : undefined);
+}
+
+export function movementKeyForVector([x, y]: MovementVector): string {
+    const keypad = ["numpad7", "numpad8", "numpad9", "numpad4", "", "numpad6", "numpad1", "numpad2", "numpad3"];
+    return keypad[(y + 1) * 3 + x + 1];
+}
+
+/** Four-direction artwork is sufficient for now; direction changes only when
+ * the tile movement itself changes, not merely when a key is buffered.
+ */
+export function movementFacingForKey(key: string): MovementFacing | undefined {
+    const vector = movementVectorForKey(key);
+    if (!vector) return undefined;
+    const [x, y] = vector;
+    if (x && !y) return x > 0 ? "right" : "left";
+    if (y) return y > 0 ? "down" : "up";
+    return undefined;
+}
+
 export class InputSystem {
     private readonly heldMovementKeys = new Set<string>();
     private pendingMovementKey: string | null = null;
@@ -15,21 +76,36 @@ export class InputSystem {
         getLevel: () => DungeonLevel,
         canMove: () => boolean,
         onKeyDown: (event: KeyboardEvent) => void,
-        onWorldClick?: (x: number, y: number) => boolean
+        onWorldClick?: (x: number, y: number) => boolean,
+        onMovementIntent?: (direction: MovementVector) => boolean | void
     ) {
         window.addEventListener("keydown", (event: KeyboardEvent) => {
-            const key = event.key.toLowerCase();
+            const key = movementKey(event);
             if (canMove() && this.isMovementKey(key)) {
                 event.preventDefault();
                 this.mouseDestination = null;
-                if (!this.heldMovementKeys.has(key)) this.pendingMovementKey = key;
+                if (!this.heldMovementKeys.has(key)) {
+                    // Queue a quick tap for the next available action.
+                    this.pendingMovementKey = key;
+                }
                 this.heldMovementKeys.add(key);
+                if (isOriginalMonsterMode()) {
+                    const vector = movementVectorForHeldKeys(this.heldMovementKeys);
+                    // A retargeted in-progress step has already used this input.
+                    // Do not replay a released quick tap as another tile action.
+                    if (vector && onMovementIntent?.(vector)) this.pendingMovementKey = null;
+                }
                 return;
             }
             onKeyDown(event);
         });
         window.addEventListener("keyup", (event: KeyboardEvent) => {
-            this.heldMovementKeys.delete(event.key.toLowerCase());
+            const key = movementKey(event);
+            if (!this.heldMovementKeys.delete(key)) return;
+            if (isOriginalMonsterMode()) {
+                const vector = movementVectorForHeldKeys(this.heldMovementKeys);
+                if (vector && onMovementIntent?.(vector)) this.pendingMovementKey = null;
+            }
         });
         window.addEventListener("blur", () => this.clearHeldKeys());
         app.canvas.addEventListener("pointerdown", (event: PointerEvent) => {
@@ -52,17 +128,25 @@ export class InputSystem {
         });
     }
     public update(deltaMs: number, canMove: boolean, onMoveKey: (key: string) => void, onMouseMove: () => void): void {
-        this.movementTimer = Math.max(0, this.movementTimer - deltaMs);
+        // In original mode Game owns a single movement/melee/stair action clock.
+        // Keep the 150ms repeat gate only for legacy mode.
+        this.movementTimer = isOriginalMonsterMode() ? 0 : Math.max(0, this.movementTimer - deltaMs);
         if (!canMove || this.movementTimer > 0) return;
         const heldKeys = Array.from(this.heldMovementKeys);
-        const key = this.pendingMovementKey ?? heldKeys[heldKeys.length - 1];
+        const key = isOriginalMonsterMode()
+            ? (() => {
+                const vector = movementVectorForHeldKeys(this.heldMovementKeys)
+                    ?? (this.pendingMovementKey ? movementVectorForKey(this.pendingMovementKey) : undefined);
+                return vector ? movementKeyForVector(vector) : undefined;
+            })()
+            : this.pendingMovementKey ?? heldKeys[heldKeys.length - 1];
         this.pendingMovementKey = null;
         if (key) {
             onMoveKey(key);
-            this.movementTimer = this.movementInterval;
+            this.movementTimer = isOriginalMonsterMode() ? 0 : this.movementInterval;
         } else if (this.mouseDestination || this.hasCombatTarget()) {
             onMouseMove();
-            this.movementTimer = this.movementInterval;
+            this.movementTimer = isOriginalMonsterMode() ? 0 : this.movementInterval;
         }
     }
     public clear(): void {
@@ -74,6 +158,8 @@ export class InputSystem {
         this.pendingMovementKey = null;
     }
     private isMovementKey(key: string): boolean {
-        return ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(key);
+        // Do not alter the legacy game's existing four-direction controls.
+        return movementVectorForKey(key) !== undefined &&
+            (isOriginalMonsterMode() || !key.startsWith("numpad"));
     }
 }

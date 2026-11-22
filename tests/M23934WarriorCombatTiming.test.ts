@@ -1,6 +1,7 @@
 import { Item, ItemType } from "../src/items/Item";
 import { ORIGINAL_WEAPON_KINDS } from "../src/data/OriginalEquipment";
 import { warriorAttackIntervalMs, warriorBlowsPerRound } from "../src/systems/OriginalWarriorMelee";
+import { ORIGINAL_ENERGY_STEP_MS } from "../src/systems/OriginalEnergy";
 import { weaponScore } from "../src/systems/EquipmentEvaluation";
 import { Player } from "../src/entities/Player";
 import { Monster, MonsterType } from "../src/entities/Monster";
@@ -14,6 +15,8 @@ function weapon(name: string): Item {
         damage: { count: kind.dice[0], sides: kind.dice[1], bonus: kind.toDamage } });
 }
 
+const normalActionMs = ORIGINAL_ENERGY_STEP_MS * 10;
+
 describe("M2.39.34 Warrior combat timing", () => {
     afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
     test("source-derived Warrior table uses actual weapon weight and temporary STR/DEX baseline", () => {
@@ -21,9 +24,9 @@ describe("M2.39.34 Warrior combat timing", () => {
         expect(warriorBlowsPerRound(weapon("Smallsword"))).toBe(2);
         expect(warriorBlowsPerRound(weapon("Spear"))).toBe(2);
         expect(warriorBlowsPerRound(weapon("Bastard Sword"))).toBe(1);
-        expect(warriorAttackIntervalMs(undefined)).toBe(500);
-        expect(warriorAttackIntervalMs(weapon("Smallsword"))).toBe(250);
-        expect(warriorAttackIntervalMs(weapon("Spear"))).toBe(250);
+        expect(warriorAttackIntervalMs(undefined)).toBe(normalActionMs);
+        expect(warriorAttackIntervalMs(weapon("Smallsword"))).toBe(normalActionMs / 2);
+        expect(warriorAttackIntervalMs(weapon("Spear"))).toBe(normalActionMs / 2);
     });
     test("original melee cooldown reflects blows; legacy remains 500ms", () => {
         const player = new Player(0, 0);
@@ -34,7 +37,7 @@ describe("M2.39.34 Warrior combat timing", () => {
         jest.spyOn(Math, "random").mockReturnValue(0.07); // forced original test_hit miss
         setOriginalMonsterMode(true);
         combat.attack(player, monster, 1, animation);
-        combat.update(249);
+        combat.update(normalActionMs / 2 - 1);
         combat.attack(player, monster, 1, animation);
         expect(animation).toHaveBeenCalledTimes(1);
         combat.update(1);

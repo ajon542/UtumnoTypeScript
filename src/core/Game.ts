@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Text } from "pixi.js";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
+import { TILE_SIZE } from "./GameConfig";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { ShopSystem } from "../systems/ShopSystem";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
@@ -22,15 +23,23 @@ import { DebugSystem } from "../systems/DebugSystem";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { PlayerNavigationSystem } from "../systems/PlayerNavigationSystem";
 import { ConsumableSystem } from "../systems/ConsumableSystem";
-import { InputSystem } from "../systems/InputSystem";
+import { InputSystem, movementVectorForKey } from "../systems/InputSystem";
 import { GroundItemSystem } from "../systems/GroundItemSystem";
 import { PlayerCombatSystem } from "../systems/PlayerCombatSystem";
+import { PlayerActionClock } from "../systems/PlayerActionClock";
 import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
 import { LevelGenerationSystem } from "../systems/LevelGenerationSystem";
 import { createStartingPlayer } from "../systems/PlayerCreationSystem";
 import { TreasureChestSystem } from "../systems/TreasureChestSystem";
 import { TreasureChestRendererManager } from "../rendering/TreasureChestRendererManager";
+
+interface PlayerMoveInProgress {
+    readonly originX: number;
+    readonly originY: number;
+    targetX: number;
+    targetY: number;
+}
 
 export class Game {
     private readonly world = new Container();
@@ -59,6 +68,8 @@ export class Game {
     private readonly monsterRenderers = new MonsterRendererManager(this.world);
     private readonly groundItemSystem = new GroundItemSystem(new GroundItemRendererManager(this.world));
     private readonly playerCombatSystem = new PlayerCombatSystem(this.groundItemSystem);
+    private readonly playerActionClock = new PlayerActionClock();
+    private activePlayerStep: PlayerMoveInProgress | null = null;
     private depth = 1;
     private deepestDepthReached = 1;
     private isGameOver = false;
@@ -98,7 +109,11 @@ export class Game {
             () => this.level,
             () => !this.isGameOver && !this.shopSystem.isOpen && !this.hud.isInventoryOpen,
             event => this.handleKeyDown(event),
-            (x, y) => this.handleWorldClick(x, y)
+            (x, y) => this.handleWorldClick(x, y),
+            // Redirect the in-progress step to another tile adjoining its
+            // original square. Never change the sprite direction unless the
+            // actual movement vector changes as well.
+            ([dx, dy]) => this.redirectPlayerStep(dx, dy)
         );
         this.input.hasCombatTarget = () => this.combatTarget !== null;
         this.loadLevel(this.depth);
@@ -111,6 +126,10 @@ export class Game {
 
     private updateRealtime(deltaMs: number): void {
         this.playerRenderer.updateTween(deltaMs);
+        if (!this.isGameOver && this.activePlayerStep && !this.playerRenderer.isMovementTweenActive) {
+            this.activePlayerStep = null;
+            this.completePlayerMovement();
+        }
         this.dungeonRenderer.updateVisibilityTween(deltaMs);
         this.monsterRenderers.updateCombatEffects(deltaMs, this.combatTarget);
         this.playerRenderer.updateCombatEffects(deltaMs);
@@ -124,9 +143,11 @@ export class Game {
             return;
         }
         this.playerCombatSystem.update(deltaMs);
+        if (isOriginalMonsterMode()) this.playerActionClock.update(deltaMs);
         this.input.update(
             deltaMs,
-            !this.shopSystem.isOpen && !this.hud.isInventoryOpen,
+            !this.shopSystem.isOpen && !this.hud.isInventoryOpen &&
+                (!isOriginalMonsterMode() || this.playerActionClock.isReady),
             key => this.handleMovementKey(key),
             () => this.followAutomaticMovement()
         );
@@ -175,6 +196,7 @@ export class Game {
             stageStarted = now;
         };
         this.combatTarget = null;
+        this.activePlayerStep = null;
         this.playerHealthBarTimeMs = 0;
         this.shopSystem.close();
         this.input.mouseDestination = null;
@@ -262,17 +284,69 @@ export class Game {
     }
 
     private handleMovementKey(key: string): void {
-        const directions: Record<string, [number, number]> = {
-            arrowup: [0, -1], w: [0, -1],
-            arrowdown: [0, 1], s: [0, 1],
-            arrowleft: [-1, 0], a: [-1, 0],
-            arrowright: [1, 0], d: [1, 0]
-        };
-        const direction = directions[key];
-        if (direction) {
-            this.combatTarget = null;
-            this.movePlayer(direction[0], direction[1]);
-        }
+        const direction = movementVectorForKey(key);
+        if (!direction) return;
+        this.combatTarget = null;
+        this.movePlayer(direction[0], direction[1]);
+    }
+
+    /** A turn during the movement tween can redirect the *same* paid tile step.
+     * A perpendicular cardinal turn keeps the already-committed component of
+     * this step: from (1, 0), Down -> Left arrives at (0, 1), not (0, 0).
+     * Explicit diagonals remain absolute offsets from the action's origin.
+     * The final destination must still be one of that origin's 8 neighbors.
+     * We recheck collision/occupancy and pay for any extra visual travel.
+     */
+    private redirectPlayerStep(dx: number, dy: number): boolean {
+        if (!isOriginalMonsterMode() || !this.activePlayerStep || this.player.isParalyzed) return false;
+        const step = this.activePlayerStep;
+        if (!Number.isInteger(dx) || !Number.isInteger(dy) ||
+            Math.abs(dx) > 1 || Math.abs(dy) > 1 || (!dx && !dy)) return false;
+        // A fresh cardinal input changes the requested axis but retains the
+        // other axis of an unfinished step. This is especially important when
+        // the old key was released before the new one was pressed.
+        // A two-axis input explicitly specifies the whole diagonal instead.
+        const stepDx = step.targetX - step.originX;
+        const stepDy = step.targetY - step.originY;
+        const nextDx = dx !== 0 ? dx : (dy !== 0 && stepDx !== 0 ? stepDx : 0);
+        const nextDy = dy !== 0 ? dy : (dx !== 0 && stepDy !== 0 ? stepDy : 0);
+        // Opposite directions on the *same* axis replace that axis; a
+        // perpendicular direction preserves the committed component.
+        const targetX = step.originX + nextDx;
+        const targetY = step.originY + nextDy;
+        if (targetX === step.targetX && targetY === step.targetY) return false;
+        if (!this.movementSystem.canMoveFrom(step.originX, step.originY, nextDx, nextDy)) return false;
+        if (this.monsters.some(monster => !monster.isDead && monster.x === targetX && monster.y === targetY)) return false;
+        if (this.treasureChestSystem.getChestAt(targetX, targetY)) return false;
+
+        // The renderer has already progressed partway through the old move.
+        // Retarget from that actual drawn position, never from a tile center.
+        const renderedX = this.playerRenderer.position.x;
+        const renderedY = this.playerRenderer.position.y;
+        const distanceInTiles = Math.max(
+            Math.abs(targetX - renderedX / TILE_SIZE),
+            Math.abs(targetY - renderedY / TILE_SIZE)
+        );
+        const remainingMs = Math.max(1, distanceInTiles * this.playerActionClock.moveActionMs);
+        step.targetX = targetX;
+        step.targetY = targetY;
+        this.player.x = targetX;
+        this.player.y = targetY;
+        // Existing four-way art is only an approximation; face the newly
+        // requested turn while the renderer follows the actual diagonal path.
+        this.setPlayerTravelFacing(dx, dy);
+        this.playerRenderer.tweenToEntity(remainingMs);
+        this.playerActionClock.ensureWaitAtLeast(remainingMs);
+        return true;
+    }
+
+    private setPlayerTravelFacing(dx: number, dy: number): void {
+        // The existing artwork is four-directional. Prioritize the vertical
+        // sprite when walking diagonally; visual sprites can be expanded later.
+        if (dy > 0) this.playerRenderer.setDirection("down");
+        else if (dy < 0) this.playerRenderer.setDirection("up");
+        else if (dx > 0) this.playerRenderer.setDirection("right");
+        else if (dx < 0) this.playerRenderer.setDirection("left");
     }
 
     private handleWorldClick(x: number, y: number): boolean {
@@ -301,7 +375,7 @@ export class Game {
             this.combatTarget = null;
             return;
         }
-        const distance = Math.abs(target.x - this.player.x) + Math.abs(target.y - this.player.y);
+        const distance = Math.max(Math.abs(target.x - this.player.x), Math.abs(target.y - this.player.y));
         if (distance === 1) {
             this.movePlayer(target.x - this.player.x, target.y - this.player.y);
             return;
@@ -424,6 +498,7 @@ export class Game {
             return;
         }
         if (event.key.toLowerCase() === "e" && !event.repeat) {
+            if (isOriginalMonsterMode() && !this.playerActionClock.isReady) return;
             if (this.checkStairs()) {
                 return;
             }
@@ -448,10 +523,8 @@ export class Game {
 
     private movePlayer(deltaX: number, deltaY: number): void {
         if (this.player.isParalyzed) return;
-        if (deltaX > 0) this.playerRenderer.setDirection("right");
-        else if (deltaX < 0) this.playerRenderer.setDirection("left");
-        else if (deltaY > 0) this.playerRenderer.setDirection("down");
-        else if (deltaY < 0) this.playerRenderer.setDirection("up");
+        if (isOriginalMonsterMode() && !this.playerActionClock.isReady) return;
+        this.setPlayerTravelFacing(deltaX, deltaY);
         const targetX = this.player.x + deltaX;
         const targetY = this.player.y + deltaY;
         const monster = this.monsters.find(
@@ -461,7 +534,12 @@ export class Game {
         );
         if (monster) {
             const healthBefore = monster.health;
-            const killed = this.playerCombatSystem.attack(this.player, monster, this.depth, () => this.playerRenderer.playAttack());
+            const killed = this.playerCombatSystem.attack(this.player, monster, this.depth, () => {
+                if (isOriginalMonsterMode()) this.playerActionClock.tryAttack(
+                    this.player.equippedWeapon, this.player.strengthIndex, this.player.dexterityIndex
+                );
+                this.playerRenderer.playAttack();
+            });
             if (monster.health !== healthBefore || killed) {
                 if (monster.health < healthBefore) this.monsterRenderers.showHit(monster, this.player.x, this.player.y);
             }
@@ -474,12 +552,15 @@ export class Game {
         }
         const chest = this.treasureChestSystem.getChestAt(targetX, targetY);
         if (chest) {
+            if (isOriginalMonsterMode()) this.playerActionClock.tryMove();
             const loot = this.treasureChestSystem.open(chest, this.player, this.depth);
             this.hud.showLootNotification(loot.gold, loot.items);
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
             this.updateHud();
             return;
         }
+        const originX = this.player.x;
+        const originY = this.player.y;
         const moved = this.movementSystem.move(
             this.player,
             deltaX,
@@ -488,7 +569,22 @@ export class Game {
         if (!moved) {
             return;
         }
-        this.playerRenderer.tweenToEntity(this.playerMoveDurationMs);
+        const originalMovement = isOriginalMonsterMode();
+        if (originalMovement) {
+            this.playerActionClock.tryMove();
+            this.activePlayerStep = {
+                originX, originY, targetX: this.player.x, targetY: this.player.y
+            };
+        }
+        this.playerRenderer.tweenToEntity(
+            originalMovement ? this.playerActionClock.waitMs : this.playerMoveDurationMs
+        );
+        // In original mode finish tile effects only after the movement ends.
+        // A redirected step cannot collect loot from an abandoned destination.
+        if (!originalMovement) this.completePlayerMovement();
+    }
+
+    private completePlayerMovement(): void {
         const loot = this.groundItemSystem.pickup(this.player, this.depth);
         if (loot) {
             this.hud.showLootNotification(loot.gold, loot.items);
@@ -497,10 +593,9 @@ export class Game {
         }
         if (this.depth > 0) {
             this.visibilitySystem.update(this.player);
-            if (this.debugSystem.isMapRevealed) {
-                this.debugSystem.revealMap(this.level);
-            }
+            if (this.debugSystem.isMapRevealed) this.debugSystem.revealMap(this.level);
         }
+        this.playerRenderer.zIndex = this.player.y;
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
         this.updateStairPrompt();
@@ -587,6 +682,7 @@ export class Game {
         const transition = stairAtEntrance(this.level, this.player.x, this.player.y, this.depth);
 
         if (transition === "down") {
+            if (isOriginalMonsterMode() && !this.playerActionClock.tryStairs()) return false;
             this.returnPortalDepth = null;
             this.depth++;
             this.loadLevel(this.depth, "up");
@@ -594,6 +690,7 @@ export class Game {
         }
 
         if (transition === "up") {
+            if (isOriginalMonsterMode() && !this.playerActionClock.tryStairs()) return false;
             this.depth--;
             this.loadLevel(this.depth, "down");
             return true;
@@ -668,6 +765,7 @@ export class Game {
         this.returnPortalDepth = null;
         this.monsterUpdateTimer = 0;
         this.originalMonsterUpdateTimer = 0;
+        this.playerActionClock.reset();
         this.hud.hideInventory();
         this.hud.hideLootNotification();
         this.hud.hideGameOver();

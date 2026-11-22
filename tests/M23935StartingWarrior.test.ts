@@ -23,7 +23,7 @@ describe("M2.39.35 Human Warrior starting foundation", () => {
         expect(player.inventory.find(i => i.name === "Ration of Food")?.quantity).toBe(5);
         const sword = player.inventory.find(i => i.name === "Broadsword")!;
         expect(warriorBlowsPerRound(sword, player.strengthIndex, player.dexterityIndex)).toBe(1);
-        expect(warriorAttackIntervalMs(sword, 110, player.strengthIndex, player.dexterityIndex)).toBe(500);
+        expect(warriorAttackIntervalMs(sword, 110, player.strengthIndex, player.dexterityIndex)).toBe(300);
         player.equipItem(sword);
         player.equipItem(player.inventory.find(i => i.name === "Chain Mail")!);
         player.equipItem(player.inventory.find(i => i.name === "Small Metal Shield")!);

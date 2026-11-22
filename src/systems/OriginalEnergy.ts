@@ -14,10 +14,13 @@ export const ORIGINAL_EXTRACT_ENERGY: readonly number[] = [
  ...Array(20).fill(49)
 ];
 export const ORIGINAL_ENERGY_PER_ACTION = 100;
-/** 50 ms represents one energy turn in the real-time adaptation.
- * A normal speed-110 actor gains 10 energy/step and acts every 500 ms.
+/** The browser maps one original energy step to 30 ms of real time.
+ * A normal-speed (110) actor gains 10 energy per step and acts once every
+ * 10 steps: 300 ms. This is a *shared* pacing scale for original-mode player
+ * movement/melee/stairs, monster turns, interpolation and regeneration.
+ * Do not change speed-to-energy ratios or original energy costs to tune feel.
  */
-export const ORIGINAL_ENERGY_STEP_MS = 50;
+export const ORIGINAL_ENERGY_STEP_MS = 30;
 export function energyAtSpeed(speed: number): number {
  return ORIGINAL_EXTRACT_ENERGY[Math.max(0,Math.min(199,Math.floor(speed)))];
 }
