@@ -57,6 +57,9 @@ export class Player extends Entity {
     /** Source traps apply timed slowness, temporary cut wounds, poison and sleep.
      * Duration is converted from original 10-world-tick status units. */
     public slowRemainingMs = 0;
+    /** Positive timed speed from a Potion of Speed. */
+    public hasteRemainingMs = 0;
+    public get isHasted(): boolean { return this.hasteRemainingMs > 0; }
     public cutSeverity = 0;
     private cutTickMs = 0;
     public get isSlowed(): boolean { return this.slowRemainingMs > 0; }
@@ -288,6 +291,7 @@ export class Player extends Entity {
         this.confusionRemainingMs = Math.max(0, this.confusionRemainingMs - dt);
         this.fearRemainingMs = Math.max(0, this.fearRemainingMs - dt);
         this.slowRemainingMs = Math.max(0, this.slowRemainingMs - dt);
+        this.hasteRemainingMs = Math.max(0, this.hasteRemainingMs - dt);
         if (this.cutSeverity > 0) {
             this.cutTickMs += dt;
             while (this.cutTickMs >= 10 * ORIGINAL_ENERGY_STEP_MS && this.cutSeverity > 0 && !this.isDead) {

@@ -5,9 +5,42 @@ import { Shop } from "../shops/Shop";
 import { shopListings, equipmentComparison } from "../shops/ShopListings";
 import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Player } from "../entities/Player";
+import { ItemIdentification } from "../systems/ItemIdentification";
+import { originalConsumableKind } from "../data/OriginalConsumables";
 import { warriorAttackIntervalMs, warriorBlowsPerRound } from "../systems/OriginalWarriorMelee";
 
 export class HudRenderer extends Container {
+    private itemKnowledge?: ItemIdentification;
+    private identifyingTarget = false;
+    public setItemIdentification(knowledge: ItemIdentification): void { this.itemKnowledge = knowledge; }
+    public setIdentifyingTarget(value: boolean): void { this.identifyingTarget = value; }
+    private displayItemName(item: Item, shopStock = false): string {
+        return shopStock ? item.name : (this.itemKnowledge?.displayName(item) ?? item.name);
+    }
+    private consumableDescription(item: Item): string {
+        if (this.itemKnowledge && !this.itemKnowledge.isKnown(item)) return this.itemKnowledge.detail(item);
+        switch (item.effect) {
+            case ConsumableEffect.Heal: return `Restores ${item.strength} health`;
+            case ConsumableEffect.CureLight: return "Heals 2d8 HP; clears blindness and some cuts";
+            case ConsumableEffect.CureSerious: return "Heals 4d8 HP; cures blindness, confusion and cuts";
+            case ConsumableEffect.CureCritical: return "Heals 6d8 HP; cures blindness, confusion, poison and cuts";
+            case ConsumableEffect.Healing: return "Heals up to 300 HP and cures harmful conditions";
+            case ConsumableEffect.NeutralizePoison: return "Cures poison";
+            case ConsumableEffect.Speed: return "Temporarily increases movement and action speed";
+            case ConsumableEffect.Slowness: return "Temporarily slows movement and actions";
+            case ConsumableEffect.Poison: return "Poisonous";
+            case ConsumableEffect.Blindness: return "Causes blindness";
+            case ConsumableEffect.Confusion: return "Causes confusion";
+            case ConsumableEffect.Sleep: return "Causes temporary paralysis";
+            case ConsumableEffect.Identify: return "Identifies an unknown potion or scroll";
+            case ConsumableEffect.PhaseDoor: return "Teleports a short distance";
+            case ConsumableEffect.Teleport: return "Teleports far across the dungeon";
+            case ConsumableEffect.Light: return "Illuminates nearby surroundings";
+            case ConsumableEffect.Darkness: return "Creates darkness and may blind you";
+            case ConsumableEffect.TownPortal: return "Returns you to town";
+            default: return "Supplies (effects not yet implemented)";
+        }
+    }
     private comparisonPlayer?: Player;
     /** Read live level, STR/DEX and worn armour so comparisons track actual attacks. */
     public setEquipmentComparisonPlayer(player: Player): void { this.comparisonPlayer = player; }
@@ -39,7 +72,7 @@ export class HudRenderer extends Container {
     private itemIconKey(item: Item): string {
         if (item.type !== ItemType.Armor) {
             return item.type === ItemType.Weapon ? "weapon"
-                : item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
+                : originalConsumableKind(item.originalKindId)?.category === "potion" || item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
         }
         const slot = item.equipmentSlot ?? EquipmentSlot.Chest;
         const material = /steel|mithril|adamant/i.test(item.name) ? "steel"
@@ -240,6 +273,7 @@ export class HudRenderer extends Container {
     }
 
     public hideInventory(): void {
+        this.identifyingTarget = false;
         this.inventoryWindow.visible = false;
         this.inventoryText.visible = false;
         this.inventoryPage = 0;
@@ -273,7 +307,7 @@ export class HudRenderer extends Container {
 
     private invIcon(item: Item, x: number, y: number, size: number): void {
         const kind = item.type === ItemType.Weapon ? "weapon" : item.type === ItemType.Armor ? "armor"
-            : item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
+            : originalConsumableKind(item.originalKindId)?.category === "potion" || item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
         const texture = this.iconTextureFor(item);
         if (!texture) { this.invText(kind === "weapon" ? "⚔" : kind === "armor" ? "▣" : kind === "heal" ? "♥" : "✦", x, y - size / 2, size * .65, 0xe3bb73, true); return; }
         const sprite = new Sprite(texture);
@@ -305,10 +339,13 @@ export class HudRenderer extends Container {
             .roundRect(362, 82, 410, 335, 4).fill(0x181f23)
             .roundRect(18, 428, 754, 82, 4).fill(0x141d22);
         this.inventoryWindow.addChild(bg);
-        this.invText("ADVENTURER'S PACK", 35, 29, 27, 0xffd58a);
-        this.invButton("×", 725, 25, 38, 34, () => this.hideInventory());
+        this.invText(this.identifyingTarget ? "IDENTIFY: CHOOSE AN ITEM" : "ADVENTURER'S PACK", 35, 29, this.identifyingTarget ? 23 : 27, 0xffd58a);
+        this.invButton("×", 725, 25, 38, 34, () => {
+            if (this.identifyingTarget) this.onInventoryAction?.("Escape");
+            else this.hideInventory();
+        });
         this.invText("EQUIPMENT", 34, 91, 17);
-        this.invText("BACKPACK", 379, 91, 17);
+        this.invText(this.identifyingTarget ? "SELECT UNKNOWN ITEM" : "BACKPACK", 379, 91, 17);
         this.invText(`${items.length} items`, 671, 92, 14);
         // Equipment area: use actual character sprite, not an image of a different hero.
         const portrait = new Graphics().roundRect(106, 131, 162, 239, 7).fill(0x33261e)
@@ -385,12 +422,12 @@ export class HudRenderer extends Container {
         this.invButton("▶", 635, 372, 40, 32, () => this.changeInventoryPage(1, items, equippedWeapon, equippedArmor), this.inventoryPage < totalPages - 1);
         const item = this.selectedEquipment === "weapon" ? equippedWeapon : this.selectedEquipment ? armorSlots[this.selectedEquipment as ArmorSlot] ?? (this.selectedEquipment === EquipmentSlot.Chest ? equippedArmor : undefined) : items[this.selectedInventoryIndex];
         if (item) {
-            this.invText(item.name, 36, 440, 20, 0xffe2ad);
+            this.invText(this.displayItemName(item), 36, 440, 20, 0xffe2ad);
             const detail = item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
                 : item.type === ItemType.Armor ? `Defense: ${item.defense}`
-                : item.effect === ConsumableEffect.Heal ? `Restores ${item.strength} health`
-                : item.effect === ConsumableEffect.TownPortal ? "Returns you to town" : "Supplies (effects not yet implemented)";
-            this.invText(`${detail}    •    Value: ${item.value} gold`, 36, 476, 15, 0xcbb69b);
+                : this.consumableDescription(item);
+            const valueDetail = this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "" : `    •    Value: ${item.value} gold`;
+            this.invText(`${detail}${valueDetail}`.slice(0, 86), 36, 476, 13, 0xcbb69b);
             if (!this.selectedEquipment && item.type !== ItemType.Consumable) {
                 const worn = item.type === ItemType.Weapon ? equippedWeapon
                     : EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
@@ -421,12 +458,18 @@ export class HudRenderer extends Container {
                 const slot = this.selectedEquipment;
                 this.invButton("UNEQUIP", 515, 448, 110, 44, () => this.onEquipmentUnequip?.(slot), true, true);
             } else {
-                this.invButton(item.type === ItemType.Consumable ? "USE" : "EQUIP", 515, 448, 110, 44,
-                    () => this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)), item.type !== ItemType.Consumable || item.effect !== undefined, true);
-                this.invButton("DROP", 641, 448, 112, 44, () => {
-                    this.onInventoryAction?.("d");
-                    this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1));
-                });
+                const eligibleTarget = !this.identifyingTarget || Boolean(this.itemKnowledge && !this.itemKnowledge.isKnown(item));
+                this.invButton(this.identifyingTarget ? "IDENTIFY" : item.type === ItemType.Consumable ? "USE" : "EQUIP", 515, 448, 110, 44,
+                    () => this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)),
+                    this.identifyingTarget ? eligibleTarget : item.type !== ItemType.Consumable || item.effect !== undefined, true);
+                if (this.identifyingTarget) {
+                    this.invButton("CANCEL", 641, 448, 112, 44, () => this.onInventoryAction?.("Escape"));
+                } else {
+                    this.invButton("DROP", 641, 448, 112, 44, () => {
+                        this.onInventoryAction?.("d");
+                        this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1));
+                    });
+                }
             }
         } else this.invText("Your backpack is empty", 36, 457, 19, 0xd9b98a);
     }
@@ -580,7 +623,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 this.drawLabel(fallback, x + tileW / 2, y + 42, 48, 0xf5c776, true);
             }
             // Reserve two lines for longer names; fixed positions prevent border overlap.
-            const words = item.name.split(" ");
+            const words = this.displayItemName(item, mode === "buy").split(" ");
             const nameLines: string[] = [];
             for (const word of words) {
                 const last = nameLines.length - 1;
@@ -594,7 +637,8 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 ? [nameLines[0], nameLines.slice(1).join(" ").slice(0, 15) + "…"]
                 : nameLines;
             this.drawLabel(visibleName.join("\n"), x + tileW / 2, y + 125, 15, 0xffe6bf, true);
-            const stat = item.type === ItemType.Armor ? `DEF ${item.defense}`
+            const stat = item.type === ItemType.Consumable && mode === "sell" && this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "UNKNOWN"
+                : item.type === ItemType.Armor ? `DEF ${item.defense}`
                 : item.type === ItemType.Weapon && item.damage
                     ? `DMG ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
                     : item.effect === ConsumableEffect.Heal ? `HEAL ${item.strength}` : "CONSUMABLE";
@@ -695,12 +739,18 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
             lines.push(`+${gold} Gold`);
         }
         for (const item of items) {
-            lines.push(`+${item.quantity} ${item.name}`);
+            lines.push(`+${item.quantity} ${this.displayItemName(item)}`);
         }
         if (lines.length === 0) return;
         this.lootNotificationText.text = `LOOT COLLECTED\n${lines.join("\n")}`;
         this.lootNotificationText.visible = true;
         this.lootNotificationRemaining = 3000;
+    }
+
+    public showItemNotice(message: string): void {
+        this.lootNotificationText.text = message;
+        this.lootNotificationText.visible = true;
+        this.lootNotificationRemaining = 3200;
     }
 
     public updateLootNotification(deltaMs: number): void {

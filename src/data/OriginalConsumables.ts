@@ -1,0 +1,44 @@
+import { ConsumableEffect, Item, ItemType } from "../items/Item";
+import { OriginalObjectKind } from "./OriginalObjectAllocation";
+
+/** Small, playable source-backed slice of k_info.txt. IDs, category and value
+ * are the actual source object kind; the full source allocation table chooses
+ * kinds before this adapter runs (unsupported kinds are NOT rerolled). */
+export interface OriginalConsumableKind {
+    readonly id: number;
+    readonly name: string;
+    readonly category: "potion" | "scroll";
+    readonly effect: ConsumableEffect;
+    readonly value: number;
+}
+
+export const ORIGINAL_CONSUMABLE_KINDS: readonly OriginalConsumableKind[] = [
+    { id: 237, name: "Potion of Cure Light Wounds", category: "potion", effect: ConsumableEffect.CureLight, value: 15 },
+    { id: 240, name: "Potion of Cure Serious Wounds", category: "potion", effect: ConsumableEffect.CureSerious, value: 40 },
+    { id: 241, name: "Potion of Cure Critical Wounds", category: "potion", effect: ConsumableEffect.CureCritical, value: 100 },
+    { id: 242, name: "Potion of Healing", category: "potion", effect: ConsumableEffect.Healing, value: 300 },
+    { id: 245, name: "Potion of Sleep", category: "potion", effect: ConsumableEffect.Sleep, value: 0 },
+    { id: 246, name: "Potion of Blindness", category: "potion", effect: ConsumableEffect.Blindness, value: 0 },
+    { id: 247, name: "Potion of Confusion", category: "potion", effect: ConsumableEffect.Confusion, value: 0 },
+    { id: 248, name: "Potion of Poison", category: "potion", effect: ConsumableEffect.Poison, value: 0 },
+    { id: 249, name: "Potion of Speed", category: "potion", effect: ConsumableEffect.Speed, value: 75 },
+    { id: 250, name: "Potion of Slowness", category: "potion", effect: ConsumableEffect.Slowness, value: 0 },
+    { id: 265, name: "Potion of Neutralize Poison", category: "potion", effect: ConsumableEffect.NeutralizePoison, value: 75 },
+    { id: 176, name: "Scroll of Identify", category: "scroll", effect: ConsumableEffect.Identify, value: 50 },
+    { id: 181, name: "Scroll of Light", category: "scroll", effect: ConsumableEffect.Light, value: 15 },
+    { id: 185, name: "Scroll of Phase Door", category: "scroll", effect: ConsumableEffect.PhaseDoor, value: 15 },
+    { id: 186, name: "Scroll of Teleportation", category: "scroll", effect: ConsumableEffect.Teleport, value: 40 },
+    { id: 208, name: "Scroll of Darkness", category: "scroll", effect: ConsumableEffect.Darkness, value: 0 }
+];
+
+const KIND_MAP = new Map(ORIGINAL_CONSUMABLE_KINDS.map(kind => [kind.id, kind]));
+export function originalConsumableKind(id: number | undefined): OriginalConsumableKind | undefined {
+    return id === undefined ? undefined : KIND_MAP.get(id);
+}
+export function createOriginalConsumable(kind: OriginalObjectKind | OriginalConsumableKind): Item | null {
+    const source = originalConsumableKind(kind.id);
+    if (!source) return null;
+    return new Item(source.name, ItemType.Consumable, {
+        effect: source.effect, baseValue: source.value, originalKindId: source.id
+    });
+}

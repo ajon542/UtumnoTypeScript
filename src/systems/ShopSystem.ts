@@ -3,11 +3,14 @@ import { Player } from "../entities/Player";
 import { HudRenderer } from "../rendering/HudRenderer";
 import { Shop } from "../shops/Shop";
 import { cloneItem, createTownShops, generateShopInventory, SHOP_DEFINITIONS } from "../shops/ShopConfig";
+import { ItemIdentification } from "./ItemIdentification";
 import { ConsumableEffect, ItemType } from "../items/Item";
 import { shopListings, sameShopListingItem } from "../shops/ShopListings";
 
 export class ShopSystem {
     private activeShop: Shop | null = null;
+    private itemIdentification?: ItemIdentification;
+    public setItemIdentification(knowledge: ItemIdentification): void { this.itemIdentification = knowledge; }
     private mode: "buy" | "sell" = "buy";
     private readonly shops = createTownShops();
 
@@ -131,6 +134,7 @@ export class ShopSystem {
                 sameShopListingItem(candidate, listing.item));
             if (item) {
                 const purchased = shop.buy(player, item);
+                if (purchased && this.itemIdentification) this.itemIdentification.identify(item);
                 this.hud.setShopNotice(purchased
                     ? `Purchased ${item.name} for ${item.value} gold.`
                     : player.gold < item.value
@@ -146,7 +150,7 @@ export class ShopSystem {
             if (item) {
                 const sold = shop.sell(player, item);
                 this.hud.setShopNotice(sold
-                    ? `Sold ${item.name} for ${item.sellValue} gold.`
+                    ? `Sold ${this.itemIdentification?.displayName(item) ?? item.name} for ${item.sellValue} gold.`
                     : `Unable to sell ${item.name}.`, !sold);
                 console.log(sold
                     ? `[UTUMNO][BALANCE][UTUMNO][SHOP] Sold ${item.name} for ${item.sellValue} gold`

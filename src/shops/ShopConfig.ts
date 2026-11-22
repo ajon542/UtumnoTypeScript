@@ -1,4 +1,5 @@
 import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
+import { createOriginalConsumable, originalConsumableKind } from "../data/OriginalConsumables";
 import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS } from "../data/OriginalEquipment";
 import { EquipmentSlot } from "../items/EquipmentSlot";
 import { wearableArmorOverlappingDepthRange } from "../data/EquipmentEligibility";
@@ -99,6 +100,13 @@ function sampleDistinct<T>(pool: readonly T[], count: number): T[] {
 export function generateShopInventory(definition: ShopDefinition): Item[] {
     if (isOriginalMonsterMode()) {
         switch (definition.type) {
+            case TownShopType.Alchemist: {
+                const staple = definition.inventory.map(cloneStockItem);
+                // Actual original item types, sold identified by the shopkeeper.
+                const special = [237, 240, 176, 176, 185].map(id =>
+                    createOriginalConsumable(originalConsumableKind(id)!)!);
+                return [...staple, ...special];
+            }
             case TownShopType.Weaponsmith: {
                 const basic = ORIGINAL_WEAPON_KINDS.find(k => k.sourceId === 43)!;
                 const pool = ORIGINAL_WEAPON_KINDS.filter(k =>

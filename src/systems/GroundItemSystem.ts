@@ -124,7 +124,8 @@ export class GroundItemSystem {
                 baseValue: item.baseValue,
                 damage: item.damage,
                 defense: item.defense,
-                strength: item.strength
+                strength: item.strength,
+                originalKindId: item.originalKindId
             })
             : item;
 

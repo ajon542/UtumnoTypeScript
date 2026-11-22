@@ -23,6 +23,9 @@ import { DebugSystem } from "../systems/DebugSystem";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { PlayerNavigationSystem } from "../systems/PlayerNavigationSystem";
 import { ConsumableSystem } from "../systems/ConsumableSystem";
+import { ItemIdentification } from "../systems/ItemIdentification";
+import { originalConsumableKind } from "../data/OriginalConsumables";
+import { canWalkAt } from "../systems/StairCollision";
 import { InputSystem, movementVectorForKey } from "../systems/InputSystem";
 import { GroundItemSystem } from "../systems/GroundItemSystem";
 import { PlayerCombatSystem } from "../systems/PlayerCombatSystem";
@@ -56,6 +59,8 @@ export class Game {
     private readonly hud = new HudRenderer();
     private readonly debugSystem = new DebugSystem();
     private readonly consumableSystem = new ConsumableSystem();
+    private itemIdentification = new ItemIdentification(isOriginalMonsterMode() ? Math.random : () => 0.5);
+    private pendingIdentificationScroll: Item | null = null;
     private readonly treasureChestSystem = new TreasureChestSystem(new TreasureChestRendererManager(this.world));
     private level!: DungeonLevel;
     private player!: Player;
@@ -101,6 +106,8 @@ export class Game {
         this.app.stage.addChild(this.hud);
         this.monsterStatusText.position.set(16, 226);
         this.app.stage.addChild(this.monsterStatusText);
+        this.hud.setItemIdentification(this.itemIdentification);
+        this.shopSystem.setItemIdentification(this.itemIdentification);
         this.hud.onInventoryAction = (key: string) => this.handleKeyDown(new KeyboardEvent("keydown", { key }));
         this.hud.onEquipmentUnequip = slot => {
             const item = slot === "weapon" ? this.player.equippedWeapon : this.player.getEquippedArmor(slot);
@@ -149,9 +156,12 @@ export class Game {
         if (this.isGameOver) {
             return;
         }
+        // Inventory and identification are menu decisions in the original
+        // turn-based game. Don't let real-time monsters attack while a menu is open.
+        if (isOriginalMonsterMode() && (this.hud.isInventoryOpen || this.shopSystem.isOpen)) return;
         this.playerCombatSystem.update(deltaMs);
         if (isOriginalMonsterMode()) {
-            this.playerActionClock.setSpeed(WARRIOR_BASE_SPEED - (this.player.isSlowed ? 10 : 0));
+            this.playerActionClock.setSpeed(WARRIOR_BASE_SPEED + (this.player.isHasted ? 10 : 0) - (this.player.isSlowed ? 10 : 0));
             this.playerActionClock.update(deltaMs);
         }
         this.input.update(
@@ -174,6 +184,7 @@ export class Game {
             this.player.isConfused ? `CONFUSED ${Math.ceil(this.player.confusionRemainingMs / 1000)}s` : "",
             this.player.isAfraid ? `AFRAID ${Math.ceil(this.player.fearRemainingMs / 1000)}s` : "",
             this.player.isSlowed ? `SLOWED ${Math.ceil(this.player.slowRemainingMs / 1000)}s` : "",
+            this.player.isHasted ? `FAST ${Math.ceil(this.player.hasteRemainingMs / 1000)}s` : "",
             this.player.cutSeverity > 0 ? `BLEEDING ${this.player.cutSeverity}` : "",
             this.trapAlertRemainingMs > 0 ? this.trapAlertText : ""
         ].filter(Boolean).join("  ");
@@ -466,6 +477,7 @@ export class Game {
             return;
         }
         if (event.key === "i") {
+            if (this.pendingIdentificationScroll) { this.cancelIdentification(); return; }
             this.hud.toggleInventory(
                 this.player.inventory,
                 this.player.equippedWeapon,
@@ -475,6 +487,7 @@ export class Game {
         }
         if (this.hud.isInventoryOpen) {
             if (event.key === "Escape") {
+                if (this.pendingIdentificationScroll) { this.cancelIdentification(); return; }
                 this.hud.hideInventory();
                 return;
             }
@@ -488,6 +501,7 @@ export class Game {
                 return;
             }
             if (event.key.toLowerCase() === "d") {
+                if (this.pendingIdentificationScroll) return;
                 this.hud.toggleDropMode();
                 this.hud.updateInventory(
                     this.player.inventory,
@@ -500,6 +514,10 @@ export class Game {
                 const index = this.hud.inventoryPage * 9 + Number(event.key) - 1;
                 const item = this.player.inventory[index];
                 if (!item) return;
+                if (this.pendingIdentificationScroll) {
+                    this.identifySelectedItem(item);
+                    return;
+                }
 
                 if (this.hud.isDroppingItem) {
                     const dropped = this.groundItemSystem.dropItem(this.player, item);
@@ -507,13 +525,12 @@ export class Game {
                         this.hud.cancelDropMode();
                     }
                 } else if (item.type === ItemType.Consumable) {
-                    let consumed = false;
+                    if (isOriginalMonsterMode() && !this.playerActionClock.isReady) return;
                     if (item.effect === ConsumableEffect.TownPortal) {
-                        consumed = this.teleportToTown();
-                    } else {
-                        consumed = this.consumableSystem.use(item, this.player);
-                    }
-                    if (consumed) {
+                        if (this.teleportToTown()) this.player.removeItem(item);
+                    } else if (isOriginalMonsterMode()) {
+                        this.useOriginalConsumable(item);
+                    } else if (this.consumableSystem.use(item, this.player)) {
                         this.player.removeItem(item);
                     }
                 } else if (
@@ -549,6 +566,120 @@ export class Game {
             }
             return;
         }
+    }
+
+    private cancelIdentification(): void {
+        this.pendingIdentificationScroll = null;
+        this.hud.setIdentifyingTarget(false);
+        this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
+    }
+
+    /** Identify only after a real target was selected. Cancel and empty targets
+     * never consume the scroll or the action budget. */
+    private identifySelectedItem(target: Item): void {
+        const scroll = this.pendingIdentificationScroll;
+        if (!scroll || !this.player.inventory.includes(scroll) || !this.player.inventory.includes(target)) {
+            this.cancelIdentification(); return;
+        }
+        if (target === scroll || this.itemIdentification.isKnown(target) || !this.playerActionClock.isReady) return;
+        this.playerActionClock.tryMove();
+        this.itemIdentification.identify(scroll);
+        this.itemIdentification.identify(target);
+        this.player.removeItem(scroll);
+        this.cancelIdentification();
+        this.hud.hideInventory(); // Resume the original action clock and monsters
+        this.hud.showItemNotice(`Identified: ${this.itemIdentification.displayName(target)}`);
+        console.log(`[UTUMNO][ITEM][IDENTIFY] ${target.name}`);
+    }
+
+    private useOriginalConsumable(item: Item): void {
+        if (this.player.isBlind && originalConsumableKind(item.originalKindId)?.category === "scroll") {
+            this.hud.showItemNotice("You cannot read a scroll while blind.");
+            return;
+        }
+        const wasBlind = this.player.isBlind;
+        const result = this.consumableSystem.useOriginal(item, this.player);
+        if (result.worldAction === "identify") {
+            if (!this.itemIdentification.hasUnknown(this.player.inventory, item)) {
+                this.hud.showItemNotice("Nothing unidentified to select.");
+                return;
+            }
+            this.pendingIdentificationScroll = item;
+            this.hud.setIdentifyingTarget(true);
+            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
+            return;
+        }
+        if (!result.consumed) return;
+        this.playerActionClock.tryMove();
+        let observed = result.observed;
+        if (result.worldAction === "phase" || result.worldAction === "teleport") {
+            observed = this.teleportWithinDungeon(result.worldAction === "phase" ? 10 : 100);
+        } else if (result.worldAction === "light") {
+            observed = this.lightNearbyTiles();
+        } else if (result.worldAction === "darkness") {
+            // Current renderer has no permanent-light field; the original scroll
+            // also blinds an unresistant player. Keep this risk, defer terrain light.
+            if (!this.player.statusDefenses.blindnessResistance) {
+                this.player.blindnessRemainingMs += (4 + Math.floor(Math.random() * 5)) * 10 * ORIGINAL_ENERGY_STEP_MS;
+                observed = true;
+            }
+        }
+        if (wasBlind !== this.player.isBlind) {
+            this.visibilitySystem.update(this.player);
+            this.dungeonRenderer.updateVisibility();
+            this.updateMonsterVisibility();
+        }
+        if (observed) this.itemIdentification.identify(item);
+        else this.itemIdentification.markTried(item);
+        this.player.removeItem(item);
+        this.hud.hideInventory(); // One use = one world action, no paused-menu action spam
+        this.hud.showItemNotice(`${result.message} ${observed ? this.itemIdentification.displayName(item) : "(tried)"}`);
+        console.log(`[UTUMNO][ITEM][USE] ${item.name} | Observed ${observed} | HP ${this.player.health}/${this.player.maxHealth}`);
+        if (this.player.isDead) this.gameOver();
+    }
+
+    private teleportWithinDungeon(radius: number): boolean {
+        if (this.depth === 0) return false;
+        const originX = this.player.x, originY = this.player.y;
+        const candidates: {x:number;y:number;d:number}[] = [];
+        for (let y = Math.max(1, originY - radius); y < Math.min(this.level.height - 1, originY + radius + 1); y++) {
+            for (let x = Math.max(1, originX - radius); x < Math.min(this.level.width - 1, originX + radius + 1); x++) {
+                const d = Math.max(Math.abs(x - originX), Math.abs(y - originY));
+                if (d < 1 || d > radius || !canWalkAt(this.level,x,y) ||
+                    this.monsters.some(monster => !monster.isDead && monster.x === x && monster.y === y)) continue;
+                candidates.push({x,y,d});
+            }
+        }
+        const preferred = candidates.filter(candidate => candidate.d >= Math.ceil(radius / 2));
+        const pool = preferred.length ? preferred : candidates;
+        if (!pool.length) return false;
+        const target = pool[Math.floor(Math.random() * pool.length)];
+        this.player.x = target.x; this.player.y = target.y;
+        this.activePlayerStep = null;
+        this.input.mouseDestination = null;
+        this.playerRenderer.updatePosition();
+        this.completePlayerMovement();
+        return true;
+    }
+
+    private lightNearbyTiles(): boolean {
+        if (this.depth === 0) return false;
+        let changed = false;
+        // Adapter: reveal explored terrain up to eight squares in line of sight.
+        // The current renderer has no original permanent-light flags.
+        for (let y = this.player.y - 8; y <= this.player.y + 8; y++) {
+            for (let x = this.player.x - 8; x <= this.player.x + 8; x++) {
+                if ((x-this.player.x)**2 + (y-this.player.y)**2 > 64) continue;
+                const tile = this.level.getTile(x,y);
+                if (tile && tile.visibility === VisibilityState.Unexplored &&
+                    this.visibilitySystem.hasLineOfSight(this.player.x,this.player.y,x,y)) {
+                    tile.visibility = VisibilityState.Explored;
+                    changed = true;
+                }
+            }
+        }
+        this.dungeonRenderer.updateVisibility();
+        return changed;
     }
 
     private teleportToTown(): boolean {
@@ -857,6 +988,11 @@ export class Game {
         this.depth = 1;
         this.deepestDepthReached = 1;
         this.shopSystem.restockAll();
+        this.itemIdentification = new ItemIdentification(isOriginalMonsterMode() ? Math.random : () => 0.5);
+        this.pendingIdentificationScroll = null;
+        this.hud.setItemIdentification(this.itemIdentification);
+        this.hud.setIdentifyingTarget(false);
+        this.shopSystem.setItemIdentification(this.itemIdentification);
         this.player = createStartingPlayer(0, 0);
         this.hud.setEquipmentComparisonPlayer(this.player);
         this.returnPortalDepth = null;

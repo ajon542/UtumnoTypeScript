@@ -1,3 +1,4 @@
+import { createOriginalConsumable } from "../data/OriginalConsumables";
 import { ORIGINAL_DROP_FLAGS } from "../data/OriginalPopulationData";
 import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { generateOriginalWeapon, generateOriginalArmor, ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createOriginalWeaponKind, createOriginalArmorKind } from "../data/OriginalEquipment";
@@ -33,7 +34,7 @@ export class LootSystem {
         if(weapon)return createOriginalWeaponKind(weapon,depth,rng);
         const armor=ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===kind.id);
         if(armor)return createOriginalArmorKind(armor,depth,rng);
-        return null;
+        return createOriginalConsumable(kind);
     }
 
     public generateLoot(depth: number, monsterType: MonsterType): LootDrop {

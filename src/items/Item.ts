@@ -14,7 +14,10 @@ export enum ItemType {
 
 export enum ConsumableEffect {
     Heal,
-    TownPortal
+    TownPortal,
+    CureLight, CureSerious, CureCritical, Healing,
+    Sleep, Blindness, Confusion, Poison, Speed, Slowness, NeutralizePoison,
+    Identify, PhaseDoor, Teleport, Light, Darkness
 }
 
 export interface ItemOptions {
