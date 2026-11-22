@@ -9,6 +9,7 @@ require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFil
 const root=path.resolve(__dirname,'..');
 const load=p=>require(path.join(root,'src',p));
 const {DungeonGenerator}=load('dungeon/DungeonGenerator.ts');
+const {OriginalDungeonLayout,ORIGINAL_DUNGEON_WIDTH,ORIGINAL_DUNGEON_HEIGHT}=load('dungeon/OriginalDungeonLayout.ts');
 const {MonsterSpawner}=load('systems/MonsterSpawner.ts');
 const {OriginalDungeonPressure}=load('systems/OriginalDungeonPressure.ts');
 const {MonsterSystem}=load('systems/MonsterSystem.ts');
@@ -209,7 +210,7 @@ try{
   for(;currentDepth<=maxDepth&&!player.isDead&&visitCount<maxVisits;){
    const depth=currentDepth;visitCount++;maxDepthVisited=Math.max(maxDepthVisited,depth);
    depthReached=depth;depthClockStartMs=totalElapsedMs;
-   const level=generator.generate(60,40,depth),entry=level.rooms[0];if(!entry){reason='generation-failure';break;}
+   const level=(args['original-monsters']==='1' ? new OriginalDungeonLayout().generate(ORIGINAL_DUNGEON_WIDTH,ORIGINAL_DUNGEON_HEIGHT,depth) : generator.generate(60,40,depth)),entry=level.rooms[0];if(!entry){reason='generation-failure';break;}
    player.x=entry.centerX;player.y=entry.centerY-2;
    if(!canWalkAt(level,player.x,player.y)){const pos=dirs.map(([dx,dy])=>({x:entry.centerX+dx*2,y:entry.centerY+dy*2})).find(p=>canWalkAt(level,p.x,p.y));if(!pos){reason='invalid-entry';break;}player.x=pos.x;player.y=pos.y;}
    const monsters=spawner.spawn(level,player.x,player.y),ai=new MonsterSystem(level),movement=new MovementSystem(level);

@@ -354,6 +354,9 @@ export class Game {
         if (targetX === step.targetX && targetY === step.targetY) return false;
         if (!this.movementSystem.canMoveFrom(step.originX, step.originY, nextDx, nextDy)) return false;
         if (this.monsters.some(monster => !monster.isDead && monster.x === targetX && monster.y === targetY)) return false;
+        if (this.monsterRenderers?.getMonsterLeaving?.(targetX,targetY)) return false;
+        if (this.monsterRenderers?.crossesMovingMonster?.(
+            {x:step.originX,y:step.originY},{x:targetX,y:targetY})) return false;
         if (this.treasureChestSystem.getChestAt(targetX, targetY)) return false;
 
         // The renderer has already progressed partway through the old move.
@@ -570,10 +573,8 @@ export class Game {
         const targetX = this.player.x + deltaX;
         const targetY = this.player.y + deltaY;
         const monster = this.monsters.find(
-            monster =>
-                monster.x === targetX &&
-                monster.y === targetY
-        );
+            monster => !monster.isDead && monster.x === targetX && monster.y === targetY
+        ) ?? (isOriginalMonsterMode() ? this.monsterRenderers?.getMonsterLeaving?.(targetX,targetY) : undefined);
         if (monster) {
             const healthBefore = monster.health;
             const killed = this.playerCombatSystem.attack(this.player, monster, this.depth, () => {
@@ -593,6 +594,11 @@ export class Game {
             }
             return;
         }
+        // Two diagonals can cross at their midpoint without sharing an
+        // endpoint. Wait for the monster's current animation to finish rather
+        // than awarding a movement action that visually passes through it.
+        if (isOriginalMonsterMode() && this.monsterRenderers?.crossesMovingMonster?.(
+            {x:this.player.x,y:this.player.y},{x:targetX,y:targetY})) return;
         const chest = this.treasureChestSystem.getChestAt(targetX, targetY);
         if (chest) {
             if (isOriginalMonsterMode()) this.playerActionClock.tryMove();
@@ -781,6 +787,10 @@ export class Game {
         const previousPositions = new Map(this.monsters.map(monster => [monster, { x: monster.x, y: monster.y }] as const));
         const healthBefore = this.player.health;
         const wasBlind = this.player.isBlind;
+        this.monsterSystem.setPlayerInFlight(this.activePlayerStep ? {
+            from:{x:this.activePlayerStep.originX,y:this.activePlayerStep.originY},
+            to:{x:this.activePlayerStep.targetX,y:this.activePlayerStep.targetY}
+        } : null);
         this.monsterSystem.update(this.monsters, this.player, mode);
         if (this.player.isBlind !== wasBlind) this.visibilitySystem.update(this.player);
         if (this.player.health < healthBefore) {

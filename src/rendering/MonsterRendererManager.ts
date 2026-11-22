@@ -1,4 +1,5 @@
 import { Container, Text } from "pixi.js";
+import { GridTransit, GridPosition, crossesInTransit } from "../systems/MovementTransit";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { energyAtSpeed, ORIGINAL_ENERGY_PER_ACTION, ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
 import { VisibilityState } from "../dungeon/Tile";
@@ -10,6 +11,14 @@ import { Direction, EntityRenderer } from "./EntityRenderer";
 
 export class MonsterRendererManager {
     private readonly renderers = new Map<Monster, EntityRenderer>();
+    private activeTransits = new Map<Monster, GridTransit>();
+
+    // Several focused movement tests instantiate this class via Object.create()
+    // without running field initializers. Keep real renderer collision tracking
+    // intact while allowing those partial test instances to build the map lazily.
+    private get transits(): Map<Monster, GridTransit> {
+        return this.activeTransits ?? (this.activeTransits = new Map<Monster, GridTransit>());
+    }
 
     constructor(private readonly world: Container) {}
 
@@ -19,6 +28,7 @@ export class MonsterRendererManager {
             renderer.destroy({ children: true });
         }
         this.renderers.clear();
+        this.transits.clear();
     }
 
     public initialize(monsters: Monster[], level: DungeonLevel, player?: Player): void {
@@ -113,10 +123,12 @@ export class MonsterRendererManager {
                     const continuityMs = monster.originalMode
                         ? Math.min(ORIGINAL_ENERGY_STEP_MS + 16, travelMs * 0.15)
                         : 0;
+                    this.transits.set(monster, {from: previous, to: {x:monster.x,y:monster.y}});
                     renderer.tweenToEntity(travelMs + continuityMs);
                 } else {
                     // Actual teleports should remain instantaneous.
                     renderer.updatePosition();
+                    this.transits.delete(monster);
                 }
             }
             renderer.zIndex = monster.y;
@@ -125,9 +137,27 @@ export class MonsterRendererManager {
     }
 
     public updateTweens(deltaMs: number): void {
-        for (const renderer of this.renderers.values()) {
+        for (const [monster, renderer] of this.renderers) {
             renderer.updateTween(deltaMs);
+            if (!renderer.isMovementTweenActive) this.transits.delete(monster);
         }
+    }
+
+    /** Monster source tiles are still physically occupied while the sprite
+     * is leaving them. Prevent a player action from entering that tile. */
+    public getMonsterLeaving(x: number, y: number): Monster | undefined {
+        for (const [monster, movement] of this.transits) {
+            if (!monster.isDead && movement.from.x === x && movement.from.y === y)
+                return monster;
+        }
+        return undefined;
+    }
+
+    public crossesMovingMonster(from: GridPosition, to: GridPosition): boolean {
+        for (const [monster, transit] of this.transits) {
+            if (!monster.isDead && crossesInTransit({from,to}, transit)) return true;
+        }
+        return false;
     }
 
     public updateVisibility(monsters: Monster[], level: DungeonLevel, player?: Player): void {
@@ -159,5 +189,6 @@ export class MonsterRendererManager {
         this.world.removeChild(renderer);
         renderer.destroy();
         this.renderers.delete(monster);
+        this.transits.delete(monster);
     }
 }

@@ -4,6 +4,7 @@ import { tryOriginalMonsterSpell, blinkOriginalMonster } from "./OriginalMonster
 import { chebyshevDistance } from "./MeleeRange";
 import { originalMonsterDistance, originalMonsterSensesPlayer } from "./OriginalMonsterAwareness";
 import { canWalkAt } from "./StairCollision";
+import { GridTransit, crossesInTransit } from "./MovementTransit";
 
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Monster, rollDice } from "../entities/Monster";
@@ -19,6 +20,18 @@ export class MonsterSystem {
     private readonly spawnPositions = new Map<Monster, { x: number; y: number }>();
     private readonly wanderChance = 0.3;
     private readonly wanderRange = 4;
+    private playerInFlight: GridTransit | null = null;
+
+    /** Game supplies the player's still-animated movement segment before
+     * each monster action. Headless bot leaves this unset. */
+    public setPlayerInFlight(step: GridTransit | null): void { this.playerInFlight = step; }
+
+    private blockedByPlayerMotion(fromX:number,fromY:number,toX:number,toY:number): boolean {
+        if (!this.playerInFlight) return false;
+        const motion=this.playerInFlight;
+        if (toX===motion.from.x && toY===motion.from.y) return true;
+        return crossesInTransit({from:{x:fromX,y:fromY},to:{x:toX,y:toY}},motion);
+    }
 
     constructor(
         private readonly level: DungeonLevel
@@ -147,12 +160,14 @@ export class MonsterSystem {
                         // Route around terrain and other monsters rather than pressing into a wall.
                         const occupied = new Set(monsters.filter(m => m !== monster && !m.isDead)
                             .map(m => `${m.x},${m.y}`));
+                        if (this.playerInFlight) occupied.add(`${this.playerInFlight.from.x},${this.playerInFlight.from.y}`);
                         const route = this.pathfinding.findPathWithin(
                             { x: monster.x, y: monster.y }, target, undefined, occupied);
                         const next = route?.[0];
                         if (next && next.x === player.x && next.y === player.y) {
                             if (monster.originalBlows) this.attackOriginal(monster, player, monsters);
-                        } else if (next && !monster.immobile) {
+                        } else if (next && !monster.immobile &&
+                            !this.blockedByPlayerMotion(monster.x,monster.y,next.x,next.y)) {
                             monster.x = next.x; monster.y = next.y;
                         } else if (seesPlayer) {
                             // Local original fallback for temporarily blocked corridors.
@@ -335,6 +350,7 @@ export class MonsterSystem {
                 return true;
             }
             if (monster.immobile) continue;
+            if (this.blockedByPlayerMotion(monster.x,monster.y,x,y)) continue;
             if (monsters.some(other => other !== monster && !other.isDead && other.x === x && other.y === y)) continue;
             monster.x = x;
             monster.y = y;

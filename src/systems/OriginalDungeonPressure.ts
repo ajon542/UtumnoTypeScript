@@ -8,6 +8,8 @@ import { canWalkAt } from "./StairCollision";
 
 /** Original AngbandPlus consts.h MAX_M_ALLOC_CHANCE and MAX_SIGHT. */
 export const ORIGINAL_REINFORCEMENT_CHANCE = 160;
+/** dungeon.cpp process_world() executes only when game_turn % 10 === 0. */
+export const ORIGINAL_WORLD_PROCESS_INTERVAL = 10;
 export const ORIGINAL_REINFORCEMENT_MIN_DISTANCE = 15; // alloc_monster(MAX_SIGHT + 5,...)
 
 /** object.cpp pick_trap: 0x10 + rand_int(16), regardless of shallow depth.
@@ -70,17 +72,27 @@ export class OriginalDungeonPressure {
         console.log(`[UTUMNO][BALANCE][TRAPS][GENERATE] Depth ${this.level.depth} | Count ${this.traps.size}`);
     }
 
-    /** dungeon.cpp process_world is called once each game turn, NOT every
-     * monster action. A successful chance places a single race and its source
+    /** dungeon.cpp process_world returns unless game_turn % 10 == 0.
+     * The host calls this once per fixed simulation step, but only one in ten
+     * calls may attempt generation. A successful chance places a single race and its source
      * FRIENDS group beyond 15 original-distance tiles, awake (slp=false). */
     public worldStep(): Monster[] {
         if (this.level.depth <= 0) return [];
         this.worldTicks++;
+        // Source process_world returns for nine of every ten game turns.
+        // Do not consume RNG on skipped turns: this is critical for parity.
+        if (this.worldTicks % ORIGINAL_WORLD_PROCESS_INTERVAL !== 0) return [];
         if (r0(ORIGINAL_REINFORCEMENT_CHANCE, this.random) !== 0) return [];
         const added = this.spawner.spawnReinforcement(
             this.level, this.player.x, this.player.y, this.monsters, this.random, [...[...this.traps.values()].filter(t => !t.removed), ...this.additionalOccupied()]);
         this.monsters.push(...added);
-        if (added.length) console.log(`[UTUMNO][BALANCE][MONSTER][PERIODIC_SPAWN] Depth ${this.level.depth} | Tick ${this.worldTicks} | Added ${added.length} | Total ${this.monsters.filter(m => !m.isDead).length}`);
+        if (added.length) {
+            const parent = added[0];
+            const parentDistance = originalMonsterDistance(parent.x,parent.y,this.player.x,this.player.y);
+            const nearest = Math.min(...added.map(m => originalMonsterDistance(m.x,m.y,this.player.x,this.player.y)));
+            // No RNG: diagnostic evidence for unexpected on-screen group pop-in.
+            console.log(`[UTUMNO][BALANCE][MONSTER][PERIODIC_SPAWN] Depth ${this.level.depth} | Tick ${this.worldTicks} | Added ${added.length} | Total ${this.monsters.filter(m => !m.isDead).length} | Parent (${parent.x},${parent.y}) | ParentDistance ${parentDistance} | NearestGroupDistance ${nearest} | Tiles ${added.map(m=>`${m.x},${m.y}`).join(';')}`);
+        }
         return added;
     }
 

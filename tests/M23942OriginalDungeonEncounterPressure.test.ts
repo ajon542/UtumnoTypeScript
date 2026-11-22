@@ -6,7 +6,7 @@ import { Player } from "../src/entities/Player";
 import { MonsterSpawner } from "../src/systems/MonsterSpawner";
 import { isOriginalMonsterMode, setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { originalMonsterDistance } from "../src/systems/OriginalMonsterAwareness";
-import { OriginalDungeonPressure, ORIGINAL_REINFORCEMENT_CHANCE, ORIGINAL_TRAP_KINDS } from "../src/systems/OriginalDungeonPressure";
+import { OriginalDungeonPressure, ORIGINAL_REINFORCEMENT_CHANCE, ORIGINAL_WORLD_PROCESS_INTERVAL, ORIGINAL_TRAP_KINDS } from "../src/systems/OriginalDungeonPressure";
 import { PlayerActionClock } from "../src/systems/PlayerActionClock";
 import { WARRIOR_BASE_SPEED } from "../src/systems/OriginalWarriorMelee";
 
@@ -28,17 +28,19 @@ describe("M2.39.42 original dungeon encounter pressure",()=>{
     beforeEach(()=>{setOriginalMonsterMode(true); jest.spyOn(console,'log').mockImplementation(()=>{});});
     afterEach(()=>{setOriginalMonsterMode(false);jest.restoreAllMocks();});
 
-    test("source periodic chance is 1 in 160 per world tick",()=>{
+    test("source periodic chance is 1 in 160 every ten world ticks",()=>{
         expect(ORIGINAL_REINFORCEMENT_CHANCE).toBe(160);
+        expect(ORIGINAL_WORLD_PROCESS_INTERVAL).toBe(10);
         const {pressure}=setup(sequence(...Array(160).fill(.9),0,.9,.9,.9));
-        for(let i=0;i<160;i++) expect(pressure.worldStep()).toEqual([]);
-        // Draw at 161st world tick triggers allocation.
+        for(let i=0;i<1609;i++) expect(pressure.worldStep()).toEqual([]);
+        // 161st eligible world-process tick, 1610 total.
         const spawned=pressure.worldStep();
         expect(spawned.length).toBeGreaterThanOrEqual(1);
     });
 
     test("periodic enemies must appear more than fifteen original-distance tiles away, awake",()=>{
         const {pressure,player,monsters}=setup(()=>0);
+        for(let i=0;i<9;i++) expect(pressure.worldStep()).toEqual([]);
         const spawned=pressure.worldStep();
         expect(spawned.length).toBeGreaterThan(0);
         expect(spawned[0].originalSleep).toBe(0);
@@ -190,7 +192,7 @@ describe("M2.39.42 original dungeon encounter pressure",()=>{
     test("blocked floor prevents new monsters instead of hanging the spawn loop",()=>{
         const {level,pressure}=setup(()=>0);
         for(let y=0;y<level.height;y++)for(let x=0;x<level.width;x++)level.setTileType(x,y,TileType.Wall);
-        expect(pressure.worldStep()).toEqual([]);
+        for (let i=0;i<10;i++) expect(pressure.worldStep()).toEqual([]);
     });
 
     test("the unique registry resets on a new independent run",()=>{

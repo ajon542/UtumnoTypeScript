@@ -1,5 +1,7 @@
 import { canWalkAt } from "./StairCollision";
 import { DungeonGenerator } from "../dungeon/DungeonGenerator";
+import { OriginalDungeonLayout, ORIGINAL_DUNGEON_WIDTH, ORIGINAL_DUNGEON_HEIGHT } from "../dungeon/OriginalDungeonLayout";
+import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Player } from "../entities/Player";
@@ -12,10 +14,14 @@ export class LevelGenerationSystem {
         private readonly townGenerator: TownGenerator
     ) {}
 
+    private readonly originalLayout = new OriginalDungeonLayout();
+
     generate(depth: number, enteringFrom: "up" | "down", existingPlayer?: Player): { level: DungeonLevel; player: Player } {
         const level = depth === 0
             ? this.townGenerator.generate()
-            : this.dungeonGenerator.generate(60, 40, depth);
+            : isOriginalMonsterMode()
+                ? this.originalLayout.generate(ORIGINAL_DUNGEON_WIDTH, ORIGINAL_DUNGEON_HEIGHT, depth)
+                : this.dungeonGenerator.generate(60, 40, depth);
         const spawnRoom = enteringFrom === "up"
             ? level.rooms[0]
             : level.rooms[level.rooms.length - 1];
