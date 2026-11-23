@@ -1,5 +1,5 @@
 import { Container, Text } from "pixi.js";
-import { GridTransit, GridPosition, crossesInTransit } from "../systems/MovementTransit";
+import { GridTransit, GridPosition, visuallyCrosses } from "../systems/MovementTransit";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { energyAtSpeed, ORIGINAL_ENERGY_PER_ACTION, ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
 import { VisibilityState } from "../dungeon/Tile";
@@ -8,6 +8,7 @@ import { Player } from "../entities/Player";
 import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { originalMonsterRendered } from "../systems/OriginalMonsterVisibility";
 import { Direction, EntityRenderer } from "./EntityRenderer";
+import { TILE_SIZE } from "../core/GameConfig";
 
 export class MonsterRendererManager {
     private readonly renderers = new Map<Monster, EntityRenderer>();
@@ -153,9 +154,16 @@ export class MonsterRendererManager {
         return undefined;
     }
 
+    /** Check active rendered monster paths, not only intersections of integer
+     * tile-to-tile segments. Retargeted tweens may start midway through a tile. */
     public crossesMovingMonster(from: GridPosition, to: GridPosition): boolean {
         for (const [monster, transit] of this.transits) {
-            if (!monster.isDead && crossesInTransit({from,to}, transit)) return true;
+            if (monster.isDead) continue;
+            const renderer = this.renderers?.get(monster);
+            const renderedFrom = renderer?.position
+                ? {x: renderer.position.x / TILE_SIZE, y: renderer.position.y / TILE_SIZE}
+                : transit.from;
+            if (visuallyCrosses({from,to}, {from: renderedFrom, to: transit.to})) return true;
         }
         return false;
     }

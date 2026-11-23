@@ -3,11 +3,13 @@ import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
 import { shopListings, equipmentComparison } from "../shops/ShopListings";
+import { shopSellOffer } from "../shops/ShopTradePricing";
 import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Player } from "../entities/Player";
 import { ItemIdentification } from "../systems/ItemIdentification";
 import { originalConsumableKind } from "../data/OriginalConsumables";
 import { warriorAttackIntervalMs, warriorBlowsPerRound } from "../systems/OriginalWarriorMelee";
+import { INVENTORY_LAYOUT } from "./InventoryLayout";
 
 export class HudRenderer extends Container {
     private itemKnowledge?: ItemIdentification;
@@ -348,18 +350,20 @@ export class HudRenderer extends Container {
         this.invText(this.identifyingTarget ? "SELECT UNKNOWN ITEM" : "BACKPACK", 379, 91, 17);
         this.invText(`${items.length} items`, 671, 92, 14);
         // Equipment area: use actual character sprite, not an image of a different hero.
-        const portrait = new Graphics().roundRect(106, 131, 162, 239, 7).fill(0x33261e)
-            .roundRect(106, 131, 162, 239, 7).stroke({ color: 0x725034, width: 2 });
+        const portrait = new Graphics().roundRect(INVENTORY_LAYOUT.portrait.x, INVENTORY_LAYOUT.portrait.y,
+            INVENTORY_LAYOUT.portrait.width, INVENTORY_LAYOUT.portrait.height, 7).fill(0x33261e)
+            .roundRect(INVENTORY_LAYOUT.portrait.x, INVENTORY_LAYOUT.portrait.y,
+            INVENTORY_LAYOUT.portrait.width, INVENTORY_LAYOUT.portrait.height, 7).stroke({ color: 0x725034, width: 2 });
         this.inventoryWindow.addChild(portrait);
         if (this.inventoryHeroFrames.length) {
             // Static downward-facing pose; animation can be added during final polish.
             const hero = new Sprite(this.inventoryHeroFrames[0]);
             hero.anchor.set(0.5);
-            const factor = Math.min(2.7, 135 / hero.texture.width, 210 / hero.texture.height);
+            const factor = Math.min(2.3, 132 / hero.texture.width, INVENTORY_LAYOUT.portrait.heroMaxHeight / hero.texture.height);
             hero.scale.set(factor);
-            hero.position.set(183, 248);
+            hero.position.set(183, INVENTORY_LAYOUT.portrait.heroCenterY);
             this.inventoryWindow.addChild(hero);
-        } else this.invText("ADVENTURER", 183, 235, 15, 0xc5a87e, true);
+        } else this.invText("ADVENTURER", 183, 218, 15, 0xc5a87e, true);
         const equipment: { item?: Item; x: number; y: number; symbol: string; label: string; slot: "weapon" | ArmorSlot }[] = [
             { item: armorSlots[EquipmentSlot.Head], x: 37, y: 136, symbol: "H", label: "HEAD", slot: EquipmentSlot.Head },
             { item: armorSlots[EquipmentSlot.Chest] ?? equippedArmor, x: 37, y: 221, symbol: "C", label: "CHEST", slot: EquipmentSlot.Chest },
@@ -367,7 +371,7 @@ export class HudRenderer extends Container {
             { item: armorSlots[EquipmentSlot.Legs], x: 273, y: 221, symbol: "L", label: "LEGS", slot: EquipmentSlot.Legs },
             { item: armorSlots[EquipmentSlot.Feet], x: 273, y: 306, symbol: "B", label: "BOOTS", slot: EquipmentSlot.Feet },
             { item: equippedWeapon, x: 273, y: 136, symbol: "⚔", label: "WEAPON", slot: "weapon" },
-            { item: armorSlots[EquipmentSlot.OffHand], x: 155, y: 384, symbol: "S", label: "SHIELD", slot: EquipmentSlot.OffHand }
+            { item: armorSlots[EquipmentSlot.OffHand], x: INVENTORY_LAYOUT.shield.x, y: INVENTORY_LAYOUT.shield.y, symbol: "S", label: "SHIELD", slot: EquipmentSlot.OffHand }
         ];
         for (const e of equipment) {
             const g = new Graphics().roundRect(e.x, e.y, 64, 66, 4).fill(0x172025)
@@ -395,39 +399,50 @@ export class HudRenderer extends Container {
             const item = items[index];
             const x = 385 + (i % 3) * 126, y = 124 + Math.floor(i / 3) * 83;
             const selected = item && index === this.selectedInventoryIndex;
-            const g = new Graphics().roundRect(x, y, 115, 73, 5).fill(0x222b30)
-                .roundRect(x, y, 115, 73, 5).stroke({ color: selected ? 0xffd479 : 0x705236, width: selected ? 3 : 1 });
+            const g = new Graphics().roundRect(x, y, 115, 79, 5).fill(0x222b30)
+                .roundRect(x, y, 115, 79, 5).stroke({ color: selected ? 0xffd479 : 0x705236, width: selected ? 3 : 1 });
             if (item) { g.eventMode = "static"; g.cursor = "pointer"; g.on("pointertap", () => { this.selectedInventoryIndex = index; this.selectedEquipment = null; this.updateInventory(items, equippedWeapon, equippedArmor, armorSlots); }); }
             this.inventoryWindow.addChild(g);
             if (!item) continue;
-            this.invIcon(item, x + 57, y + 32, 49);
+            // Keep the icon, intrinsic stat and comparison in separate vertical bands.
+            // A slightly taller card still fits the existing 83px row pitch.
+            const weaponCard = item.type === ItemType.Weapon && Boolean(item.damage);
+            this.invIcon(item, x + 57, y + (weaponCard ? 20 : 28), weaponCard ? 32 : 43);
             if (item.type === ItemType.Weapon && item.damage) {
-                // The item card shows intrinsic damage, not a speed-weighted DPS estimate.
+                // Both intrinsic dice and the *per-hit* delta must be visible
+                // without selecting a card (same convention as armour DEF).
                 this.invText(`DMG ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`,
-                    x + 57, y + 56, 12, 0xcbb69b, true);
+                    x + 57, y + 41, 12, 0xf2dcb8, true);
+                const comparison = this.compareItem(item, equippedWeapon);
+                const match = comparison?.match(/([+-]?\d+(?:\.\d+)?)\s*avg damage$/);
+                if (match) {
+                    const difference = Number(match[1]);
+                    this.invText(`${difference > 0 ? "+" : ""}${difference} DMG`, x + 57, y + 59, 12,
+                        difference > 0 ? 0x9de1a3 : difference < 0 ? 0xf18b83 : 0xcbb69b, true);
+                }
             } else if (item.type === ItemType.Armor) {
                 const worn = EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
                     ? armorSlots[item.equipmentSlot as ArmorSlot] : undefined;
                 const match = this.compareItem(item, worn)?.match(/([+-]?\d+(?:\.\d+)?)\s*defence$/);
                 if (match) {
                     const difference = Number(match[1]);
-                    this.invText(`${difference > 0 ? "+" : ""}${difference} DEF`, x + 57, y + 56, 12,
+                    this.invText(`${difference > 0 ? "+" : ""}${difference} DEF`, x + 57, y + 58, 12,
                         difference > 0 ? 0x9de1a3 : difference < 0 ? 0xf18b83 : 0xcbb69b, true);
                 }
             }
-            if (item.quantity > 1) this.invText(`×${item.quantity}`, x + 100, y + 53, 11, 0xffd57b, true);
+            if (item.quantity > 1) this.invText(`×${item.quantity}`, x + 99, y + 5, 11, 0xffd57b, true);
         }
         this.invText(`Page ${this.inventoryPage + 1} / ${totalPages}`, 572, 379, 15, 0xe0c392, true);
         this.invButton("◀", 477, 372, 40, 32, () => this.changeInventoryPage(-1, items, equippedWeapon, equippedArmor), this.inventoryPage > 0);
         this.invButton("▶", 635, 372, 40, 32, () => this.changeInventoryPage(1, items, equippedWeapon, equippedArmor), this.inventoryPage < totalPages - 1);
         const item = this.selectedEquipment === "weapon" ? equippedWeapon : this.selectedEquipment ? armorSlots[this.selectedEquipment as ArmorSlot] ?? (this.selectedEquipment === EquipmentSlot.Chest ? equippedArmor : undefined) : items[this.selectedInventoryIndex];
         if (item) {
-            this.invText(this.displayItemName(item), 36, 440, 20, 0xffe2ad);
+            this.invText(this.displayItemName(item).slice(0, 37), 36, INVENTORY_LAYOUT.footerName.y, INVENTORY_LAYOUT.footerName.size, 0xffe2ad);
             const detail = item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
                 : item.type === ItemType.Armor ? `Defense: ${item.defense}`
                 : this.consumableDescription(item);
             const valueDetail = this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "" : `    •    Value: ${item.value} gold`;
-            this.invText(`${detail}${valueDetail}`.slice(0, 86), 36, 476, 13, 0xcbb69b);
+            this.invText(`${detail}${valueDetail}`.slice(0, 55), 36, INVENTORY_LAYOUT.footerDetail.y, INVENTORY_LAYOUT.footerDetail.size, 0xcbb69b);
             if (!this.selectedEquipment && item.type !== ItemType.Consumable) {
                 const worn = item.type === ItemType.Weapon ? equippedWeapon
                     : EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
@@ -440,7 +455,7 @@ export class HudRenderer extends Container {
                     if (match) {
                         const difference = Number(match[1]);
                         const label = `${difference > 0 ? "+" : ""}${difference} ${item.type === ItemType.Weapon ? "DMG" : "DEF"}`;
-                        this.invText(label, 390, 476, 14,
+                        this.invText(label, 386, INVENTORY_LAYOUT.footerDetail.y, INVENTORY_LAYOUT.footerDetail.size,
                             difference > 0 ? 0x9de1a3 : difference < 0 ? 0xf18b83 : 0xcbb69b);
                     }
                 }
@@ -452,7 +467,7 @@ export class HudRenderer extends Container {
                 const blows = warriorBlowsPerRound(item, strength, dexterity);
                 const interval = warriorAttackIntervalMs(item, 110, strength, dexterity);
                 this.invText(`Attack speed: ${blows} ${blows === 1 ? "blow" : "blows"}/round (${Math.round(interval)} ms)`,
-                    36, 498, 13, 0xcbb69b);
+                    36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
             }
             if (this.selectedEquipment) {
                 const slot = this.selectedEquipment;
@@ -646,20 +661,22 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
             // Compare armour against its own slot, never against an unrelated piece.
             const worn = item.type === ItemType.Weapon ? equippedWeapon
                 : item.type === ItemType.Armor ? armorSlots[(item.equipmentSlot ?? EquipmentSlot.Chest) as ArmorSlot] ?? (item.equipmentSlot === EquipmentSlot.Chest ? equippedArmor : undefined) : undefined;
-            const comparison = item.type === ItemType.Armor ? this.compareItem(item, worn) : null;
-            const match = comparison?.match(/([+-]?\d+(?:\.\d+)?)\s*defence$/);
+            const comparison = item.type === ItemType.Armor || item.type === ItemType.Weapon
+                ? this.compareItem(item, worn) : null;
+            const match = comparison?.match(/([+-]?\d+(?:\.\d+)?)\s*(defence|avg damage)$/);
             const delta = match ? Number(match[1]) : null;
-            this.drawLabel(stat, x + tileW / 2, y + (delta === null ? 175 : 165), 15, 0xc4c5bc, true);
+            this.drawLabel(stat, x + tileW / 2, y + (delta === null ? 175 : 160), 15, 0xe1d4bf, true);
             if (delta !== null) {
                 const value = Number(delta.toFixed(2));
                 const sign = value > 0 ? "+" : "";
-                this.drawLabel(`${sign}${value} DEF`,
-                    x + tileW / 2, y + 184, 12, value > 0 ? 0x9de1a3 : value < 0 ? 0xff9e91 : 0xc4c5bc, true);
+                this.drawLabel(`${sign}${value} ${item.type === ItemType.Weapon ? "DMG" : "DEF"}`,
+                    x + tileW / 2, y + 182, 14, value > 0 ? 0x9de1a3 : value < 0 ? 0xff9e91 : 0xe1d4bf, true);
             }
             const listing = items[this.shopPage * 5 + i];
             if (listing && listing.quantity > 1) this.drawLabel(`×${listing.quantity}`, x + tileW - 20, y + 12, 16, 0xffd55c, true);
-            this.drawLabel(equipped ? "EQUIPPED" : `${mode === "buy" ? item.value : item.sellValue} gold`,
-                x + tileW / 2, y + (delta === null ? 202 : 202), 16, equipped ? 0xf08e80 : 0xffd35c, true);
+            const offer = mode === "sell" ? shopSellOffer(item, this.itemKnowledge) : item.value;
+            this.drawLabel(equipped ? "EQUIPPED" : mode === "sell" && offer <= 0 ? "NO OFFER" : `${offer} gold`,
+                x + tileW / 2, y + 202, 16, equipped || (mode === "sell" && offer <= 0) ? 0xf08e80 : 0xffd35c, true);
         });
         if (!pageItems.length) this.drawLabel("No items available", 390, 420, 20, 0xd5bea4, true);
         this.button(mode === "buy" ? "BUY" : "SELL", 300, 552, 180, 43, false,

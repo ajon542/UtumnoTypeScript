@@ -6,6 +6,7 @@ import { cloneItem, createTownShops, generateShopInventory, SHOP_DEFINITIONS } f
 import { ItemIdentification } from "./ItemIdentification";
 import { ConsumableEffect, ItemType } from "../items/Item";
 import { shopListings, sameShopListingItem } from "../shops/ShopListings";
+import { shopSellOffer } from "../shops/ShopTradePricing";
 
 export class ShopSystem {
     private activeShop: Shop | null = null;
@@ -148,13 +149,22 @@ export class ShopSystem {
             const sellableItems = shopListings(player.inventory.filter(item => shop.acceptedTypes.includes(item.type)));
             const item = sellableItems[index]?.item;
             if (item) {
-                const sold = shop.sell(player, item);
-                this.hud.setShopNotice(sold
-                    ? `Sold ${this.itemIdentification?.displayName(item) ?? item.name} for ${item.sellValue} gold.`
-                    : `Unable to sell ${item.name}.`, !sold);
+                const offer = shopSellOffer(item, this.itemIdentification);
+                const unknownBefore = this.itemIdentification?.isMystery(item) &&
+                    !this.itemIdentification.isKnown(item);
+                const sold = shop.sell(player, item, this.itemIdentification);
+                const name = this.itemIdentification?.displayName(item) ?? item.name;
+                const discovered = sold && unknownBefore;
+                const result = sold
+                    ? `Sold ${name} for ${offer} gold.${discovered ?
+                        item.value <= 0 ? " Identified as worthless; shopkeeper discarded it." : " Identity discovered!" : ""}`
+                    : offer <= 0
+                        ? `No offer for ${name}: worthless item.`
+                        : `Unable to sell ${name}.`;
+                this.hud.setShopNotice(result, !sold);
                 console.log(sold
-                    ? `[UTUMNO][BALANCE][UTUMNO][SHOP] Sold ${item.name} for ${item.sellValue} gold`
-                    : "[UTUMNO][BALANCE][UTUMNO][SHOP] Unable to sell item");
+                    ? `[UTUMNO][BALANCE][UTUMNO][SHOP] Sold ${item.name} for ${offer} gold${discovered ? " | IDENTIFIED" : ""}${item.value <= 0 ? " | DISCARDED" : ""}`
+                    : `[UTUMNO][BALANCE][UTUMNO][SHOP] Unable to sell ${name} | Offer ${offer}`);
             }
         }
         this.refresh(player);

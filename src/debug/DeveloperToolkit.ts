@@ -4,6 +4,9 @@ export class DeveloperToolkit {
     private readonly goldLabel: HTMLSpanElement;
     private readonly depthLabel: HTMLSpanElement;
     private readonly upButton: HTMLButtonElement;
+    private readonly itemPicker: HTMLSelectElement;
+    private readonly itemPreview: HTMLDivElement;
+    private readonly itemNotice: HTMLDivElement;
     public isOpen = false;
 
     constructor(private readonly getGold: () => number, private readonly addGold: (amount: number) => void,
@@ -15,12 +18,16 @@ export class DeveloperToolkit {
         private readonly getPlayerLevel: () => number,
         private readonly setPlayerLevel: (level: number) => void,
         private readonly restoreHealth: () => void,
-        private readonly restockShops: () => void) {
+        private readonly restockShops: () => void,
+        private readonly getTestableItems: () => readonly {id: number; name: string; category: "potion" | "scroll"}[],
+        private readonly getItemTestingState: (kindId: number) => {displayName: string; state: "unknown" | "tried" | "identified"; quantity: number} | null,
+        private readonly giveTestItem: (kindId: number) => boolean,
+        private readonly resetItemKnowledge: () => void) {
         this.root = document.createElement("div");
         this.root.id = "utumno-dev-toolkit";
         this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
         const panel = document.createElement("div");
-        panel.style.cssText = "width:min(460px,90vw);background:#18202b;border:2px solid #9d7948;padding:22px;box-shadow:0 12px 45px #000;border-radius:8px";
+        panel.style.cssText = "width:min(520px,90vw);max-height:85vh;overflow-y:auto;background:#18202b;border:2px solid #9d7948;padding:22px;box-shadow:0 12px 45px #000;border-radius:8px";
         const title = document.createElement("h2");
         title.textContent = "UTUMNO  /  DEVELOPER TOOLKIT";
         title.style.cssText = "font-size:18px;color:#f2c879;margin:0 0 6px";
@@ -115,6 +122,60 @@ export class DeveloperToolkit {
             }
         });
         panel.append(form);
+        // Item testing is intentionally on the existing F9 menu: real items,
+        // real per-character knowledge, no simulated consumable state.
+        const itemSection = document.createElement("section");
+        itemSection.style.cssText = "border-top:1px solid #59606b;padding-top:14px;margin-top:16px";
+        const itemHeading = document.createElement("h3");
+        itemHeading.textContent = "ITEM TESTING / POTIONS & SCROLLS";
+        itemHeading.style.cssText = "font-size:14px;color:#f2c879;margin:0 0 8px";
+        itemSection.append(itemHeading);
+        const itemHelp = document.createElement("p");
+        itemHelp.textContent = "Select the actual kind for testing. Its current in-game appearance is shown below.";
+        itemHelp.style.cssText = "font-size:12px;color:#aab2c0;margin:0 0 9px";
+        itemSection.append(itemHelp);
+        this.itemPicker = document.createElement("select");
+        this.itemPicker.setAttribute("aria-label", "Select real potion or scroll type");
+        this.itemPicker.style.cssText = "width:100%;background:#0c131c;color:#fff0ce;border:1px solid #8a754f;padding:9px;font:inherit";
+        for (const kind of this.getTestableItems()) {
+            const option = document.createElement("option");
+            option.value = String(kind.id);
+            option.textContent = kind.name;
+            this.itemPicker.append(option);
+        }
+        this.itemPicker.addEventListener("change", () => this.refresh());
+        itemSection.append(this.itemPicker);
+        this.itemPreview = document.createElement("div");
+        this.itemPreview.style.cssText = "background:#0c131c;border:1px solid #576170;border-radius:4px;margin:9px 0;padding:10px;white-space:pre-wrap;line-height:1.5";
+        this.itemPreview.setAttribute("aria-live", "polite");
+        itemSection.append(this.itemPreview);
+        const itemButtons = document.createElement("div");
+        itemButtons.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+        const makeItemButton = (label: string, action: () => void) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = label;
+            button.style.cssText = "background:#334052;color:#fff0ce;border:1px solid #8a754f;padding:9px 12px;cursor:pointer;border-radius:4px;font:inherit";
+            button.addEventListener("click", () => { action(); this.refresh(); });
+            itemButtons.append(button);
+        };
+        this.itemNotice = document.createElement("div");
+        this.itemNotice.style.cssText = "color:#c4e6ae;font-size:12px;margin-top:7px";
+        this.itemNotice.setAttribute("aria-live", "polite");
+        makeItemButton("Give selected", () => {
+            const kindId = Number(this.itemPicker.value);
+            if (this.giveTestItem(kindId)) this.itemNotice.textContent = "Added item to inventory. Close F9 to use it.";
+            else this.itemNotice.textContent = "Unable to create selected item.";
+        });
+        makeItemButton("Give Identify Scroll", () => {
+            if (this.giveTestItem(176)) this.itemNotice.textContent = "Identify scroll added to inventory.";
+        });
+        makeItemButton("Reset knowledge", () => {
+            this.resetItemKnowledge();
+            this.itemNotice.textContent = "All consumable identities forgotten; appearances remain unchanged.";
+        });
+        itemSection.append(itemButtons, this.itemNotice);
+        panel.append(itemSection);
         const note = document.createElement("p");
         note.textContent = "Development build only. More tools will be added as needed.";
         note.style.cssText = "color:#9da8b8;font-size:11px;margin:20px 0 0";
@@ -133,6 +194,16 @@ export class DeveloperToolkit {
         this.depthLabel.textContent = `Current dungeon depth: ${this.getDepth()} | Character level: ${this.getPlayerLevel()}`;
         this.upButton.disabled = this.getDepth() <= 1;
         this.upButton.style.opacity = this.upButton.disabled ? "0.45" : "1";
+        // Keep the entire selector in sync with discoveries made during play.
+        for (const option of Array.from(this.itemPicker.options)) {
+            const state = this.getItemTestingState(Number(option.value));
+            const kind = this.getTestableItems().find(candidate => candidate.id === Number(option.value));
+            if (state && kind) option.textContent = `${state.displayName}  [DEV: ${kind.name}]`;
+        }
+        const itemState = this.getItemTestingState(Number(this.itemPicker.value));
+        this.itemPreview.textContent = itemState
+            ? `In-game name: ${itemState.displayName}\nKnowledge: ${itemState.state}  |  In inventory: ${itemState.quantity}`
+            : "No item selected.";
     }
 }
 

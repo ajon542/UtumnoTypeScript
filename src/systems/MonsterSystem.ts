@@ -4,7 +4,7 @@ import { tryOriginalMonsterSpell, blinkOriginalMonster } from "./OriginalMonster
 import { chebyshevDistance } from "./MeleeRange";
 import { originalMonsterDistance, originalMonsterSensesPlayer } from "./OriginalMonsterAwareness";
 import { canWalkAt } from "./StairCollision";
-import { GridTransit, crossesInTransit } from "./MovementTransit";
+import { GridTransit, visuallyCrosses } from "./MovementTransit";
 
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Monster, rollDice } from "../entities/Monster";
@@ -30,7 +30,7 @@ export class MonsterSystem {
         if (!this.playerInFlight) return false;
         const motion=this.playerInFlight;
         if (toX===motion.from.x && toY===motion.from.y) return true;
-        return crossesInTransit({from:{x:fromX,y:fromY},to:{x:toX,y:toY}},motion);
+        return visuallyCrosses({from:{x:fromX,y:fromY},to:{x:toX,y:toY}},motion);
     }
 
     constructor(

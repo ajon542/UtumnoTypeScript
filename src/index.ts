@@ -8,7 +8,7 @@ import { TOWN_PATH_WEAR_TEXTURES } from "./rendering/TownTextureManifest";
 declare const __UTUMNO_DEV__: boolean;
 
 async function main(): Promise<void> {
-    setOriginalMonsterMode(new URLSearchParams(window.location.search).get("originalMonsters") === "1");
+    setOriginalMonsterMode(true);
     const app = new Application();
 
     await app.init({

@@ -1,4 +1,6 @@
 import { cloneSoldConsumable } from "../items/ItemFactory";
+import { ItemIdentification } from "../systems/ItemIdentification";
+import { shopSellOffer } from "./ShopTradePricing";
 
 import { Player } from "../entities/Player";
 import { Item, ItemType } from "../items/Item";
@@ -31,7 +33,7 @@ export class Shop {
         return true;
     }
 
-    public sell(player: Player, item: Item): boolean {
+    public sell(player: Player, item: Item, knowledge?: ItemIdentification): boolean {
         if (player.isEquipped(item)) {
             return false;
         }
@@ -40,17 +42,28 @@ export class Shop {
             return false;
         }
 
-        if (!player.removeItem(item)) {
+        // Price BEFORE identification. The shopkeeper pays the assumed
+        // unknown-kind price, even when the item is later revealed as poison.
+        const offer = shopSellOffer(item, knowledge);
+        if (!Number.isSafeInteger(offer) || offer <= 0 || !player.removeItem(item)) {
             return false;
         }
 
-        player.addGold(item.sellValue);
+        player.addGold(offer);
 
-        // Sold items always join the back of the shop inventory.
-        if (item.type === ItemType.Consumable) {
-            this.inventory.push(cloneSoldConsumable(item));
-        } else {
-            this.inventory.push(item);
+        // As in AngbandPlus store_sell, a completed sale makes the kind known
+        // to the player, including any copies remaining in their inventory.
+        knowledge?.identify(item);
+
+        // The shop identifies what it has just purchased. Worthless items are
+        // discarded rather than offered back to the player as normal stock.
+        if (item.value > 0) {
+            // Sold items join the END of shop stock, never the front.
+            if (item.type === ItemType.Consumable) {
+                this.inventory.push(cloneSoldConsumable(item));
+            } else {
+                this.inventory.push(item);
+            }
         }
 
         return true;

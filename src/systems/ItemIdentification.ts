@@ -70,6 +70,12 @@ export class ItemIdentification {
     public markTried(item: Item): void {
         if (this.isMystery(item) && !this.isKnown(item)) this.tried.add(item.originalKindId!);
     }
+    /** Debug-only callers may clear discoveries without rerolling the appearances.
+     * All item instances share this knowledge, so no inventory mutation is needed. */
+    public resetKnowledge(): void {
+        this.known.clear();
+        this.tried.clear();
+    }
     public hasUnknown(items: readonly Item[], except?: Item): boolean {
         return items.some(item => item !== except && this.isMystery(item) && !this.isKnown(item));
     }

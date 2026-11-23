@@ -28,7 +28,7 @@ const {stairAtEntrance}=load('systems/StairFootprint.ts');
 const args={}; for(let i=2;i<process.argv.length;i++){if(process.argv[i].startsWith('--')){const key=process.argv[i].slice(2); args[key]=process.argv[++i];}}
 const num=(key,fallback,min,max)=>{const v=args[key]===undefined?fallback:Number(args[key]);if(!Number.isSafeInteger(v)||v<min||v>max)throw Error(`Invalid --${key}: ${args[key]}`);return v;};
 const runs=num('runs',10,1,100000),maxDepth=num('max-depth',25,1,1000),seed=num('seed',12345,0,4294967295),maxTicks=num('max-ticks',6000,10,1000000);
-setOriginalMonsterMode(args['original-monsters']==='1');
+setOriginalMonsterMode(true);
 const strategy=args.strategy||'balanced';if(!['aggressive','balanced','cautious','health-aware'].includes(strategy))throw Error('Invalid --strategy');
 const detail=num('detailed-runs',3,0,1000);
 // Explicit absolute seeds reproduce their original independent RNG streams.
@@ -124,7 +124,7 @@ try{
  for(let run=0;run<runCount;run++){
   const runSeed=targetSeeds?targetSeeds[run]:(seed+run)>>>0;
   const eventTail=[];let lastDecision=null;const underlyingRandom=rng(runSeed);let rngCount=0;const rngHistory=[];Math.random=()=>{const value=underlyingRandom();rngHistory.push({index:++rngCount,value});return value};
-  const player=new Player(0,0),generator=new DungeonGenerator(),spawner=new MonsterSpawner();
+  const player=new Player(0,0),spawner=new MonsterSpawner();
   // Render-free adapters: production systems own all loot and chest state.
   const noRender={add(){},remove(){},clear(){},updateVisibility(){},setLevel(){}};
   const ground=new GroundItemSystem(noRender),combat=new PlayerCombatSystem(ground),chests=new TreasureChestSystem(noRender);
@@ -210,12 +210,12 @@ try{
   for(;currentDepth<=maxDepth&&!player.isDead&&visitCount<maxVisits;){
    const depth=currentDepth;visitCount++;maxDepthVisited=Math.max(maxDepthVisited,depth);
    depthReached=depth;depthClockStartMs=totalElapsedMs;
-   const level=(args['original-monsters']==='1' ? new OriginalDungeonLayout().generate(ORIGINAL_DUNGEON_WIDTH,ORIGINAL_DUNGEON_HEIGHT,depth) : generator.generate(60,40,depth)),entry=level.rooms[0];if(!entry){reason='generation-failure';break;}
+   const level=new OriginalDungeonLayout().generate(ORIGINAL_DUNGEON_WIDTH,ORIGINAL_DUNGEON_HEIGHT,depth),entry=level.rooms[0];if(!entry){reason='generation-failure';break;}
    player.x=entry.centerX;player.y=entry.centerY-2;
    if(!canWalkAt(level,player.x,player.y)){const pos=dirs.map(([dx,dy])=>({x:entry.centerX+dx*2,y:entry.centerY+dy*2})).find(p=>canWalkAt(level,p.x,p.y));if(!pos){reason='invalid-entry';break;}player.x=pos.x;player.y=pos.y;}
    const monsters=spawner.spawn(level,player.x,player.y),ai=new MonsterSystem(level),movement=new MovementSystem(level);
    ground.clear();chests.clear();chests.spawn(level,player,monsters);ground.populateFloor(level,player,monsters);
-   const pressure=(args['original-monsters']==='1' && scenario!=='forced-stair')
+   const pressure=(scenario!=='forced-stair')
      ? new OriginalDungeonPressure(level,spawner,monsters,player,Math.random,
        ()=>[...chests.listPositions(),...ground.listPositions()]) : null;
    if(pressure)pressure.generateTraps([...chests.listPositions(),...ground.listPositions()]);

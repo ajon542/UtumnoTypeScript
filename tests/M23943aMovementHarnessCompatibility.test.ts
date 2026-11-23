@@ -52,7 +52,9 @@ describe("M2.39.43a prototype-only movement harness compatibility", () => {
         manager.update([monster], new Map([[monster, {x: 1, y: 1}]]), {} as any);
         expect(manager.getMonsterLeaving(1, 1)).toBe(monster);
         expect(manager.getMonsterLeaving(2, 1)).toBeUndefined();
-        expect(manager.crossesMovingMonster({x: 2, y: 1}, {x: 1, y: 1})).toBe(false);
+        // A head-on sprite swap now counts as a swept-path overlap, even
+        // though the old midpoint-only diagonal test missed it.
+        expect(manager.crossesMovingMonster({x: 2, y: 1}, {x: 1, y: 1})).toBe(true);
         renderer.isMovementTweenActive = false;
         manager.updateTweens(300);
         expect(manager.getMonsterLeaving(1, 1)).toBeUndefined();

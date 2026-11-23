@@ -66,7 +66,11 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         () => adapter.getPlayerLevel(),
         level => adapter.setPlayerLevel(level),
         () => adapter.restoreHealth(),
-        () => adapter.restockShops()
+        () => adapter.restockShops(),
+        () => adapter.getTestableItems(),
+        kindId => adapter.getItemTestingState(kindId),
+        kindId => adapter.giveTestItem(kindId),
+        () => adapter.resetItemKnowledge()
     );
     app.ticker.add(updateLabels);
     let wasRunning = false;

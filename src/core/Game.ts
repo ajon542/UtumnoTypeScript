@@ -24,6 +24,7 @@ import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { PlayerNavigationSystem } from "../systems/PlayerNavigationSystem";
 import { ConsumableSystem } from "../systems/ConsumableSystem";
 import { ItemIdentification } from "../systems/ItemIdentification";
+import { visuallyCrosses, GridPosition } from "../systems/MovementTransit";
 import { originalConsumableKind } from "../data/OriginalConsumables";
 import { canWalkAt } from "../systems/StairCollision";
 import { InputSystem, movementVectorForKey } from "../systems/InputSystem";
@@ -345,6 +346,16 @@ export class Game {
      * The final destination must still be one of that origin's 8 neighbors.
      * We recheck collision/occupancy and pay for any extra visual travel.
      */
+    /** Reject motion that sweeps through a stationary monster's sprite space.
+     * Diagonals graze side-adjacent tile centres even if their destination is
+     * unoccupied; integer-grid endpoint checks alone miss this case. */
+    private playerPathTouchesMonster(from: GridPosition, to: GridPosition): boolean {
+        const transit = {from, to};
+        return this.monsters.some(monster => !monster.isDead && visuallyCrosses(
+            transit, {from:{x:monster.x,y:monster.y},to:{x:monster.x,y:monster.y}}
+        ));
+    }
+
     private redirectPlayerStep(dx: number, dy: number): boolean {
         if (!isOriginalMonsterMode() || !this.activePlayerStep || this.player.isParalyzed) return false;
         const step = this.activePlayerStep;
@@ -365,9 +376,13 @@ export class Game {
         if (targetX === step.targetX && targetY === step.targetY) return false;
         if (!this.movementSystem.canMoveFrom(step.originX, step.originY, nextDx, nextDy)) return false;
         if (this.monsters.some(monster => !monster.isDead && monster.x === targetX && monster.y === targetY)) return false;
+        const playerFrom = this.playerRenderer.position
+            ? {x:this.playerRenderer.position.x / TILE_SIZE,y:this.playerRenderer.position.y / TILE_SIZE}
+            : {x:step.originX,y:step.originY};
+        if (this.playerPathTouchesMonster(playerFrom, {x:targetX,y:targetY})) return false;
         if (this.monsterRenderers?.getMonsterLeaving?.(targetX,targetY)) return false;
         if (this.monsterRenderers?.crossesMovingMonster?.(
-            {x:step.originX,y:step.originY},{x:targetX,y:targetY})) return false;
+            playerFrom,{x:targetX,y:targetY})) return false;
         if (this.treasureChestSystem.getChestAt(targetX, targetY)) return false;
 
         // The renderer has already progressed partway through the old move.
@@ -725,6 +740,8 @@ export class Game {
             }
             return;
         }
+        if (isOriginalMonsterMode() && this.playerPathTouchesMonster(
+            {x:this.player.x,y:this.player.y},{x:targetX,y:targetY})) return;
         // Two diagonals can cross at their midpoint without sharing an
         // endpoint. Wait for the monster's current animation to finish rather
         // than awarding a movement action that visually passes through it.
