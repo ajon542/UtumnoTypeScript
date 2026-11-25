@@ -32,9 +32,9 @@ export class TreasureChestRendererManager {
         this.renderers.delete(chest);
     }
 
-    public updateVisibility(level: DungeonLevel): void {
+    public updateVisibility(level: DungeonLevel, blind = false): void {
         for (const [chest, renderer] of this.renderers) {
-            renderer.visible = chest.detected || level.getTile(chest.x, chest.y)?.visibility === VisibilityState.Visible;
+            renderer.visible = (!blind && chest.detected) || level.getTile(chest.x, chest.y)?.visibility === VisibilityState.Visible;
         }
     }
 

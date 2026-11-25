@@ -61,18 +61,18 @@ export function teleportPlayerToMonster(monster: Monster, player: Player, monste
 }
 
 /** Source unlite_area(0,3) + unlite_room. Utumno has no MAP_GLOW
- * or equipment light radius yet: mark the blast and containing room dark,
- * retaining explored memory and a local two-tile light radius. */
+ * ambient room generation yet: mark the blast and containing room dark,
+ * clearing permanent light and retaining explored memory. */
 export function darkenOriginalTerrain(level: DungeonLevel, player: Player): void {
     const sight = new VisibilitySystem(level);
     for (let y=player.y-3;y<=player.y+3;y++) for(let x=player.x-3;x<=player.x+3;x++) {
         const tile=level.getTile(x,y);
-        if (tile && originalMonsterDistance(x,y,player.x,player.y)<=3 && sight.hasLineOfSight(player.x,player.y,x,y)) tile.magicallyDarkened=true;
+        if (tile && originalMonsterDistance(x,y,player.x,player.y)<=3 && sight.hasLineOfSight(player.x,player.y,x,y)) { tile.magicallyDarkened=true; tile.permanentlyLit=false; }
     }
     for (const room of level.rooms) {
         if (player.x<room.x || player.x>=room.x+room.width || player.y<room.y || player.y>=room.y+room.height) continue;
         for(let y=room.y;y<room.y+room.height;y++) for(let x=room.x;x<room.x+room.width;x++) {
-            const tile=level.getTile(x,y); if(tile) tile.magicallyDarkened=true;
+            const tile=level.getTile(x,y); if(tile) { tile.magicallyDarkened=true; tile.permanentlyLit=false; }
         }
     }
     sight.update(player);

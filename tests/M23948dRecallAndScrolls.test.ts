@@ -2,6 +2,7 @@ jest.mock("pixi.js", () => ({
     Application: class {}, Container: class {}, Graphics: class {}, Sprite: class {},
     Text: class {}, Texture: class {}, Assets: {}, Rectangle: class {}, AnimatedSprite: class {}, Ticker: class {}
 }));
+import { createOriginalLight } from "../src/data/OriginalLight";
 import { Game } from "../src/core/Game";
 import { Player } from "../src/entities/Player";
 import { DungeonLevel } from "../src/dungeon/DungeonLevel";
@@ -29,6 +30,7 @@ function fixture() {
 }
 function gameFixture() {
     const f = fixture();
+    const torch=createOriginalLight(346)!; f.player.addItem(torch); f.player.equipItem(torch);
     const game = Object.assign(Object.create(Game.prototype), {
         player:f.player, depth:5, deepestDepthReached:8, returnPortalDepth:3,
         input:{clear:jest.fn()}, loadLevel:jest.fn(), hud:{showItemNotice:jest.fn(),hideInventory:jest.fn()},

@@ -47,7 +47,7 @@ quiet(()=>{
 });
 console.log('PASS original slowness durations, stacking, Free Action and saving throw');
 {
- const l=grid(),p=new Player(10,10);l.rooms.push(new Room(6,6,10,10));const vis=new VisibilitySystem(l);vis.update(p);assert.equal(l.getTile(14,10).visibility,VisibilityState.Visible);
+ const l=grid(),p=new Player(10,10);const torch=require("../src/data/OriginalLight.ts").createOriginalLight(346);p.addItem(torch);p.equipItem(torch);l.rooms.push(new Room(6,6,10,10));const vis=new VisibilitySystem(l);vis.update(p);assert.equal(l.getTile(14,10).visibility,VisibilityState.Visible);
  darkenOriginalTerrain(l,p);assert(!p.isBlind);assert(l.getTile(14,10).magicallyDarkened);assert.equal(l.getTile(14,10).visibility,VisibilityState.Explored);assert.equal(l.getTile(11,10).visibility,VisibilityState.Visible);assert(!l.getTile(16,10).magicallyDarkened);
  vis.update(p);assert.equal(l.getTile(14,10).visibility,VisibilityState.Explored);p.x=13;vis.update(p);assert.equal(l.getTile(14,10).visibility,VisibilityState.Visible);
 }

@@ -16,8 +16,9 @@ describe("M2.39.35 Human Warrior starting foundation", () => {
         expect(player.gold).toBe(100);
         expect(player.equippedWeapon).toBeUndefined();
         expect(player.equippedArmor).toBeUndefined();
-        expect(player.inventory.map(i => i.name)).toEqual(["Chain Mail", "Broadsword", "Small Metal Shield", "Torch", "Ration of Food"]);
-        expect(player.inventory.find(i => i.name === "Torch")?.quantity).toBe(5);
+        expect(player.inventory.map(i => i.name)).toEqual(["Chain Mail", "Broadsword", "Small Metal Shield", "Torch", "Torch", "Torch", "Torch", "Ration of Food"]);
+        expect(player.inventory.filter(i => i.name === "Torch").length).toBe(4);
+        expect(player.getEquippedArmor(EquipmentSlot.Light)?.name).toBe("Torch");
         expect(player.inventory.find(i => i.name === "Ration of Food")?.quantity).toBe(5);
         const sword = player.inventory.find(i => i.name === "Broadsword")!;
         expect(warriorBlowsPerRound(sword, player.strengthIndex, player.dexterityIndex)).toBe(1);

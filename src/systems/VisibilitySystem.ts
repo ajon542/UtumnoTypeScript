@@ -3,6 +3,7 @@ import {
     TileType,
     VisibilityState
 } from "../dungeon/Tile";
+import { playerLightRadius } from "./LightSystem";
 import { Player } from "../entities/Player";
 
 export class VisibilitySystem {
@@ -14,9 +15,13 @@ export class VisibilitySystem {
 
     public update(player: Player): void {
         this.markVisibleTilesAsExplored();
-        // Source blindness prevents seeing the map while preserving explored
-        // history. Re-expose tiles when the status expires.
-        if (player.isBlind) return;
+        // Town and the outdoor arena have ambient light. Blindness is an
+        // intentional real-time adaptation: see immediate neighbours only.
+        if (this.level.depth === 0 && !player.isBlind) {
+            for (const row of this.level.tiles) for (const tile of row) tile.visibility = VisibilityState.Visible;
+            return;
+        }
+        const radius = player.isBlind ? 0 : this.level.terrainStyle === "courtyard" ? this.visionRadius : playerLightRadius(player);
 
         for (
             let y = player.y - this.visionRadius;
@@ -34,7 +39,12 @@ export class VisibilitySystem {
                     continue;
                 }
 
-                if (tile.magicallyDarkened && (x-player.x)**2 + (y-player.y)**2 > 4) continue;
+                const dx = Math.abs(x-player.x), dy = Math.abs(y-player.y);
+                const adjacent = Math.max(dx,dy) <= 1;
+                const distance = Math.hypot(dx,dy);
+                if (player.isBlind && !adjacent) continue;
+                if (!adjacent && distance > radius && (!tile.permanentlyLit || tile.magicallyDarkened)) continue;
+                if (tile.magicallyDarkened && !adjacent && distance > 2) continue;
 
                 if (
                     !this.isWithinVisionRadius(

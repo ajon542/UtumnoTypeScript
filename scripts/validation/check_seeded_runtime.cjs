@@ -28,6 +28,7 @@ function positions(entities) {
 
 function itemSnapshot(item) {
     return {
+        ...(item.fuel!==undefined?{fuel:item.fuel}:{}),
         name: item.name,
         type: item.type,
         originalKindId: item.originalKindId ?? null,

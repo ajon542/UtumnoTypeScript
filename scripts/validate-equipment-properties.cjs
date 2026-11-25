@@ -46,7 +46,7 @@ try {
  g.giveArenaItem('original:34',1,true);const w2=p.equippedWeapon;g.editArenaEquipment(EquipmentSlot.MainHand,{...edit,toAC:0,toDamage:7});assert.equal(w2,p.equippedWeapon);assert.equal(w2.damage.bonus,7);
  // Full seven-armour-slot loadouts must also survive export/import.
  for(const slot of ['head','chest','hands','legs','feet','offHand','cloak']){if(!p.equippedArmorSlots[slot]){g.giveArenaItem(require('../src/systems/ArenaProfile.ts').ARENA_ITEMS.find(k=>k.create()?.equipmentSlot===slot).id,1,true);}}
- const fullProfile=JSON.parse(JSON.stringify(g.exportArenaPlayer()));assert.equal(fullProfile.armour.length,7);g.importArenaPlayer(fullProfile);assert.deepEqual(JSON.parse(JSON.stringify(g.exportArenaPlayer())),fullProfile);
+ const fullProfile=JSON.parse(JSON.stringify(g.exportArenaPlayer()));assert.equal(fullProfile.armour.length,8);g.importArenaPlayer(fullProfile);assert.deepEqual(JSON.parse(JSON.stringify(g.exportArenaPlayer())),fullProfile);
  assert.throws(()=>normal.editArenaEquipment(EquipmentSlot.MainHand,{...edit,toAC:0}),/arena first/);
  console.log('PASS in-place equipment editing, effective properties, atomic validation, telemetry, seven-slot export/import and normal-run mutation guard');
  arena.exit();assert.equal(JSON.stringify(normal.exportArenaPlayer()),before);

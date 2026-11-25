@@ -3,6 +3,7 @@ import {
     TileType,
     VisibilityState
 } from "../src/dungeon/Tile";
+import { createOriginalLight } from "../src/data/OriginalLight";
 import { Player } from "../src/entities/Player";
 import { VisibilitySystem } from "../src/systems/VisibilitySystem";
 
@@ -62,6 +63,7 @@ describe("VisibilitySystem", () => {
         const level = createFloorLevel(10, 10);
 
         const player = new Player(2, 5);
+        const light = createOriginalLight(346)!; player.addItem(light); player.equipItem(light);
 
         level.setTileType(
             4,

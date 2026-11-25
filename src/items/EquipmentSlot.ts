@@ -31,7 +31,7 @@ export function isJewellerySlot(slot: EquipmentSlot | undefined): boolean {
     return isRingSlot(slot) || slot === EquipmentSlot.Amulet;
 }
 // Historical name: includes all non-weapon wearable slots used by the player and arena profile.
-export const EQUIPPABLE_ARMOR_SLOTS = [...ARMOR_SLOTS, EquipmentSlot.OffHand, EquipmentSlot.Cloak, ...JEWELLERY_SLOTS] as const;
+export const EQUIPPABLE_ARMOR_SLOTS = [...ARMOR_SLOTS, EquipmentSlot.OffHand, EquipmentSlot.Cloak, ...JEWELLERY_SLOTS, EquipmentSlot.Light] as const;
 
 export type ArmorSlot = typeof EQUIPPABLE_ARMOR_SLOTS[number];
 

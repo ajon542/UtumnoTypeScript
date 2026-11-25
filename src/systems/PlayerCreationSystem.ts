@@ -1,12 +1,13 @@
 import { PLAYER_STARTING_GOLD } from "../core/GameConfig";
 import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createBaseOriginalWeapon, createBaseOriginalArmor } from "../data/OriginalEquipment";
 import { Player } from "../entities/Player";
+import { createOriginalLight } from "../data/OriginalLight";
 import { Item, ItemType } from "../items/Item";
 import { WARRIOR_STARTING_POINTS } from "./WarriorStartingAttributes";
 
 /** AngbandPlus birth.cpp player_init[Warrior] and player_outfit().
- * Carried rather than auto-equipped, matching original inven_carry().
- * Food and torches are inventory supplies; hunger/light are not yet simulated.
+ * Weapons and armour are carried rather than auto-equipped, matching original inven_carry().
+ * One torch is equipped for real-time navigation; four spares are carried. Hunger remains deferred.
  */
 export function createStartingPlayer(x: number, y: number): Player {
     const player = new Player(x, y);
@@ -19,10 +20,10 @@ export function createStartingPlayer(x: number, y: number): Player {
     const chain = createBaseOriginalArmor(ORIGINAL_ARMOR_KINDS.find(k => k.sourceId === 109)!);
     const shield = createBaseOriginalArmor(ORIGINAL_ARMOR_KINDS.find(k => k.sourceId === 130)!);
     const food = new Item("Ration of Food", ItemType.Consumable, { baseValue: 5 });
-    const torches = new Item("Torch", ItemType.Consumable, { baseValue: 2 });
     food.quantity = 5;
-    torches.quantity = 5;
-    // Player.addItem prepends. Source outfit order: food, torches, shield, sword, mail.
-    for (const item of [food, torches, shield, broadsword, chain]) player.addItem(item);
+    const torch = createOriginalLight(346)!;
+    player.addItem(torch); player.equipItem(torch);
+    // Keep independent fuel on each spare, rather than sharing stack fuel.
+    for (const item of [food, ...Array.from({length:4},()=>createOriginalLight(346)!), shield, broadsword, chain]) player.addItem(item);
     return player;
 }

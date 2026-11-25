@@ -1,4 +1,5 @@
 import { equipmentPropertyLabels } from "../items/EquipmentProperties";
+import { lightDescription, lightKind, OIL_KIND_ID } from "../data/OriginalLight";
 import { ARMOR_SLOTS, EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot, isJewellerySlot, isRingSlot } from "../items/EquipmentSlot";
 import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
@@ -25,6 +26,7 @@ export class HudRenderer extends Container {
         return shopStock ? (item.type === ItemType.Consumable ? item.name : item.equipmentLabel) : (this.itemKnowledge?.displayName(item) ?? item.name);
     }
     private consumableDescription(item: Item): string {
+        if (item.originalKindId === OIL_KIND_ID) return "Refuels a brass lantern (+7500 fuel)";
         if (this.itemKnowledge && !this.itemKnowledge.isKnown(item)) return this.itemKnowledge.detail(item);
         switch (item.effect) {
             case ConsumableEffect.Heal: return `Restores ${item.strength} health`;
@@ -115,10 +117,12 @@ export class HudRenderer extends Container {
     }
 
     private iconTextureFor(item: Item): Texture | undefined {
+        if(item.equipmentSlot===EquipmentSlot.Light || item.originalKindId===OIL_KIND_ID) return undefined;
         if(isJewellerySlot(item.equipmentSlot))return undefined;
         const key = this.itemIconKey(item);
         return this.itemIconCache.get(key) ?? (item.type === ItemType.Armor ? this.itemIconCache.get("armor") : undefined);
     }
+    public onRefuelItem?: (item: Item) => void;
     public onInventoryAction?: (key: string) => void;
     private inventoryHeroFrames: Texture[] = [];
     private readonly shopText: Text;
@@ -336,6 +340,7 @@ export class HudRenderer extends Container {
     }
 
     private invIcon(item: Item, x: number, y: number, size: number): void {
+        if(item.equipmentSlot===EquipmentSlot.Light || item.originalKindId===OIL_KIND_ID){this.invText(item.originalKindId===OIL_KIND_ID?"◆":"♨",x,y-size/2,size*.75,0xe3bb73,true);return;}
         if(isJewellerySlot(item.equipmentSlot)){this.invText(isRingSlot(item.equipmentSlot)?"◉":"◇",x,y-size/2,size*.75,0xe3bb73,true);return;}
         const kind = item.type === ItemType.Weapon ? "weapon" : item.type === ItemType.Armor ? "armor"
             : originalConsumableKind(item.originalKindId)?.category === "potion" || item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
@@ -413,11 +418,12 @@ export class HudRenderer extends Container {
             { item: armorSlots[EquipmentSlot.OffHand], x: INVENTORY_LAYOUT.shield.x, y: INVENTORY_LAYOUT.shield.y, symbol: "S", label: "SHIELD", slot: EquipmentSlot.OffHand },
             { item: armorSlots[EquipmentSlot.Cloak], x: INVENTORY_LAYOUT.cloak.x, y: INVENTORY_LAYOUT.cloak.y, symbol: "C", label: "CLOAK", slot: EquipmentSlot.Cloak },
             {item:armorSlots[EquipmentSlot.RingLeft],x:112,y:253,symbol:"◉",label:"RING L",slot:EquipmentSlot.RingLeft,compact:true},
-            {item:armorSlots[EquipmentSlot.Amulet],x:162,y:253,symbol:"◇",label:"AMULET",slot:EquipmentSlot.Amulet,compact:true},
-            {item:armorSlots[EquipmentSlot.RingRight],x:212,y:253,symbol:"◉",label:"RING R",slot:EquipmentSlot.RingRight,compact:true}
+            {item:armorSlots[EquipmentSlot.Amulet],x:150,y:253,symbol:"◇",label:"AMULET",slot:EquipmentSlot.Amulet,compact:true},
+            {item:armorSlots[EquipmentSlot.RingRight],x:188,y:253,symbol:"◉",label:"RING R",slot:EquipmentSlot.RingRight,compact:true},
+            {item:armorSlots[EquipmentSlot.Light],x:226,y:253,symbol:"L",label:"LIGHT",slot:EquipmentSlot.Light,compact:true}
         ];
         for (const e of equipment) {
-            const w=e.compact?44:64,h=e.compact?44:66;
+            const w=e.compact?36:64,h=e.compact?40:66;
             const g = new Graphics().roundRect(e.x, e.y, w, h, 4).fill(0x172025)
                 .roundRect(e.x, e.y, w, h, 4).stroke({ color: 0x926b3d, width: 2 });
             g.eventMode = "static"; g.cursor = "pointer";
@@ -433,7 +439,7 @@ export class HudRenderer extends Container {
                     .stroke({ color: 0xffd36b, width: this.selectedEquipment === e.slot ? 3 : 1 });
                 this.inventoryWindow.addChild(indicator);
             } else this.invText(e.symbol, e.x + w/2, e.y + (e.compact?8:17), e.compact?20:26, 0x806c55, true);
-            this.invText(e.label, e.x + w/2, e.y + h+3, e.compact?9:10, 0xc6a579, true);
+            this.invText(e.label, e.x + w/2, e.y + h+3, e.compact?8:10, 0xc6a579, true);
         }
         const totalPages = Math.max(1, Math.ceil(items.length / 9));
         this.inventoryPage = Math.max(0, Math.min(totalPages - 1, this.inventoryPage));
@@ -467,6 +473,8 @@ export class HudRenderer extends Container {
                     const base = inventoryBaseComparison(item, equippedWeapon);
                     if (base) this.invText(base, x + 57, y + 59, 12, 0xcbb69b, true);
                 }
+            } else if (lightKind(item)) {
+                this.invText(`Fuel ${item.fuel ?? 0}`, x+57, y+58, 12, 0xcbb69b, true);
             } else if (item.type === ItemType.Armor) {
                 const worn = EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
                     ? armorSlots[item.equipmentSlot as ArmorSlot] : undefined;
@@ -488,14 +496,14 @@ export class HudRenderer extends Container {
         const item = this.selectedEquipment === "weapon" ? equippedWeapon : this.selectedEquipment ? armorSlots[this.selectedEquipment as ArmorSlot] ?? (this.selectedEquipment === EquipmentSlot.Chest ? equippedArmor : undefined) : items[this.selectedInventoryIndex];
         if (item) {
             this.invText(this.displayItemName(item).slice(0, 37), 36, INVENTORY_LAYOUT.footerName.y, INVENTORY_LAYOUT.footerName.size, 0xffe2ad);
-            const detail = item.type !== ItemType.Consumable && !item.equipmentKnown
+            const detail = lightDescription(item) ?? (item.type !== ItemType.Consumable && !item.equipmentKnown
                 ? item.type === ItemType.Weapon && item.damage ? `Base damage: ${item.damage.count}d${item.damage.sides} | Magic unknown`
                     : item.type === ItemType.Armor && !isJewellerySlot(item.equipmentSlot) ? `Base AC: ${item.originalBaseDefense} | Magic unknown`
                     : "Unknown enchantments"
                 : item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`
                 : isJewellerySlot(item.equipmentSlot) ? `AC ${item.defense} | Hit ${item.toHit} | Damage ${item.additionalDamage}`
                 : item.type === ItemType.Armor ? `Defense: ${item.defense}`
-                : this.consumableDescription(item);
+                : this.consumableDescription(item));
             const known = !this.itemKnowledge || this.itemKnowledge.isKnown(item);
             if (item.type === ItemType.Consumable) {
                 // Keep the price independent of description length and never leak mystery values.
@@ -531,7 +539,7 @@ export class HudRenderer extends Container {
                 this.invText(`Attack speed: ${blows} ${blows === 1 ? "blow" : "blows"}/round (${Math.round(interval)} ms)`,
                     36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
             }
-            if (item.type === ItemType.Armor && !isJewellerySlot(item.equipmentSlot) && item.originalKindId !== undefined && item.equipmentKnown) {
+            if (item.type === ItemType.Armor && !lightKind(item) && !isJewellerySlot(item.equipmentSlot) && item.originalKindId !== undefined && item.equipmentKnown) {
                 const bonus = item.defense - item.originalBaseDefense;
                 this.invText(`Base AC: ${item.originalBaseDefense} | Enchantment: ${bonus >= 0 ? "+" : ""}${bonus}`,
                     36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
@@ -546,9 +554,12 @@ export class HudRenderer extends Container {
                 if(this.identifyingTarget) this.invButton("CANCEL", 641, 448, 112, 44, () => this.onInventoryAction?.("Escape"));
             } else {
                 const eligibleTarget = !this.identifyingTarget || Boolean(this.itemKnowledge && !this.itemKnowledge.isKnown(item));
-                this.invButton(this.identifyingTarget ? "IDENTIFY" : item.type === ItemType.Consumable ? "USE" : "EQUIP", 515, 448, 110, 44,
+                this.invButton(this.identifyingTarget ? "IDENTIFY" : item.type === ItemType.Consumable ? (item.originalKindId===OIL_KIND_ID?"REFUEL":"USE") : "EQUIP", 515, 448, 110, 44,
                     () => this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)),
                     this.identifyingTarget ? eligibleTarget : item.type !== ItemType.Consumable || item.effect !== undefined, true);
+                if (!this.identifyingTarget && lightKind(item)?.id === 346 && lightKind(armorSlots[EquipmentSlot.Light])?.id === 346) {
+                    this.invButton("REFUEL", 515, 492, 110, 18, () => this.onRefuelItem?.(item));
+                }
                 if (this.identifyingTarget) {
                     this.invButton("CANCEL", 641, 448, 112, 44, () => this.onInventoryAction?.("Escape"));
                 } else {
@@ -768,7 +779,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 iconSprite.eventMode = "none";
                 this.shopWindow.addChild(iconSprite);
             } else {
-                const fallback = isJewellerySlot(item.equipmentSlot)?(isRingSlot(item.equipmentSlot)?"◉":"◇"):item.type === ItemType.Weapon ? "⚔" : item.type === ItemType.Armor ? "▣"
+                const fallback = lightKind(item)?"♨":item.originalKindId===OIL_KIND_ID?"◆":isJewellerySlot(item.equipmentSlot)?(isRingSlot(item.equipmentSlot)?"◉":"◇"):item.type === ItemType.Weapon ? "⚔" : item.type === ItemType.Armor ? "▣"
                     : item.effect === ConsumableEffect.Heal ? "♥" : "✦";
                 this.drawLabel(fallback, x + tileW / 2, y + 42, 48, 0xf5c776, true);
             }
@@ -788,7 +799,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 : nameLines;
             this.drawLabel(visibleName.join("\n"), x + tileW / 2, y + 125, 15, 0xffe6bf, true);
             const stat = mode === "sell" && this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "UNKNOWN"
-                : isJewellerySlot(item.equipmentSlot) ? "JEWELLERY" : item.type === ItemType.Armor ? `DEF ${item.defense}`
+                : lightKind(item) ? `FUEL ${item.fuel??0}` : item.originalKindId===OIL_KIND_ID?"LANTERN FUEL" : isJewellerySlot(item.equipmentSlot) ? "JEWELLERY" : item.type === ItemType.Armor ? `DEF ${item.defense}`
                 : item.type === ItemType.Weapon && item.damage
                     ? `DMG ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`
                     : item.effect === ConsumableEffect.Heal ? `HEAL ${item.strength}` : "CONSUMABLE";

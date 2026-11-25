@@ -70,7 +70,7 @@ export class TreasureChestSystem {
         return this.chests.find(chest => chest.x === x && chest.y === y);
     }
 
-    public updateVisibility(level: DungeonLevel): void {
-        this.renderers.updateVisibility(level);
+    public updateVisibility(level: DungeonLevel, blind = false): void {
+        this.renderers.updateVisibility(level,blind);
     }
 }

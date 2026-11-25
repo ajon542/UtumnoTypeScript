@@ -1,13 +1,14 @@
+import { lightDescription } from "../data/OriginalLight";
 import { EQUIPMENT_FLAGS, EQUIPMENT_STATS, isWeaponDamageFlag, WEAPON_DAMAGE_FLAGS, equipmentPropertyLabels, type EquipmentFlag } from "../items/EquipmentProperties";
 import { ARENA_ITEMS, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
 import { EquipmentSlot, isJewellerySlot } from "../items/EquipmentSlot";
 import { ItemType, type Item } from "../items/Item";
 
-const CATEGORIES = ["All", "Weapons", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Rings", "Amulets", "Potions", "Scrolls", "Supplies"] as const;
+const CATEGORIES = ["All", "Weapons", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Rings", "Amulets", "Lights", "Potions", "Scrolls", "Supplies"] as const;
 type Category = typeof CATEGORIES[number];
 const SLOT_CATEGORY: Partial<Record<EquipmentSlot, Category>> = {
     [EquipmentSlot.Head]: "Head", [EquipmentSlot.Chest]: "Body", [EquipmentSlot.Hands]: "Hands",
-    [EquipmentSlot.Legs]: "Legs", [EquipmentSlot.Feet]: "Feet", [EquipmentSlot.OffHand]: "Shields", [EquipmentSlot.Cloak]: "Cloaks", [EquipmentSlot.RingLeft]: "Rings", [EquipmentSlot.RingRight]: "Rings", [EquipmentSlot.Amulet]: "Amulets"
+    [EquipmentSlot.Legs]: "Legs", [EquipmentSlot.Feet]: "Feet", [EquipmentSlot.OffHand]: "Shields", [EquipmentSlot.Cloak]: "Cloaks", [EquipmentSlot.RingLeft]: "Rings", [EquipmentSlot.RingRight]: "Rings", [EquipmentSlot.Amulet]: "Amulets", [EquipmentSlot.Light]: "Lights"
 };
 const PAGE_SIZE = 8;
 const BUTTON_STYLE = "background:#334052;color:#fff0ce;border:1px solid #8a754f;padding:7px 10px;cursor:pointer;border-radius:4px;font:inherit";
@@ -25,6 +26,7 @@ function categoryOf(item: Item): Category {
 const entries = ARENA_ITEMS.flatMap(entry => {
     // Retain legacy grant IDs for fixtures, but present one canonical selection
     // for original gear. Leg armour is a deliberate Utumno-specific extension.
+    if (entry.id === "starting:torch") return [];
     if (entry.id === "starting:shield" || entry.id.startsWith("weapon:")) return [];
     if (entry.id.startsWith("wearable:") && entry.create()?.equipmentSlot !== EquipmentSlot.Legs) return [];
     const item = entry.create();
@@ -32,6 +34,7 @@ const entries = ARENA_ITEMS.flatMap(entry => {
 }).sort((a, b) => a.item.name.localeCompare(b.item.name) || a.id.localeCompare(b.id));
 
 function describeItem(item: Item): string {
+    const light=lightDescription(item); if(light)return light;
     if (item.type === ItemType.Weapon && item.damage) {
         const { count, sides, bonus } = item.damage;
         return `${count}d${sides}${bonus ? (bonus > 0 ? `+${bonus}` : bonus) : ""} damage · ${item.toHit >= 0 ? "+" : ""}${item.toHit} hit`;
@@ -141,7 +144,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         for (const [label, slot] of slots) {
             const item=getWorn(profile,slot);
             const cell=document.createElement("div");cell.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere";
-            const name=document.createElement("span");name.textContent=`${label}: ${item?.name??"Empty"}`;cell.append(name);
+            const name=document.createElement("span");name.textContent=`${label}: ${item?.name??"Empty"}${item?.fuel!==undefined?` (${item.fuel} fuel)`:""}`;cell.append(name);
             if(item){const edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.setAttribute("aria-label",`Edit ${label}: ${item.name}`);edit.style.cssText=BUTTON_STYLE+";font-size:11px;padding:3px 6px;flex-shrink:0";edit.addEventListener("click",()=>{if(!active)return;const current=getWorn(actions.profile(),slot);if(!current)return;editing={slot,signature:JSON.stringify(current),item:current};setFields(current);custom.open=true;feedback.textContent="Editing equipped item. Apply changes to update it, or Cancel edit.";render();});cell.append(edit);}
             loadout.append(cell);
         }

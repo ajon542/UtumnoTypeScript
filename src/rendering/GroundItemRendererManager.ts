@@ -12,9 +12,9 @@ export class GroundItemRendererManager {
     constructor(private readonly world: Container) {}
 
     public setLevel(level: DungeonLevel): void { this.level = level; this.updateVisibility(level); }
-    public updateVisibility(level: DungeonLevel): void {
+    public updateVisibility(level: DungeonLevel, blind = false): void {
         for (const [item, renderer] of this.renderers) {
-            renderer.visible = item.isDetected || level.getTile(item.x, item.y)?.visibility === VisibilityState.Visible;
+            renderer.visible = (!blind && item.isDetected) || level.getTile(item.x, item.y)?.visibility === VisibilityState.Visible;
         }
     }
 

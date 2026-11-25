@@ -23,11 +23,12 @@ export enum ConsumableEffect {
     SlowPoison, Boldness, ResistHeat, ResistCold, Weakness, Clumsiness,
     RestoreStrength, RestoreDexterity, Water, AppleJuice, SlimeMoldJuice,
     Heroism, BerserkStrength, Blessing, HolyChant,
-    WordOfRecall, SummonMonster, AggravateMonster, TrapCreation, TrapDoorDestruction, RemoveCurse
+    WordOfRecall, SummonMonster, AggravateMonster, TrapCreation, TrapDoorDestruction, RemoveCurse, RefuelLight
 }
 
 export interface ItemOptions {
     equipmentProperties?: EquipmentProperties;
+    fuel?: number;
     additionalDamage?: number;
     effect?: ConsumableEffect;
     baseValue?: number;
@@ -51,6 +52,7 @@ export interface ItemOptions {
 
 export class Item {
     public quantity = 1;
+    public fuel?: number;
     public equipmentProperties?: EquipmentProperties;
     public equipmentKnown: boolean;
     public cursed: boolean;
@@ -99,6 +101,11 @@ export class Item {
         this.toHit = options.toHit ?? 0;
         this.attackIntervalMs = options.attackIntervalMs;
         this.originalKindId = options.originalKindId;
+        if (this.equipmentSlot === EquipmentSlot.Light && options.fuel === undefined) throw new Error("Light source requires fuel.");
+        if (options.fuel !== undefined) {
+            if (type !== ItemType.Armor || this.equipmentSlot !== EquipmentSlot.Light || ![346,347].includes(this.originalKindId ?? -1) || !Number.isSafeInteger(options.fuel) || options.fuel < 0 || options.fuel > (this.originalKindId === 346 ? 5000 : 15000)) throw new Error("Invalid light fuel.");
+            this.fuel = options.fuel;
+        }
         this.originalBaseToHit = options.originalBaseToHit ?? 0;
         this.originalBaseToDamage = options.originalBaseToDamage ?? 0;
         this.originalBaseDefense = options.originalBaseDefense ?? this.defense;

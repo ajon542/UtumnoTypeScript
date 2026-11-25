@@ -23,6 +23,8 @@ import { HudRenderer } from "../rendering/HudRenderer";
 import { Monster, MonsterType } from "../entities/Monster";
 import { MonsterSpawner } from "../systems/MonsterSpawner";
 import { MonsterSystem } from "../systems/MonsterSystem";
+import { darkenOriginalTerrain } from "../systems/OriginalUtilitySpells";
+import { burnLightFuel, LIGHT_WORLD_TURN_MS, playerLightRadius, refuelLight } from "../systems/LightSystem";
 import { VisibilitySystem } from "../systems/VisibilitySystem";
 import { DebugSystem } from "../systems/DebugSystem";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
@@ -69,6 +71,7 @@ export class Game {
     private itemIdentification = new ItemIdentification(Math.random);
     private pendingIdentificationScroll: Item | null = null;
     private equipmentSenseElapsedMs = 0;
+    private lightElapsedMs = 0;
     private readonly treasureChestSystem = new TreasureChestSystem(new TreasureChestRendererManager(this.world));
     private level!: DungeonLevel;
     private player!: Player;
@@ -135,11 +138,13 @@ export class Game {
         this.hud.setItemIdentification(this.itemIdentification);
         this.shopSystem.setItemIdentification(this.itemIdentification);
         this.hud.onInventoryAction = (key: string) => this.runArenaRandom(() => this.handleKeyDown(new KeyboardEvent("keydown", { key })));
+        this.hud.onRefuelItem = item => this.runArenaRandom(() => this.refuelFromInventory(item));
         this.hud.onEquipmentUnequip = slot => {
             const item = slot === "weapon" ? this.player.equippedWeapon : this.player.getEquippedArmor(slot);
             if (!item) return;
             if (this.pendingIdentificationScroll) { this.identifySelectedItem(item); return; }
             if (!this.player.unequipItem(item)) this.hud.showItemNotice("The item is cursed and cannot be removed.");
+            this.refreshLightVisibility();
             this.updateHud();
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
         };
@@ -258,7 +263,7 @@ export class Game {
         Object.assign(this.player.statusDefenses,defenses);
         this.player.health=hp===null?this.player.maxHealth:Math.min(hp,this.player.maxHealth);
         this.arenaTelemetry?.record({kind:"configure-player",level,hp:this.player.health,maxHP:this.player.maxHealth,stats:{...this.player.currentStats},defenses:{...this.player.statusDefenses}});
-        this.updateHud(); this.visibilitySystem.update(this.player); this.updateMonsterVisibility();
+        this.updateHud(); this.refreshLightVisibility();
     }
     public giveArenaItem(id:string, quantity:number, equip:boolean, gear?:ArenaGearOptions):void {
         if(!this.isArena || this.isGameOver) throw new Error("Enter or reset the arena first.");
@@ -309,7 +314,7 @@ export class Game {
     }
     private refreshArenaInventory():void {
         this.hud.updateInventory(this.player.inventory,this.player.equippedWeapon,this.player.equippedArmor,this.player.equippedArmorSlots);
-        this.updateHud();this.visibilitySystem.update(this.player);this.updateMonsterVisibility();
+        this.updateHud();this.refreshLightVisibility();
     }
     /** Read-only loadout export is also available for the parked normal character. */
     public exportArenaPlayer():ArenaProfile {
@@ -377,10 +382,16 @@ export class Game {
         );
         const wasBlind = this.player.isBlind;
         this.player.updateRegeneration(Math.min(deltaMs, 100));
-        if (wasBlind !== this.player.isBlind) {
-            this.visibilitySystem.update(this.player);
-            this.updateMonsterVisibility();
+        const radiusBefore = playerLightRadius(this.player);
+        if (this.depth > 0 && !this.player.isBlind) {
+            this.lightElapsedMs += deltaMs;
+            while (this.lightElapsedMs >= LIGHT_WORLD_TURN_MS) {
+                this.lightElapsedMs -= LIGHT_WORLD_TURN_MS;
+                const notice = burnLightFuel(this.player);
+                if (notice) this.hud.showItemNotice(notice);
+            }
         }
+        if (wasBlind !== this.player.isBlind || radiusBefore !== playerLightRadius(this.player)) this.refreshLightVisibility();
         this.monsterStatusText.text = [
             this.player.poisonRemainingMs > 0 ? `POISONED ${Math.ceil(this.player.poisonRemainingMs / 1000)}s` : "",
             this.player.isParalyzed ? `PARALYZED ${Math.ceil(this.player.paralysisRemainingMs / 1000)}s` : "",
@@ -395,6 +406,7 @@ export class Game {
             this.player.berserkRemainingMs > 0 ? `BERSERK ${Math.ceil(this.player.berserkRemainingMs / 1000)}s` : "",
             this.player.blessingRemainingMs > 0 ? `BLESSED ${Math.ceil(this.player.blessingRemainingMs / 1000)}s` : "",
             this.player.recallRemainingMs > 0 ? `RECALL ${Math.ceil(this.player.recallRemainingMs / 1000)}s` : "",
+            this.depth > 0 && !this.isArena && playerLightRadius(this.player) === 0 ? "NO LIGHT" : "",
             this.player.cutSeverity > 0 ? `BLEEDING ${this.player.cutSeverity}` : "",
             this.trapAlertRemainingMs > 0 ? this.trapAlertText : ""
         ].filter(Boolean).join("  ");
@@ -498,14 +510,7 @@ export class Game {
         this.visibilitySystem = new VisibilitySystem(this.level);
         this.visibilitySystem.update(this.player);
         recordStage("visibility");
-        if (depth === 0) {
-            for (const row of this.level.tiles) {
-                for (const tile of row) {
-                    tile.visibility = VisibilityState.Visible;
-                }
-            }
-        }
-        if (this.debugSystem.isMapRevealed) {
+        if (this.debugSystem.isMapRevealed && !this.player.isBlind) {
             this.debugSystem.revealMap(this.level);
         }
         this.dungeonRenderer = new DungeonRenderer(this.level);
@@ -556,7 +561,7 @@ export class Game {
                 this.trapAlertRemainingMs = 2600;
             },
             terrainDarkened: () => {
-                if (this.debugSystem.isMapRevealed) this.debugSystem.revealMap(this.level);
+                if (this.debugSystem.isMapRevealed && !this.player.isBlind) this.debugSystem.revealMap(this.level);
                 this.dungeonRenderer.updateVisibility();
                 this.updateMonsterVisibility();
                 this.trapAlertText = "DARKNESS";
@@ -805,6 +810,7 @@ export class Game {
                     if (!this.player.equipItem(item)) this.hud.showItemNotice(isRingSlot(item.equipmentSlot)?"Both ring slots are occupied. Unequip a ring first.":"The equipped item cannot be replaced.");
                     else if(item.cursed) this.hud.showItemNotice("The item is cursed! It binds to you.");
                 }
+                this.refreshLightVisibility();
                 this.updateHud();
                 this.hud.updateInventory(
                     this.player.inventory,
@@ -858,9 +864,12 @@ export class Game {
     }
 
     private useOriginalConsumable(item: Item): void {
-        if (this.player.isBlind && originalConsumableKind(item.originalKindId)?.category === "scroll") {
-            this.hud.showItemNotice("You cannot read a scroll while blind.");
-            return;
+        if (item.effect === ConsumableEffect.RefuelLight) { this.refuelFromInventory(item); return; }
+        if (originalConsumableKind(item.originalKindId)?.category === "scroll") {
+            if (this.player.isBlind) { this.hud.showItemNotice("You cannot read a scroll while blind."); return; }
+            if (this.depth > 0 && !this.isArena && playerLightRadius(this.player) === 0 && !this.level.getTile(this.player.x,this.player.y)?.permanentlyLit) {
+                this.hud.showItemNotice("You need light to read a scroll."); return;
+            }
         }
         const wasBlind = this.player.isBlind;
         const result = this.consumableSystem.useOriginal(item, this.player);
@@ -911,18 +920,14 @@ export class Game {
             message = observed ? "There is a bright flash of light!" : "Nothing happens.";
             this.updateMonsterVisibility();
         } else if (result.worldAction === "darkness") {
-            // Current renderer has no permanent-light field; the original scroll
-            // also blinds an unresistant player. Keep this risk, defer terrain light.
+            darkenOriginalTerrain(this.level,this.player);
+            this.refreshLightVisibility();
             if (!this.player.effectiveStatusDefenses.blindnessResistance) {
                 this.player.blindnessRemainingMs += (4 + Math.floor(Math.random() * 5)) * 10 * ORIGINAL_ENERGY_STEP_MS;
                 observed = true;
             }
         }
-        if (wasBlind !== this.player.isBlind) {
-            this.visibilitySystem.update(this.player);
-            this.dungeonRenderer.updateVisibility();
-            this.updateMonsterVisibility();
-        }
+        if (wasBlind !== this.player.isBlind) this.refreshLightVisibility();
         if (observed) this.itemIdentification.identify(item);
         else this.itemIdentification.markTried(item);
         this.player.removeItem(item);
@@ -967,7 +972,7 @@ export class Game {
                 if ((x-this.player.x)**2 + (y-this.player.y)**2 > 64) continue;
                 const tile = this.level.getTile(x,y);
                 if (tile && this.visibilitySystem.hasLineOfSight(this.player.x,this.player.y,x,y)) {
-                    if (tile.magicallyDarkened) { tile.magicallyDarkened = false; changed = true; relit = true; }
+                    if (tile.magicallyDarkened || !tile.permanentlyLit) { tile.magicallyDarkened = false; tile.permanentlyLit = true; changed = true; relit = true; }
                     if (tile.visibility === VisibilityState.Unexplored) {
                         tile.visibility = VisibilityState.Explored;
                         changed = true;
@@ -977,7 +982,7 @@ export class Game {
         }
         if (relit) {
             this.visibilitySystem.update(this.player);
-            if (this.debugSystem.isMapRevealed) this.debugSystem.revealMap(this.level);
+            if (this.debugSystem.isMapRevealed && !this.player.isBlind) this.debugSystem.revealMap(this.level);
             this.updateMonsterVisibility();
         }
         this.dungeonRenderer.updateVisibility();
@@ -1108,9 +1113,9 @@ export class Game {
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
             this.updateHud();
         }
-        if (this.depth > 0) {
+        if (this.depth > 0 || this.player.isBlind) {
             this.visibilitySystem.update(this.player);
-            if (this.debugSystem.isMapRevealed) this.debugSystem.revealMap(this.level);
+            if (this.debugSystem.isMapRevealed && !this.player.isBlind) this.debugSystem.revealMap(this.level);
         }
         this.playerRenderer.zIndex = this.player.y;
         this.dungeonRenderer.updateVisibility();
@@ -1254,7 +1259,7 @@ export class Game {
             if (this.combatTarget === monster) this.combatTarget = null;
             this.monsters.splice(i, 1);
         }
-        if (this.player.isBlind !== wasBlind) this.visibilitySystem.update(this.player);
+        if (this.player.isBlind !== wasBlind) this.refreshLightVisibility();
         if (this.player.health < healthBefore) {
             this.playerHealthBarTimeMs = this.playerHealthBarDurationMs;
             const attacker = this.monsters.find(monster => !monster.isDead &&
@@ -1294,10 +1299,28 @@ export class Game {
         }
     }
 
+    private refreshLightVisibility(): void {
+        this.visibilitySystem.update(this.player);
+        if (this.debugSystem?.isMapRevealed && !this.player.isBlind) this.debugSystem.revealMap(this.level);
+        this.dungeonRenderer.updateVisibility();
+        this.updateMonsterVisibility();
+    }
+
+    private refuelFromInventory(item: Item): void {
+        if (!this.playerActionClock.isReady) return;
+        const result = refuelLight(this.player, item);
+        this.hud.showItemNotice(result.message);
+        if (!result.ok) return;
+        this.playerActionClock.tryMove();
+        this.hud.hideInventory();
+        this.refreshLightVisibility();
+        this.updateHud();
+    }
+
     private updateMonsterVisibility(): void {
         this.monsterRenderers.updateVisibility(this.monsters, this.level, this.player);
-        this.treasureChestSystem.updateVisibility(this.level);
-        this.groundItemSystem.updateVisibility(this.level);
+        this.treasureChestSystem.updateVisibility(this.level,this.player.isBlind);
+        this.groundItemSystem.updateVisibility(this.level,this.player.isBlind);
         this.refreshTrapMarkers();
     }
 
@@ -1322,6 +1345,7 @@ export class Game {
         this.itemIdentification = new ItemIdentification(Math.random);
         this.pendingIdentificationScroll = null;
         this.equipmentSenseElapsedMs = 0;
+        this.lightElapsedMs = 0;
         this.hud.setItemIdentification(this.itemIdentification);
         this.hud.setIdentifyingTarget(false);
         this.shopSystem.setItemIdentification(this.itemIdentification);
@@ -1370,6 +1394,7 @@ export class Game {
             }
             this.visibilitySystem.update(this.player);
         }
+        if (revealed && this.player.isBlind) this.visibilitySystem.update(this.player);
         this.dungeonRenderer.updateVisibility();
         this.updateMonsterVisibility();
     }

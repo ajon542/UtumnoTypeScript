@@ -1,3 +1,4 @@
+import { createOriginalLight, ORIGINAL_LIGHT_KINDS } from "../data/OriginalLight";
 import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
 import type { EquipmentProperties } from "../items/EquipmentProperties";
 import { Item, ItemType, ConsumableEffect, type ItemOptions } from "../items/Item";
@@ -23,7 +24,9 @@ export const ARENA_ITEMS = [
     ...ORIGINAL_CONSUMABLE_KINDS.map(k=>({id:`original:${k.id}`,label:`Consumable — ${k.name}`,create:()=>createOriginalConsumable(k)})),
     ...CONSUMABLE_DEFINITIONS.map((k,i)=>({id:`consumable:${i}`,label:`Consumable — ${k.name}`,create:()=>createConsumableItem(k)})),
     {id:"starting:food",label:"Supply — Ration of Food",create:()=>new Item("Ration of Food",ItemType.Consumable,{baseValue:5})},
-    {id:"starting:torch",label:"Supply — Torch",create:()=>new Item("Torch",ItemType.Consumable,{baseValue:2})}
+    ...ORIGINAL_LIGHT_KINDS.map(k=>({id:`original:${k.id}`,label:`Light — ${k.name}`,create:()=>createOriginalLight(k.id)!})),
+    {id:"original:348",label:"Supply — Flask of Oil",create:()=>createOriginalLight(348)!},
+    {id:"starting:torch",label:"Light — Torch (legacy alias)",create:()=>createOriginalLight(346)!}
 ].filter(k=>k.create()!=null);
 
 export interface ArenaGearOptions { toHit:number; toDamage:number; toAC:number; known:boolean; cursed:boolean; equipmentProperties?:EquipmentProperties; }
@@ -31,7 +34,7 @@ export interface ArenaGearOptions { toHit:number; toDamage:number; toAC:number; 
 interface ItemSnapshot extends ItemOptions { name:string; type:ItemType; quantity:number; knowledge:"known"|"tried"|"unknown"; }
 const itemSnapshot=(item:Item, knowledge:ItemIdentification):ItemSnapshot=>({
     name:item.name,type:item.type,quantity:item.quantity,knowledge:knowledge.isKnown(item)?"known":knowledge.wasTried(item)?"tried":"unknown",
-    effect:item.effect,baseValue:item.baseValue,damage:item.damage?{...item.damage}:undefined,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot,
+    ...(item.fuel!==undefined?{fuel:item.fuel}:{}),effect:item.effect,baseValue:item.baseValue,damage:item.damage?{...item.damage}:undefined,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot,
     ...(item.additionalDamage?{additionalDamage:item.additionalDamage}:{}),visualId:item.visualId,toHit:item.toHit,attackIntervalMs:item.attackIntervalMs,originalKindId:item.originalKindId,originalBaseToHit:item.originalBaseToHit,
     originalBaseToDamage:item.originalBaseToDamage,originalBaseDefense:item.originalBaseDefense,originalArtifact:item.originalArtifact,
     ...(item.type===ItemType.Consumable?{}:{equipmentKnown:item.equipmentKnown,cursed:item.cursed,equipmentSensed:item.equipmentSensed,originalMagicBaseValue:item.originalMagicBaseValue,equipmentProperties:item.equipmentProperties})

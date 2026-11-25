@@ -66,6 +66,7 @@ export function cloneStockItem(item: Item): Item {
         defense: item.defense,
         strength: item.strength,
         equipmentSlot: item.equipmentSlot,
+        fuel: item.fuel,
         additionalDamage: item.additionalDamage,
         visualId: item.visualId,
         toHit: item.toHit,

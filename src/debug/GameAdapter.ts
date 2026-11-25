@@ -16,6 +16,8 @@ type GameInternals = {
     input: { clear(): void };
     updateHud(): void;
     visibilitySystem: { update(player: Player): void };
+    dungeonRenderer?: { updateVisibility(): void };
+    refreshLightVisibility?(): void;
     updateMonsterVisibility(): void;
     depth: number;
     levelSeed: number | null;
@@ -107,8 +109,12 @@ export class GameAdapter {
     private refreshStatusTesting(wasBlind: boolean): void {
         // A debug action happens outside the game tick, so refresh visibility on a blindness transition here.
         if (wasBlind !== this.internals.player.isBlind) {
-            this.internals.visibilitySystem.update(this.internals.player);
-            this.internals.updateMonsterVisibility();
+            if (this.internals.refreshLightVisibility) this.internals.refreshLightVisibility();
+            else {
+                this.internals.visibilitySystem.update(this.internals.player);
+                this.internals.dungeonRenderer?.updateVisibility();
+                this.internals.updateMonsterVisibility();
+            }
         }
         this.internals.updateHud();
     }

@@ -18,6 +18,7 @@
     "simulate:survival": "node scripts/simulate-survival.cjs",
     "simulate:arena": "node scripts/simulate-arena.cjs",
     "validate:arena-simulation": "node scripts/validate-arena-simulation.cjs",
+    "validate:lighting": "node scripts/validate-lighting.cjs",
     "validate:jewellery": "node scripts/validate-jewellery.cjs",
     "validate:player-hud": "node scripts/validate-player-hud.cjs",
     "validate:playtest-refinements": "node scripts/validate-playtest-refinements.cjs",

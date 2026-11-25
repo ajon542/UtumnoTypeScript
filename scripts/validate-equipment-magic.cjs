@@ -33,7 +33,7 @@ const cloned=cloneStockItem(bad);assert.equal(cloned.cursed,true);assert.equal(c
 assert.deepEqual(knowledge.senseEquipment([bad],[armor],10,true,()=>0),[]);
 assert.deepEqual(knowledge.senseEquipment([bad],[armor],10,false,seq(0,.9)),[bad,armor]);assert(!knowledge.isKnown(bad));assert(bad.equipmentLabel.includes('{cursed}'));assert.equal(shopSellOffer(bad,knowledge),0);
 const loot=new LootSystem();let seed=71, rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};let gear=0,curses=0;
-for(let i=0;i<4000;i++){const x=loot.generateOriginalAllocatedItem(20,rng);if(x&&x.type!==ItemType.Consumable){assert(!x.equipmentKnown);gear++;if(x.cursed)curses++;}}
+for(let i=0;i<4000;i++){const x=loot.generateOriginalAllocatedItem(20,rng);if(x&&x.type!==ItemType.Consumable&&x.equipmentSlot!==EquipmentSlot.Light){assert(!x.equipmentKnown);gear++;if(x.cursed)curses++;}}
 assert(gear>0&&curses>0);
 console.log('PASS all five magic powers, negative enchantments, production loot, per-instance knowledge, sensing, masked comparison and offers');
 const r=createRuntime(42);let arena;

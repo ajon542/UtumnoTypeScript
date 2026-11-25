@@ -27,7 +27,7 @@ export interface ExportedMonster extends ExportedPosition {
 export interface ExportedItem {
     name: string; type: number; originalKindId: number | null; baseValue: number | null;
     damage: { count: number; sides: number; bonus: number } | null;
-    defense: number; toHit: number; equipmentSlot: string | null; effect: number | null; strength: number;
+    defense: number; toHit: number; equipmentSlot: string | null; effect: number | null; strength: number; fuel?: number;
 }
 export interface ExportedGroundItem extends ExportedPosition { gold: number; items: ExportedItem[]; }
 export interface ExportedTrap extends ExportedPosition { known: boolean; }
@@ -92,6 +92,7 @@ export function exportItem(item: Item): ExportedItem {
         toHit: item.toHit,
         equipmentSlot: item.equipmentSlot ?? null,
         effect: item.effect ?? null,
+        ...(item.fuel!==undefined?{fuel:item.fuel}:{}),
         strength: item.strength
     };
 }

@@ -43,11 +43,11 @@ describe('M2.39.38 original-mode shop stock', () => {
 
     test('general store stocks starter equipment and consumables', () => {
         const stock = inventory(TownShopType.GeneralStore);
-        expect(stock).toHaveLength(5);
+        expect(stock).toHaveLength(11);
         expect(stock.filter(i => i.type === ItemType.Consumable).map(i => i.effect)).toEqual([
-            ConsumableEffect.Heal, ConsumableEffect.TownPortal
+            ConsumableEffect.Heal, ConsumableEffect.TownPortal, ConsumableEffect.RefuelLight, ConsumableEffect.RefuelLight, ConsumableEffect.RefuelLight
         ]);
-        expect(stock.filter(i => i.type === ItemType.Armor)).toHaveLength(2);
+        expect(stock.filter(i => i.type === ItemType.Armor)).toHaveLength(5);
         expect(stock.filter(i => i.type === ItemType.Weapon)).toHaveLength(1);
     });
 

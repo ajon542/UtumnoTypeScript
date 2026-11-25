@@ -1,3 +1,4 @@
+import { createOriginalLight } from "../data/OriginalLight";
 import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
 import { ORIGINAL_MONSTER_BY_ID } from "../data/OriginalMonsterCatalog";
 import { createOriginalConsumable } from "../data/OriginalConsumables";
@@ -31,7 +32,7 @@ export class LootSystem {
         if(armor)return createMysteryOriginalArmor(armor,depth,rng,quality);
         const jewellery=ORIGINAL_JEWELLERY_KINDS.find(k=>k.id===kind.id);
         if(jewellery)return createOriginalJewellery(jewellery,depth,rng,false,quality);
-        return createOriginalConsumable(kind);
+        return createOriginalLight(kind.id) ?? createOriginalConsumable(kind);
     }
 
     public generateLoot(depth: number, monsterType: MonsterType): LootDrop {

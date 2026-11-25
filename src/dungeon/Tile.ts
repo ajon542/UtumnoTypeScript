@@ -14,6 +14,7 @@ export enum VisibilityState {
 export class Tile {
     public visibility = VisibilityState.Unexplored;
     public magicallyDarkened = false;
+    public permanentlyLit = false;
 
     constructor(
         public readonly x: number,

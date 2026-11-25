@@ -86,7 +86,8 @@ describe("M2.39.41b original shallow monster spells and timed statuses", () => {
         expect(tryOriginalMonsterSpell(mage, player, level, [mage], sequence(0, 0.3, 0))).toBe(true);
         expect(player.blindnessRemainingMs).toBe(12 * ORIGINAL_ENERGY_STEP_MS * 10);
         sight.update(player);
-        expect(level.getTile(8, 7)?.visibility).not.toBe(2); // not Visible
+        expect(level.getTile(8, 7)?.visibility).toBe(2); // adjacent tile remains visible
+        expect(level.getTile(9, 7)?.visibility).not.toBe(2);
         player.updateMonsterStatuses(player.blindnessRemainingMs);
         expect(player.isBlind).toBe(false);
         sight.update(player);

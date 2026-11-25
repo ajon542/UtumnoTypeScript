@@ -1,3 +1,4 @@
+import { createOriginalLight } from "../data/OriginalLight";
 import { createOriginalConsumable, originalConsumableKind } from "../data/OriginalConsumables";
 import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createBaseOriginalWeapon, createBaseOriginalArmor } from "../data/OriginalEquipment";
 import { EquipmentSlot } from "../items/EquipmentSlot";
@@ -119,7 +120,8 @@ export function generateShopInventory(definition: ShopDefinition): Item[] {
                 return [
                     originalWeaponStock(basic), ...basics,
                     createConsumableItem(findConsumableDefinition("Health Potion")),
-                    createConsumableItem(findConsumableDefinition("Town Portal Scroll"))
+                    createConsumableItem(findConsumableDefinition("Town Portal Scroll")),
+                    ...[346,346,347,348,348,348].map(id=>createOriginalLight(id)!)
                 ];
             }
     }

@@ -26,7 +26,7 @@ export class GroundItemSystem {
         return this.groundItems;
     }
 
-    public updateVisibility(level: DungeonLevel): void { this.renderers.updateVisibility(level); }
+    public updateVisibility(level: DungeonLevel, blind = false): void { this.renderers.updateVisibility(level,blind); }
 
     public clear(): void {
         this.groundItems = [];

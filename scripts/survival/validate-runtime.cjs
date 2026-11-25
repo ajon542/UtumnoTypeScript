@@ -13,7 +13,7 @@ function scenario() {
         assert.equal(initial.gold, 100);
         assert.equal(initial.hp, 19);
         assert.equal(initial.weapon, null);
-        assert.equal(initial.inventory.length, 5);
+        assert.equal(initial.inventory.length, 8);
         assert(initial.tiles.some(row => row.includes('?')));
         const player = r.game.player;
         r.tap('i');
@@ -21,7 +21,7 @@ function scenario() {
         r.tap('1'); r.tap('1'); r.tap('1');
         assert.equal(r.observe().weapon, 'Broadsword');
         assert.equal(r.observe().armour, 'Chain Mail');
-        assert.equal(Object.values(player.equippedArmorSlots).length, 2);
+        assert.equal(Object.values(player.equippedArmorSlots).length, 3);
         r.tick(60);
         assert.equal(r.observe().hp, initial.hp);
         r.tap('i');
