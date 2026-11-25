@@ -18,6 +18,7 @@
     "simulate:survival": "node scripts/simulate-survival.cjs",
     "simulate:arena": "node scripts/simulate-arena.cjs",
     "validate:arena-simulation": "node scripts/validate-arena-simulation.cjs",
+    "validate:weapon-properties": "node scripts/validate-weapon-properties.cjs",
     "validate:equipment-properties": "node scripts/validate-equipment-properties.cjs",
     "validate:equipment-magic": "node scripts/validate-equipment-magic.cjs",
     "validate:equipment-catalog": "node scripts/validate-equipment-catalog.cjs",

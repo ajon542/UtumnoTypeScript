@@ -1,4 +1,4 @@
-import { EQUIPMENT_FLAGS, EQUIPMENT_STATS, equipmentPropertyLabels, type EquipmentFlag } from "../items/EquipmentProperties";
+import { EQUIPMENT_FLAGS, EQUIPMENT_STATS, isWeaponDamageFlag, WEAPON_DAMAGE_FLAGS, equipmentPropertyLabels, type EquipmentFlag } from "../items/EquipmentProperties";
 import { ARENA_ITEMS, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
 import { EquipmentSlot } from "../items/EquipmentSlot";
 import { ItemType, type Item } from "../items/Item";
@@ -93,6 +93,8 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         ["Special abilities",[["FREE_ACT","Free Action"],["SEE_INVIS","See Invisible"],["FEATHER","Feather Fall"]]],
         ["Attribute sustains",[["SUST_STR","Sustain Strength"],["SUST_DEX","Sustain Dexterity"],["SUST_CON","Sustain Constitution"],["SUST_INT","Sustain Intelligence"],["SUST_WIS","Sustain Wisdom"],["SUST_CHR","Sustain Charisma"]]]
     ];
+    flagGroups.push(["Weapon brands (weapons only)", Object.entries(WEAPON_DAMAGE_FLAGS).filter(([f])=>f.startsWith("BRAND_")).map(([f,label])=>[f as EquipmentFlag,label])]);
+    flagGroups.push(["Weapon slays (weapons only)", Object.entries(WEAPON_DAMAGE_FLAGS).filter(([f])=>!f.startsWith("BRAND_")).map(([f,label])=>[f as EquipmentFlag,label])]);
     const flagFields=new Map<EquipmentFlag,HTMLInputElement>();
     for(const [title,flags] of flagGroups){const section=group(title);for(const [flag,label] of flags)flagFields.set(flag,check(section,label));}
     type Worn=NonNullable<ArenaProfile["weapon"]>;
@@ -162,6 +164,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         applyEdit.style.display=cancelEdit.style.display=editing?"":"none";
         applyEdit.disabled=cancelEdit.disabled=resetModifiers.disabled=!active;
         damage.disabled=!!editing&&!editing.item.damage;ac.disabled=!!editing&&editing.item.type!==ItemType.Armor;
+        for(const [flag,control] of flagFields) if(isWeaponDamageFlag(flag)) control.disabled=!!editing&&editing.item.type!==ItemType.Weapon;
         search.placeholder = category === "All" ? "Search all items…" : `Search ${category.toLowerCase()}…`;
         results.replaceChildren();
         if (!matching.length) results.textContent = "No matching items. Try All or change your search.";
@@ -181,6 +184,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
                 try {
                     if(editing)return;
                     const draft=gear?readFields():undefined;
+                    if(entry.item.type===ItemType.Armor&&draft?.equipmentProperties?.flags?.some(isWeaponDamageFlag))throw new Error("Clear weapon brands/slays before granting armour.");
                     const config=draft&&(draft.toHit!==0||draft.toDamage!==0||draft.toAC!==0||!draft.known||draft.cursed||draft.equipmentProperties)?draft:undefined;
                     actions.give(entry.id, amount, gear && equip.checked,config);
                     feedback.textContent = gear && equip.checked ? `Equipped ${entry.item.name}.` : `Added ${amount} × ${entry.item.name}.`;

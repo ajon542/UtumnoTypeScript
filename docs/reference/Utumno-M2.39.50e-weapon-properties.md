@@ -1,0 +1,11 @@
+# M2.39.50e — Weapon brands and slays
+
+Reference: AngbandPlus revision 6f7afcf, `src/cmd1.cpp`, `tot_dam_aux` and `py_attack`/`critical_norm`; base properties from `dat/k_info.txt`.
+
+The attacking weapon's five elemental brands and nine slays are applied to its rolled dice. Slay Animal/Evil use 2x, Slay Orc/Troll/Giant/Demon/Undead/Dragon use 3x, Kill Dragon uses 5x. Brands use 3x unless the race has the corresponding `IM_*` flag; fire/cold use 5x against `HURT_FIRE`/`HURT_COLD` (the vulnerability check is independent of immunity, matching the original). The highest applicable multiplier wins, never a product or sum. Immunity to a brand does not negate physical weapon damage. Brands do not add separate elemental attacks or status effects.
+
+Order: hit test -> roll dice -> multiply -> critical -> flat weapon/player bonuses -> clamp nonnegative -> target HP loss. No added random draws. Full source race flags are consulted by original race ID, not by names or partial early-runtime flags. Unarmed attacks have no brand/slay multiplier. Non-weapon equipment cannot carry these offensive flags in the current implementation.
+
+The Mace of Disruption (kind 57) has inherent Slay Undead in both ordinary and mystery factories. Other brands/slays can be added or edited in F9 Arena via the grouped weapon controls; they survive scenario round-trips and are displayed for identified equipment. Unknown equipment remains hidden in ordinary item/character descriptions. Reference DPS/damage comparisons remain target-neutral and exclude slays/brands. Original monster lore discovery, property-based pricing, ranged weapon/ammo mechanics and random ego generation remain deferred. Old exported item snapshots retain their historical properties.
+
+Arena player-hit events include `damageBreakdown`: `baseRoll`, `multiplier`, `applied`, `immune`, `multipliedRoll`, `criticalTier`, `afterCritical`, `weaponBonus`, `playerBonus`, `finalDamage`. `hpLost` remains actual HP removed, excluding overkill; `finalDamage` is the damage before the target's HP clamp. `applied` lists applicable flags rather than cumulative bonuses. See `npm run validate:weapon-properties` for deterministic checks and 80 real headless fights. The test character and 20 seeds per variant are a controlled demonstration, not a balance target.

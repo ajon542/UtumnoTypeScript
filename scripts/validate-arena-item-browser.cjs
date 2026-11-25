@@ -45,6 +45,12 @@ editWeapon().click();named('To-hit').value='51';btn('Apply changes').click();ass
 profile.weapon.toHit=7;refresh(true);assert(feedback.textContent.includes('previous edit discarded'));btn('Apply changes').click();assert.equal(edits.length,1);
 editWeapon().click();refresh(false);btn('Apply changes').click();assert.equal(edits.length,1);refresh(true);assert.equal(named('Strength').value,'0');
 console.log('PASS grouped checkbox labels, load current modifiers, in-place edit request, reset/cancel, invalid drafts, stale selection and inactive guard');
+// Offensive properties are grouped separately and loaded by the same editor.
+editWeapon().click();assert(panel.all().some(x=>x.tag==='fieldset'&&x.textContent.includes('Weapon brands')));assert(!named('Fire brand').checked);
+named('Fire brand').checked=true;named('Slay Orc').checked=true;btn('Apply changes').click();assert(edits.at(-1).gear.equipmentProperties.flags.includes('BRAND_FIRE'));assert(edits.at(-1).gear.equipmentProperties.flags.includes('SLAY_ORC'));
+editWeapon().click();assert(named('Fire brand').checked);assert(named('Slay Orc').checked);btn('Cancel edit').click();
+const editArmor=panel.all().find(x=>x.tag==='button'&&x.attrs['aria-label']?.startsWith('Edit Cloaks:'));assert(editArmor);editArmor.click();assert(named('Fire brand').disabled);assert(named('Slay Orc').disabled);btn('Cancel edit').click();
+console.log('PASS weapon brand/slay groups, editor persistence and armour restriction');
 // The three arena-only sections must be collapsed and inert outside the arena.
 Element.prototype.insertBefore=function(child,before){const i=this.children.indexOf(before);assert(i>=0);this.children.splice(i,0,child);};
 const originalAppend=Element.prototype.append;

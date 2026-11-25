@@ -1,7 +1,7 @@
 import type { CombatObserver } from "./CombatTelemetry";
 import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
-import { CombatSystem } from "./CombatSystem";
+import { CombatSystem, type MeleeDamageBreakdown } from "./CombatSystem";
 import { originalMonsterDetected } from "./OriginalMonsterVisibility";
 import { GroundItemSystem } from "./GroundItemSystem";
 import { meleeAttackQuality, playerHitChance, warriorStatToHitBonus } from "./OriginalCombatRules";
@@ -37,9 +37,10 @@ export class PlayerCombatSystem {
             return false;
         }
         const healthBefore = monster.health;
-        const hit = this.combatSystem.attack(player, monster);
+        let breakdown: MeleeDamageBreakdown | undefined;
+        const hit = this.combatSystem.attack(player, monster, this.observer ? detail => { breakdown=detail; } : undefined);
         const damage = healthBefore - monster.health;
-        this.observer?.({kind:hit?"player-hit":"player-miss", monster:monster.type, weapon:player.equippedWeapon?.name??"Unarmed", hpLost:damage, before:healthBefore, after:monster.health, cooldownMs:this.attackCooldown});
+        this.observer?.({kind:hit?"player-hit":"player-miss", monster:monster.type, weapon:player.equippedWeapon?.name??"Unarmed", hpLost:damage, before:healthBefore, after:monster.health, cooldownMs:this.attackCooldown, ...(breakdown?{damageBreakdown:breakdown}:{})});
         // Diagnostic only: do not alter or add any RNG calls to original melee.
         const accuracy = (() => {
             const armorToHit = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);

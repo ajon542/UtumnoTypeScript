@@ -1,6 +1,6 @@
 import { Application, Container, Graphics, Text, type Ticker } from "pixi.js";
 import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot } from "../items/EquipmentSlot";
-import { normalizeEquipmentProperties } from "../items/EquipmentProperties";
+import { assertWeaponDamageProperties, normalizeEquipmentProperties } from "../items/EquipmentProperties";
 import { ARENA_ITEMS, exportArenaProfile, applyArenaProfile, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
 import { CombatTelemetry } from "../systems/CombatTelemetry";
 import { statIndex } from "../systems/WarriorStartingAttributes";
@@ -256,6 +256,7 @@ export class Game {
             if(gear){
                 if([gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
                 const extra=normalizeEquipmentProperties(gear.equipmentProperties);
+                assertWeaponDamageProperties(extra,item.type===ItemType.Weapon&&!!item.damage);
                 item.equipmentProperties=normalizeEquipmentProperties({flags:[...(item.equipmentProperties?.flags??[]),...(extra?.flags??[])],statBonuses:{...item.equipmentProperties?.statBonuses,...extra?.statBonuses}});
                 item.toHit+=gear.toHit;
                 if(item.damage)item.damage={...item.damage,bonus:item.damage.bonus+gear.toDamage};
@@ -278,6 +279,7 @@ export class Game {
         if(!gear||[gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
         if((!item.damage&&gear.toDamage!==0)||(item.type!==ItemType.Armor&&gear.toAC!==0))throw new Error("Modifier does not apply to this item.");
         const properties=normalizeEquipmentProperties(gear.equipmentProperties);
+        assertWeaponDamageProperties(properties,item.type===ItemType.Weapon&&!!item.damage);
         const before=this.exportArenaPlayer();
         item.originalMagicBaseValue ??= item.baseValue??item.value;
         item.toHit=gear.toHit;

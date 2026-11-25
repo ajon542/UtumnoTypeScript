@@ -1,4 +1,4 @@
-import { normalizeEquipmentProperties, type EquipmentProperties } from "./EquipmentProperties";
+import { assertWeaponDamageProperties, normalizeEquipmentProperties, type EquipmentProperties } from "./EquipmentProperties";
 import { calculateItemValue, calculateSellValue } from "./ItemValuation";
 
 import { EquipmentSlot } from "./EquipmentSlot";
@@ -82,6 +82,7 @@ export class Item {
         this.type = type;
         const properties = normalizeEquipmentProperties(options.equipmentProperties);
         if (properties && type === ItemType.Consumable) throw new Error("Consumables cannot grant equipment properties.");
+        assertWeaponDamageProperties(properties, type === ItemType.Weapon && !!options.damage);
         this.equipmentProperties = properties;
         this.effect = options.effect;
         this.baseValue = options.baseValue;

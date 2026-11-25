@@ -7,8 +7,21 @@ export const EQUIPMENT_DEFENSE_FLAGS = {
     FREE_ACT: "freeAction", SEE_INVIS: "seeInvisible", FEATHER: "featherFall",
     SUST_STR: "strengthSustain", SUST_DEX: "dexteritySustain", SUST_CON: "constitutionSustain",
 } as const;
-export const EQUIPMENT_FLAGS = [...Object.keys(EQUIPMENT_DEFENSE_FLAGS), "SUST_INT", "SUST_WIS", "SUST_CHR"] as readonly EquipmentFlag[];
-export type EquipmentFlag = keyof typeof EQUIPMENT_DEFENSE_FLAGS | "SUST_INT" | "SUST_WIS" | "SUST_CHR";
+/** Source TR1 offensive flags. Applied only to the attacking weapon. */
+export const WEAPON_DAMAGE_FLAGS = {
+    BRAND_ACID: "Acid brand", BRAND_ELEC: "Electricity brand", BRAND_FIRE: "Fire brand", BRAND_COLD: "Cold brand", BRAND_POIS: "Poison brand",
+    SLAY_ANIMAL: "Slay Animal", SLAY_EVIL: "Slay Evil", SLAY_ORC: "Slay Orc", SLAY_TROLL: "Slay Troll", SLAY_GIANT: "Slay Giant",
+    SLAY_DEMON: "Slay Demon", SLAY_UNDEAD: "Slay Undead", SLAY_DRAGON: "Slay Dragon", KILL_DRAGON: "Kill Dragon",
+} as const;
+export type WeaponDamageFlag = keyof typeof WEAPON_DAMAGE_FLAGS;
+export function isWeaponDamageFlag(flag: EquipmentFlag): flag is WeaponDamageFlag {
+    return Object.prototype.hasOwnProperty.call(WEAPON_DAMAGE_FLAGS, flag);
+}
+export const EQUIPMENT_FLAGS = [...Object.keys(EQUIPMENT_DEFENSE_FLAGS), "SUST_INT", "SUST_WIS", "SUST_CHR", ...Object.keys(WEAPON_DAMAGE_FLAGS)] as readonly EquipmentFlag[];
+export type EquipmentFlag = keyof typeof EQUIPMENT_DEFENSE_FLAGS | "SUST_INT" | "SUST_WIS" | "SUST_CHR" | WeaponDamageFlag;
+export function assertWeaponDamageProperties(p: EquipmentProperties | undefined, isWeapon: boolean): void {
+    if (!isWeapon && p?.flags?.some(isWeaponDamageFlag)) throw new Error("Weapon brands and slays can only be applied to weapons.");
+}
 export const EQUIPMENT_STATS = ["str", "dex", "con", "int", "wis", "chr"] as const;
 export type EquipmentStat = typeof EQUIPMENT_STATS[number];
 export interface EquipmentProperties {
@@ -30,7 +43,7 @@ export function normalizeEquipmentProperties(raw: unknown): EquipmentProperties 
     return Object.freeze({flags:Object.freeze(flags),statBonuses:Object.freeze(statBonuses)});
 }
 export function equipmentPropertyLabels(p?: EquipmentProperties): string[] {
-    const names: string[] = (p?.flags??[]).map(f=>f.replace(/^RES_/,"Resist ").replace(/^IM_/,"Immune ").replace(/^SUST_/,"Sustain ").replace("FREE_ACT","Free Action").replace("SEE_INVIS","See Invisible").replace("FEATHER","Feather Fall"));
+    const names: string[] = (p?.flags??[]).map(f=>isWeaponDamageFlag(f)?WEAPON_DAMAGE_FLAGS[f]:f.replace(/^RES_/,"Resist ").replace(/^IM_/,"Immune ").replace(/^SUST_/,"Sustain ").replace("FREE_ACT","Free Action").replace("SEE_INVIS","See Invisible").replace("FEATHER","Feather Fall"));
     for (const k of EQUIPMENT_STATS) { const v=p?.statBonuses?.[k]??0; if(v)names.push(`${k.toUpperCase()} ${v>0?"+":""}${v}`); }
     return names;
 }
