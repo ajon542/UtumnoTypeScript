@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { createRuntime, modules } = require('./headless-runtime.cjs');
 const { createCautiousPolicy } = require('./cautious-policy.cjs');
 const { createResourcePolicy } = require('./resource-policy.cjs');
+const { createTacticalPolicy, createTacticalMovement } = require('./tactical-policy.cjs');
 // Fixtures may inspect internal state; the bot itself never receives it.
 function scenario() {
     const r = createRuntime(42);
@@ -177,6 +178,29 @@ function resourceScenario() {
         }finally{r.dispose();}
     }
 }
+// A deterministic decision fixture: a wounded opponent can be finished;
+// failed retreat is recognised from damage and distance, without race stats.
+function tacticalScenario(){
+    const T=modules.ItemType,E=modules.ConsumableEffect;
+    const state={depth:1,seed:42,frames:0,x:3,y:3,hp:20,maxHp:20,
+        tiles:['#######','#.....#','#.....#','#.....#','#.....#','#.....#','#######'],
+        monsters:[],chests:[],loot:[],inventory:[],poisonMs:0,
+        equipment:{weapon:{averageDamage:5,blowsPerRound:2},armour:{}},buffs:{}};
+    const mystery={index:0,type:T.Consumable,name:'Pink Potion',quantity:1,known:false};
+    assert.notEqual(createTacticalPolicy()({...state,inventory:[mystery]}).reason,'experiment');
+    const resource=createTacticalPolicy();
+    assert.equal(resource({...state,hp:15,inventory:[mystery]}).reason,'experiment');
+    assert.notEqual(resource({...state,hp:15,frames:100,inventory:[{...mystery,name:'Blue Potion'}]}).reason,'experiment');
+    const enemy={x:4,y:3,name:'Fixture',hp:5,maxHp:24};
+    assert.equal(createTacticalMovement()({...state,hp:9,monsters:[enemy]}).reason,'tactical finish or stand ground');
+    const movement=createTacticalMovement();
+    assert.equal(movement({...state,hp:10,monsters:[{...enemy,hp:24}]}).reason,'retreat');
+    assert.equal(movement({...state,hp:8,frames:20,monsters:[{...enemy,hp:24}]}).reason,'retreat');
+    assert.equal(movement({...state,hp:6,frames:40,monsters:[{...enemy,hp:24}]}).reason,'tactical finish or stand ground');
+    const emergency=createTacticalMovement();
+    emergency({...state,monsters:[enemy]});
+    assert.equal(emergency({...state,hp:12,frames:20,monsters:[enemy],inventory:[{index:0,known:true,effect:E.Teleport}]}).reason,'tactical emergency escape');
+}
 const log=console.log, info=console.info, debug=console.debug;
 let result;
 try {
@@ -196,6 +220,7 @@ try {
     assert.throws(()=>createRuntime(42,{depth:0}),/Depth/);
     cautiousScenario();
     resourceScenario();
+    tacticalScenario();
     result={depth:first.depth, frames:first.frames, hp:first.hp, gold:first.gold, weapon:first.weapon};
 } finally { console.log=log; console.info=info; console.debug=debug; }
 console.log('PASS real Game constructor, starting equipment and gold');
@@ -207,4 +232,5 @@ console.log('PASS fixed dungeon seeds and depths match full JSON export, indepen
 console.log('PASS boundary dungeon seeds and invalid scenario rejection');
 console.log('PASS cautious policy, unknown item masking and real paginated healing action');
 console.log('PASS resource policy, equipment comparisons, mystery masking and paginated Identify selection');
+console.log('PASS tactical policy, observed retreat failure, wounded target, emergency escape and experiment cooldown');
 console.log(JSON.stringify(result));

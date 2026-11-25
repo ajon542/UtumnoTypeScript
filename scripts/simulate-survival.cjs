@@ -6,6 +6,7 @@ const {createRuntime,FRAME_MS,modules}=require('./survival/headless-runtime.cjs'
 const {createBasicPolicy}=require('./survival/basic-policy.cjs');
 const {createCautiousPolicy}=require('./survival/cautious-policy.cjs');
 const {createResourcePolicy}=require('./survival/resource-policy.cjs');
+const {createTacticalPolicy}=require('./survival/tactical-policy.cjs');
 const args=process.argv.slice(2);
 const options={seed:12345,runs:3,'max-frames':3600,out:'simulation-results/survival-prototype.json',
     'dungeon-seed':undefined,depth:1,benchmark:false,policy:'basic'};
@@ -21,7 +22,7 @@ for(let i=0;i<args.length;i++){
     if(!['out','policy'].includes(name)&&!/^\d+$/.test(value)) throw new Error(`Invalid integer for ${token}: ${value}`);
     options[name]=['out','policy'].includes(name)?value:Number(value);
 }
-if(!['basic','cautious','resource'].includes(options.policy)) throw new Error('Unknown policy: '+options.policy);
+if(!['basic','cautious','resource','tactical'].includes(options.policy)) throw new Error('Unknown policy: '+options.policy);
 if(options.benchmark){
     if(specified.has('dungeon-seed')||specified.has('depth')) throw new Error('--benchmark selects its own dungeon seeds and depths');
     if(!specified.has('runs')) options.runs=1;
@@ -68,8 +69,8 @@ function simulate(seed,scenario){
             if(r.observe().inventory.length>=beforeCount) throw new Error('Starting equipment action did not equip an item');
         }
         r.tap('i');
-        const resource=options.policy==='resource';
-        const policy=resource?createResourcePolicy():options.policy==='cautious'?createCautiousPolicy():createBasicPolicy();
+        const resource=['resource','tactical'].includes(options.policy);
+        const policy=options.policy==='tactical'?createTacticalPolicy():resource?createResourcePolicy():options.policy==='cautious'?createCautiousPolicy():createBasicPolicy();
         let moves=0, decisions=0;
         const maxFrames=options['max-frames'];
         while(true){
@@ -101,8 +102,8 @@ for(const scenario of scenarios){
         console.log(`Run ${results.length}/${scenarios.length*options.runs} | scenario=${r.scenario} | seed=${r.runSeed} | dungeon=${r.dungeonSeed} depth=${r.startDepth} | ${r.stop} | HP ${r.final.hp}/${r.final.maxHp} | kills=${r.kills} | moves=${r.moves} | gold=${r.final.gold}`);
     }
 }
-const output={version:'survival-prototype-v2',policy:options.policy==='resource'?'resource-aware single-floor exploration':options.policy==='basic'?'basic single-floor exploration':'cautious single-floor exploration',
-    limitations:[options.policy==='resource'?'Visible loot, equipment comparisons, known consumables and bounded mystery experiments; no shopping or deliberate descent.':options.policy==='basic'?'No shopping, consumable use after initial equipment, gear upgrades or deliberate descent.':'Known healing, poison, fear and escape consumables only; no shopping, gear upgrades or deliberate descent.','Fixed 60 Hz clock; no human timing variation.','Stops on any level transition; deeper starting scenarios use the original level-1 character.','Gameplay seed also controls character setup; different actions may consume different random draws.','Basic policy has no random choices. Only the initial dungeon is explicitly seeded.'],
+const output={version:'survival-prototype-v2',policy:options.policy==='tactical'?'tactical single-floor exploration':options.policy==='resource'?'resource-aware single-floor exploration':options.policy==='basic'?'basic single-floor exploration':'cautious single-floor exploration',
+    limitations:[options.policy==='tactical'?'Visible threat estimates, observed damage, bounded retreats and mystery experiments; no shopping or deliberate descent.':options.policy==='resource'?'Visible loot, equipment comparisons, known consumables and bounded mystery experiments; no shopping or deliberate descent.':options.policy==='basic'?'No shopping, consumable use after initial equipment, gear upgrades or deliberate descent.':'Known healing, poison, fear and escape consumables only; no shopping, gear upgrades or deliberate descent.','Fixed 60 Hz clock; no human timing variation.','Stops on any level transition; deeper starting scenarios use the original level-1 character.','Gameplay seed also controls character setup; different actions may consume different random draws.','Basic policy has no random choices. Only the initial dungeon is explicitly seeded.'],
     options:{seed:options.seed,runs:options.runs,maxFrames:options['max-frames'],benchmark:options.benchmark,
         scenarios:scenarios.map(s=>({...s,dungeonSeed:s.dungeonSeed??null}))},results};
 fs.mkdirSync(path.dirname(path.resolve(options.out)),{recursive:true});
