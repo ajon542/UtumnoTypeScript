@@ -1,6 +1,8 @@
 import { ORIGINAL_OBJECT_KINDS, selectOriginalObjectKind } from '../src/data/OriginalObjectAllocation';
 import { ORIGINAL_ARMOR_KINDS, ORIGINAL_WEAPON_KINDS } from '../src/data/OriginalEquipment';
 import { ORIGINAL_CONSUMABLE_KINDS } from '../src/data/OriginalConsumables';
+import { ORIGINAL_JEWELLERY_KINDS } from '../src/data/OriginalJewellery';
+import { ORIGINAL_LIGHT_KINDS, OIL_KIND_ID } from '../src/data/OriginalLight';
 import { LootSystem } from '../src/systems/LootSystem';
 import { GroundItemSystem } from '../src/systems/GroundItemSystem';
 import { DungeonLevel } from '../src/dungeon/DungeonLevel';
@@ -53,7 +55,10 @@ test('unsupported kinds are not replaced with manufactured weapons and armour', 
     const supportedIds = new Set([
         ...ORIGINAL_WEAPON_KINDS.map(k => k.sourceId),
         ...ORIGINAL_ARMOR_KINDS.map(k => k.sourceId),
-        ...ORIGINAL_CONSUMABLE_KINDS.map(k => k.id)
+        ...ORIGINAL_CONSUMABLE_KINDS.map(k => k.id),
+        ...ORIGINAL_JEWELLERY_KINDS.map(k => k.id),
+        ...ORIGINAL_LIGHT_KINDS.map(k => k.id),
+        OIL_KIND_ID
     ]);
     const rng = seeded(513);
     let supported = 0, unsupported = 0;

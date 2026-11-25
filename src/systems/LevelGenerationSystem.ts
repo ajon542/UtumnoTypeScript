@@ -1,4 +1,4 @@
-import { canWalkAt } from "./StairCollision";
+import { originalStairArrival } from "../dungeon/OriginalStairPlacement";
 import { OriginalDungeonLayout, ORIGINAL_DUNGEON_WIDTH, ORIGINAL_DUNGEON_HEIGHT } from "../dungeon/OriginalDungeonLayout";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
@@ -18,41 +18,16 @@ export class LevelGenerationSystem {
         const level = depth === 0
             ? this.townGenerator.generate()
             : this.originalLayout.generate(ORIGINAL_DUNGEON_WIDTH, ORIGINAL_DUNGEON_HEIGHT, depth);
-        const spawnRoom = enteringFrom === "up"
-            ? level.rooms[0]
-            : level.rooms[level.rooms.length - 1];
-        if (!spawnRoom) {
-            throw new Error("Dungeon generation produced no rooms.");
-        }
-        const player = existingPlayer ?? createStartingPlayer(spawnRoom.centerX, spawnRoom.centerY);
+        const arrival = depth > 0 ? originalStairArrival(level, enteringFrom) : { x: 20, y: 19 };
+        const player = existingPlayer ?? createStartingPlayer(arrival.x, arrival.y);
         if (depth === 0 && enteringFrom === "down") {
             const stairs = level.tiles.flat().find(tile => tile.type === TileType.StairsDown);
-            if (!stairs) {
-                throw new Error("Town generation produced no dungeon entrance.");
-            }
+            if (!stairs) throw new Error("Town generation produced no dungeon entrance.");
             player.x = stairs.x;
             player.y = stairs.y;
         } else {
-            player.x = depth === 0 ? 20 : spawnRoom.centerX;
-            player.y = depth === 0 ? 19 : spawnRoom.centerY;
-        }
-        // Spawn outside the visible stairwell, within E interaction range.
-        if (depth > 0) {
-            const stair = level.getTile(player.x, player.y);
-            if (stair?.type === TileType.StairsUp || stair?.type === TileType.StairsDown) {
-                const y = player.y - 2;
-                if (canWalkAt(level, player.x, y)) {
-                    player.y = y;
-                } else {
-                    // Keep entry valid for unusual room layouts.
-                    const candidates = [
-                        [player.x - 2, player.y], [player.x + 2, player.y],
-                        [player.x, player.y + 2], [player.x, player.y - 3]
-                    ];
-                    const candidate = candidates.find(([x, y]) => canWalkAt(level, x, y));
-                    if (candidate) { player.x = candidate[0]; player.y = candidate[1]; }
-                }
-            }
+            player.x = arrival.x;
+            player.y = arrival.y;
         }
         return { level, player };
     }

@@ -30,11 +30,7 @@ function createBasicPolicy() {
         const loot = new Set(o.loot.map(i=>key(i.x,i.y)));
         function traversable(x,y) {
             if (tile(o,x,y) !== '.') return false;
-            // The visible stairs are 3x3 footprints. Do not use unseen tiles
-            // to infer their presence: a rejected step is ordinary feedback.
-            for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) {
-                if (['<','>'].includes(tile(o,x+dx,y+dy))) return false;
-            }
+            // Single-tile dungeon stairs do not block adjacent floor.
             return (failures.get(key(x,y)) ?? 0) <= turn;
         }
         function move(dir,reason) {

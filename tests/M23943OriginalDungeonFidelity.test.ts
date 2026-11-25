@@ -1,5 +1,7 @@
 import { OriginalDungeonLayout, ORIGINAL_DUNGEON_WIDTH, ORIGINAL_DUNGEON_HEIGHT,
     ORIGINAL_ROOM_ATTEMPTS, ORIGINAL_ROOM_BLOCK } from "../src/dungeon/OriginalDungeonLayout";
+import { originalStairArrival, stairApproach } from "../src/dungeon/OriginalStairPlacement";
+import { stairAtEntrance } from "../src/systems/StairFootprint";
 import { TownGenerator } from "../src/dungeon/TownGenerator";
 import { LevelGenerationSystem } from "../src/systems/LevelGenerationSystem";
 import { TileType } from "../src/dungeon/Tile";
@@ -22,7 +24,7 @@ const rand = (seed:number):(()=>number) => {
 const keys = (x:number,y:number): string => `${x},${y}`;
 
 describe("M2.39.43 original dungeon scale, world cadence, and safe movement", () => {
-    
+
     afterEach(() => jest.restoreAllMocks());
 
     test("original dimensions and block/room attempt constants match source",()=>{
@@ -38,12 +40,14 @@ describe("M2.39.43 original dungeon scale, world cadence, and safe movement", ()
             expect(level.rooms.length).toBeLessThanOrEqual(50);
             const upstairs=level.tiles.flat().filter(t=>t.type===TileType.StairsUp);
             const downstairs=level.tiles.flat().filter(t=>t.type===TileType.StairsDown);
-            expect(upstairs).toHaveLength(1);
-            expect(downstairs).toHaveLength(1);
+            for (const stairs of [upstairs, downstairs]) {
+                expect(stairs.length).toBeGreaterThanOrEqual(4);
+                expect(stairs.length).toBeLessThanOrEqual(6);
+            }
             expect(level.tiles[0].every(t=>t.type===TileType.Wall)).toBe(true);
             expect(level.tiles[65].every(t=>t.type===TileType.Wall)).toBe(true);
-            const start={x:upstairs[0].x,y:upstairs[0].y-2};
-            const goal={x:downstairs[0].x,y:downstairs[0].y-2};
+            const start=originalStairArrival(level,"up",()=>0);
+            const goal=originalStairArrival(level,"down",()=>0);
             expect(canWalkAt(level,start.x,start.y)).toBe(true);
             expect(canWalkAt(level,goal.x,goal.y)).toBe(true);
             const queue=[start],seen=new Set([keys(start.x,start.y)]);
@@ -52,6 +56,17 @@ describe("M2.39.43 original dungeon scale, world cadence, and safe movement", ()
                 if(!seen.has(k)&&canWalkAt(level,x,y)){seen.add(k);queue.push({x,y});}
             }
             expect(seen.has(keys(goal.x,goal.y))).toBe(true);
+            const all=[...upstairs,...downstairs];
+            for (const stair of all) {
+                const direction=stair.type===TileType.StairsUp ? "up" : "down";
+                const approach = stairApproach(level, stair)!;
+                expect(approach).toBeDefined();
+                expect(seen.has(keys(approach.x,approach.y))).toBe(true);
+                expect(stairAtEntrance(level,approach.x,approach.y,level.depth)).toBe(direction);
+                expect(canWalkAt(level,stair.x,stair.y)).toBe(false);
+                for (const other of all) if (other!==stair)
+                    expect(stairApproach(level,other)).not.toEqual(approach);
+            }
             let open=0;
             for(let y=0;y<66;y++) for(let x=0;x<198;x++) if(canWalkAt(level,x,y))open++;
             expect(seen.size).toBe(open);

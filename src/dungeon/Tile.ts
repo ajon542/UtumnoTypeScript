@@ -5,6 +5,12 @@ export enum TileType {
     StairsDown
 }
 
+// Direction is the side of the stair tile on which the entrance opens.
+export type StairFacing = "N" | "E" | "S" | "W";
+export const STAIR_DIRECTIONS = {
+    N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0]
+} as const;
+
 export enum VisibilityState {
     Unexplored,
     Explored,
@@ -15,14 +21,16 @@ export class Tile {
     public visibility = VisibilityState.Unexplored;
     public magicallyDarkened = false;
     public permanentlyLit = false;
+    public stairFacing?: StairFacing;
 
     constructor(
         public readonly x: number,
         public readonly y: number,
-        public type: TileType
+        public type: TileType,
+        private readonly dungeon = false
     ) {}
 
     public get isWalkable(): boolean {
-        return this.type !== TileType.Wall;
+        return this.type === TileType.Floor || (!this.dungeon && this.type !== TileType.Wall);
     }
 }

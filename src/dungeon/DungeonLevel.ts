@@ -36,6 +36,7 @@ export class DungeonLevel {
 
         if (tile) {
             tile.type = type;
+            tile.stairFacing = undefined;
         }
     }
 
@@ -50,7 +51,8 @@ export class DungeonLevel {
                     new Tile(
                         x,
                         y,
-                        TileType.Wall
+                        TileType.Wall,
+                        this.depth > 0
                     )
                 );
             }

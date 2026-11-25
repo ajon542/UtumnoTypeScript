@@ -1,6 +1,5 @@
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import {
-    TileType,
     VisibilityState
 } from "../dungeon/Tile";
 import { playerLightRadius } from "./LightSystem";
@@ -128,7 +127,7 @@ export class VisibilitySystem {
 
                 if (
                     !tile ||
-                    tile.type === TileType.Wall
+                    !tile.isWalkable
                 ) {
                     return false;
                 }

@@ -1,13 +1,12 @@
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { TileType } from "../dungeon/Tile";
+import { STAIR_DIRECTIONS, StairFacing } from "../dungeon/Tile";
 import { getStairTransition } from "./StairInteractionSystem";
 
-export const STAIR_HALF_WIDTH = 1;
-export const STAIR_APPROACH_TILES = 2;
+export const TOWN_STAIR_HALF_WIDTH = 1;
 
 /**
- * The dungeon stair artwork occupies a solid 3x3 footprint. Interaction is
- * allowed from any walkable tile immediately bordering that footprint.
+ * Dungeon stairs replace one wall tile. Only the cardinal entrance tile
+ * indicated by the facing permits interaction.
  * Town stairs can be used from their own tile or an adjacent walkable tile.
  */
 export function stairAtEntrance(level: DungeonLevel, x: number, y: number, depth: number) {
@@ -28,14 +27,12 @@ export function stairAtEntrance(level: DungeonLevel, x: number, y: number, depth
         return null;
     }
 
-    for (let dy = -2; dy <= 2; dy++) {
-        for (let dx = -2; dx <= 2; dx++) {
-            // Adjacent to the 3x3 artwork, but not inside its blocked footprint.
-            if (Math.max(Math.abs(dx), Math.abs(dy)) !== 2) continue;
-            const stair = level.getTile(x + dx, y + dy);
-            const transition = getStairTransition(stair?.type, depth);
-            if (transition) return transition;
-        }
+    for (const facing of Object.keys(STAIR_DIRECTIONS) as StairFacing[]) {
+        const [dx, dy] = STAIR_DIRECTIONS[facing];
+        const stair = level.getTile(x - dx, y - dy);
+        if (stair?.stairFacing !== facing) continue;
+        const transition = getStairTransition(stair.type, depth);
+        if (transition) return transition;
     }
     return null;
 }

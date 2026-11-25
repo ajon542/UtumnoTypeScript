@@ -38,7 +38,6 @@ function createCautiousPolicy(){
             const crowd=p=>enemies.filter(m=>distance(m,p)<=1).length;
             const candidates=DIRS.map(dir=>({dir,x:o.x+dir[0],y:o.y+dir[1]})).filter(p=>{
                 if(o.tiles[p.y]?.[p.x]!=='.'||o.monsters.some(m=>distance(m,p)===0)||o.chests.some(c=>distance(c,p)===0))return false;
-                for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(['<','>'].includes(o.tiles[p.y+dy]?.[p.x+dx]))return false;
                 return (blocked.get(key(p.x,p.y))??0)<=o.frames;
             }).map(p=>({...p,score:12*nearest(p)-18*crowd(p)-Math.min(8,visited.get(key(p.x,p.y))??0)})).sort((a,b)=>b.score-a.score);
             const target=candidates[0];

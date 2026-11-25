@@ -31,6 +31,8 @@ async function main(): Promise<void> {
         "assets/dungeon/lantern-bottom.png",
         "assets/tiles/stairs-down-final.png",
         "assets/tiles/stairs-up-final.png",
+        ...["up", "down"].flatMap(kind => ["n", "e", "s", "w"].map(face =>
+            `assets/tiles/dungeon-stairs-${kind}-${face}.png`)),
         "assets/dungeon/column-intact.png",
         "assets/dungeon/column-damaged.png",
         "assets/dungeon/rubble-small.png",

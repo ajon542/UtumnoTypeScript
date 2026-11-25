@@ -2,7 +2,7 @@ import { Assets, Container, Graphics, Sprite, Texture } from "pixi.js";
 import { TILE_SIZE } from "../core/GameConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Tile, TileType, VisibilityState } from "../dungeon/Tile";
-import { STAIR_HALF_WIDTH } from "../systems/StairFootprint";
+import { TOWN_STAIR_HALF_WIDTH } from "../systems/StairFootprint";
 import { TOWN_PATH_WEAR_TEXTURES } from "./TownTextureManifest";
 
 export class DungeonRenderer extends Container {
@@ -128,7 +128,7 @@ export class DungeonRenderer extends Container {
         if (!tile || tile.type !== TileType.Wall) return false;
         return [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => {
             const neighbor = this.level.getTile(x + dx, y + dy);
-            return neighbor != null && neighbor.type !== TileType.Wall;
+            return neighbor != null && neighbor.isWalkable;
         });
     }
 
@@ -203,7 +203,7 @@ export class DungeonRenderer extends Container {
                 if (this.level.getTile(tx, ty)?.type !== TileType.Wall || !this.isVisibleWall(tx, ty)) continue;
                 const walkable = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => {
                     const n = this.level.getTile(tx + dx, ty + dy);
-                    return n != null && n.type !== TileType.Wall;
+                    return n != null && n.isWalkable;
                 });
                 if (!walkable) continue;
                 const hash = (Math.imul(tx + 31, 73856093) ^ Math.imul(ty + 19, 19349663)) >>> 0;
@@ -218,7 +218,7 @@ export class DungeonRenderer extends Container {
         const lanternSources = torches.map(t => {
             const face = ([[0, 1], [0, -1], [1, 0], [-1, 0]] as const).find(([dx, dy]) => {
                 const neighbor = this.level.getTile(t.x + dx, t.y + dy);
-                return neighbor != null && neighbor.type !== TileType.Wall;
+                return neighbor != null && neighbor.isWalkable;
             }) ?? [0, 1] as const;
             return { x: t.x, y: t.y, dx: face[0], dy: face[1],
                 sx: t.x + 0.5 + face[0] * 0.51,
@@ -236,7 +236,7 @@ export class DungeonRenderer extends Container {
                 const tile = this.level.getTile(
                     Math.floor(source.sx + vx * fraction),
                     Math.floor(source.sy + vy * fraction));
-                if (!tile || tile.type === TileType.Wall) return false;
+                if (!tile || !tile.isWalkable) return false;
             }
             return true;
         };
@@ -335,7 +335,7 @@ export class DungeonRenderer extends Container {
                 let texture = wallTexture;
                 let wallMask = 0;
 
-                switch (tile.type) {
+                switch (tile.stairFacing ? TileType.Wall : tile.type) {
                     case TileType.Floor:
                     case TileType.StairsUp:
                     case TileType.StairsDown:
@@ -350,7 +350,7 @@ export class DungeonRenderer extends Container {
                         // that neighbor is intentionally not rendered.
                         const open = (nx: number, ny: number): boolean => {
                             const neighbor = this.level.getTile(nx, ny);
-                            return neighbor === undefined || neighbor.type !== TileType.Wall;
+                            return neighbor === undefined || neighbor.isWalkable;
                         };
                         wallMask = (open(x, y - 1) ? 1 : 0)
                             | (open(x + 1, y) ? 2 : 0)
@@ -441,8 +441,7 @@ export class DungeonRenderer extends Container {
                     }
                 }
 
-                if (tile.type === TileType.Floor ||
-                    tile.type === TileType.StairsUp || tile.type === TileType.StairsDown) {
+                if (tile.isWalkable) {
                     // Choose one field per 8x8 tile region, with continuous
                     // artwork inside each region. Stable across redraws.
                     const rx = Math.floor(x / 8);
@@ -456,6 +455,14 @@ export class DungeonRenderer extends Container {
                     if (!outdoor) container.addChild(overlay);
                 }
 
+
+                if (tile.stairFacing) {
+                    const kind = tile.type === TileType.StairsUp ? "up" : "down";
+                    const stair = new Sprite(Assets.get(`assets/tiles/dungeon-stairs-${kind}-${tile.stairFacing.toLowerCase()}.png`));
+                    stair.width = TILE_SIZE;
+                    stair.height = TILE_SIZE;
+                    container.addChild(stair);
+                }
 
                 // Continuous wall-occluded lighting, rasterized at sub-tile resolution.
                 // A linear-filtered alpha texture removes the hard-edged Graphics rectangles
@@ -553,7 +560,7 @@ export class DungeonRenderer extends Container {
                         { dx: -1, dy: 0, side: "right" },
                     ] as const).find(({ dx, dy }) => {
                         const neighbor = this.level.getTile(x + dx, y + dy);
-                        return neighbor != null && neighbor.type !== TileType.Wall;
+                        return neighbor != null && neighbor.isWalkable;
                     })?.side ?? "top";
                     const lantern = new Sprite(Assets.get(`assets/dungeon/lantern-${facing}.png`));
                     lantern.anchor.set(0.5, 0.5);
@@ -589,9 +596,9 @@ export class DungeonRenderer extends Container {
                 // Dimensional masonry: no bright frame around the tiles.
                 // Use restrained contact shadows on the FLOOR, so the wall
                 // texture remains continuous through corners and junctions.
-                if (tile.type !== TileType.Wall) {
+                if (tile.isWalkable) {
                     const solid = (nx: number, ny: number): boolean =>
-                        this.level.getTile(nx, ny)?.type === TileType.Wall;
+                        this.level.getTile(nx, ny)?.isWalkable === false;
                     const shadow = new Graphics();
                     const t = TILE_SIZE;
                     // Soft 3-step contact shadows. Neighboring strips touch
@@ -651,8 +658,8 @@ export class DungeonRenderer extends Container {
                 this.addChild(container);
             }
         }
-        // The illustrated entrance uses the same 3-tile interaction footprint.
-        for (let sy = 1; sy < this.level.height - 1; sy++) {
+        // Preserve the illustrated town entrance exactly as before.
+        if (town) for (let sy = 1; sy < this.level.height - 1; sy++) {
             for (let sx = 1; sx < this.level.width - 1; sx++) {
                 const tile = this.level.getTile(sx, sy);
                 if (tile?.type !== TileType.StairsDown && tile?.type !== TileType.StairsUp) continue;
@@ -661,8 +668,8 @@ export class DungeonRenderer extends Container {
                     : "assets/tiles/stairs-up-final.png"));
                 // 3x3 artwork is centred on the existing stair interaction tile.
                 // Only the illustration changes; the interaction footprint is unchanged.
-                artwork.position.set((sx - STAIR_HALF_WIDTH) * TILE_SIZE, (sy - 1) * TILE_SIZE);
-                artwork.width = TILE_SIZE * (STAIR_HALF_WIDTH * 2 + 1);
+                artwork.position.set((sx - TOWN_STAIR_HALF_WIDTH) * TILE_SIZE, (sy - 1) * TILE_SIZE);
+                artwork.width = TILE_SIZE * (TOWN_STAIR_HALF_WIDTH * 2 + 1);
                 artwork.height = TILE_SIZE * 3;
                 // Draw the whole illustration above the terrain tile containers.
                 // Parenting it to one tile lets neighboring tiles overdraw its edges.

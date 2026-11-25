@@ -5,7 +5,7 @@ import { Monster } from "../src/entities/Monster";
 import { TileType, VisibilityState } from "../src/dungeon/Tile";
 
 describe("DungeonLevelLifecycle", () => {
-    const player = { x: 3, y: 4 } as Player;
+    const player = new Player(3, 4);
     const monsters = [{ x: 5, y: 6 }] as Monster[];
     const level = (depth: number) => {
         const result = new DungeonLevel(8, 8, depth);

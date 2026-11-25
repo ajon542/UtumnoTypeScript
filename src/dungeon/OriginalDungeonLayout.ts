@@ -1,6 +1,7 @@
 import { DungeonLevel } from "./DungeonLevel";
 import { Room, RoomType } from "./Room";
 import { TileType } from "./Tile";
+import { placeOriginalStairs } from "./OriginalStairPlacement";
 
 /** AngbandPlus consts.h / generate.cpp: a full level is 198x66 tiles,
  * with 11x11 room blocks and 50 room-building attempts. This is a
@@ -19,6 +20,15 @@ export class OriginalDungeonLayout {
 
     public generate(width: number, height: number, depth: number): DungeonLevel {
         if (width < 50 || height < 30) throw new Error("Original dungeon needs at least 50x30 tiles");
+        // Bounded regeneration instead of the original's unbounded placement loop.
+        for (let attempt = 0; attempt < 8; attempt++) {
+            const level = this.generateTerrain(width, height, depth);
+            if (placeOriginalStairs(level, this.random)) return level;
+        }
+        throw new Error("Unable to allocate original directional staircases after eight layouts");
+    }
+
+    private generateTerrain(width: number, height: number, depth: number): DungeonLevel {
         const level = new DungeonLevel(width, height, depth);
         const blockRows = Math.floor(height / ORIGINAL_ROOM_BLOCK);
         const blockCols = Math.floor(width / ORIGINAL_ROOM_BLOCK);
@@ -64,11 +74,6 @@ export class OriginalDungeonLayout {
                 this.distance(origin,a) - this.distance(origin,b));
             if (neighbors.length) this.tunnel(level, origin, neighbors[this.int(0, Math.min(2,neighbors.length-1))]);
         }
-        // Keep the first and final metadata chambers accessible with the
-        // existing 3x3 stair footprint and two-tile approach rule.
-        const first = level.rooms[0], last = level.rooms[level.rooms.length - 1];
-        level.setTileType(first.centerX, first.centerY, TileType.StairsUp);
-        level.setTileType(last.centerX, last.centerY, TileType.StairsDown);
         return level;
     }
 
@@ -80,7 +85,7 @@ export class OriginalDungeonLayout {
         if (depth < 3 || this.random() > Math.min(0.17, depth / 200)) return;
         if (room.width < 11 || room.height < 7) return;
         if (this.random() < .5) {
-            // Cross-chamber corners; preserve central 3x3 for potential stairs.
+            // Cross-chamber corners; preserve the central passage.
             for (let y=room.y; y<room.y+room.height; y++) for (let x=room.x; x<room.x+room.width; x++) {
                 if (Math.abs(x-room.centerX)>2 && Math.abs(y-room.centerY)>1)
                     level.setTileType(x,y,TileType.Wall);

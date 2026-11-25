@@ -14,7 +14,7 @@ jest.mock("pixi.js", () => ({
 }));
 
 import { Game } from "../src/core/Game";
-import { TileType } from "../src/dungeon/Tile";
+import { TileType, StairFacing } from "../src/dungeon/Tile";
 
 // Exercise Game's portal/stair orchestration without constructing PixiJS renderers.
 // The real loadLevel implementation is replaced only at the rendering boundary.
@@ -22,7 +22,7 @@ type PortalHarness = {
     depth: number;
     returnPortalDepth: number | null;
     player: { x: number; y: number };
-    level: { getTile: (x: number, y: number) => { type: TileType; isWalkable: boolean } };
+    level: { getTile: (x: number, y: number) => { type: TileType; isWalkable: boolean; stairFacing?: StairFacing } };
     hud: { hideInventory: jest.Mock };
     playerActionClock: { tryStairs: jest.Mock };
     loadLevel: jest.Mock;
@@ -92,8 +92,9 @@ describe("Town portal gameplay regression", () => {
         const game = makeHarness(1);
         game.returnPortalDepth = 7;
         game.level.getTile = (x, y) => ({
-            type: x === 12 && y === 10 ? TileType.StairsUp : TileType.Floor,
-            isWalkable: x !== 12 || y !== 10
+            type: x === 11 && y === 10 ? TileType.StairsUp : TileType.Floor,
+            isWalkable: x !== 11 || y !== 10,
+            stairFacing: x === 11 && y === 10 ? "W" : undefined
         });
 
         expect(game.checkStairs()).toBe(true);

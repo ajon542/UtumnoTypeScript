@@ -154,14 +154,17 @@ function assertSameLevel(actual, expected, label) {
 }
 
 function exportLevels(output) {
-    const result = spawnSync('npm', [
-        'run', 'simulate:levels', '--',
+    // Use the current Node executable directly: npm.cmd cannot be spawned
+    // without a shell on Windows.
+    const result = spawnSync(process.execPath, [
+        path.join(root, 'scripts', 'simulate-levels.cjs'),
         '--seeds', '17,12345,4294967295',
         '--depths', '1,10,11',
         '--out', output
     ], { cwd: root, encoding: 'utf8', timeout: 180000 });
 
-    assert.equal(result.status, 0, result.stderr || result.stdout);
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stderr || result.stdout || `Level export terminated by ${result.signal ?? "unknown cause"}`);
     const data = JSON.parse(fs.readFileSync(output, 'utf8'));
     assert(Array.isArray(data.levels), 'Export must contain a levels array');
     const expected = new Set([17, 12345, 4294967295].flatMap(seed =>

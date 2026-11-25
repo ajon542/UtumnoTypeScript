@@ -6,7 +6,7 @@ jest.mock("pixi.js", () => ({
 }));
 
 import { Game } from "../src/core/Game";
-import { TileType } from "../src/dungeon/Tile";
+import { TileType, StairFacing } from "../src/dungeon/Tile";
 import { PlayerActionClock } from "../src/systems/PlayerActionClock";
 import { ORIGINAL_ENERGY_STEP_MS } from "../src/systems/OriginalEnergy";
 
@@ -17,7 +17,7 @@ type StairHarness = {
     depth: number;
     returnPortalDepth: number | null;
     player: { x: number; y: number };
-    level: { getTile: (x: number, y: number) => { type: TileType; isWalkable: boolean } };
+    level: { getTile: (x: number, y: number) => { type: TileType; isWalkable: boolean; stairFacing?: StairFacing } };
     playerActionClock: PlayerActionClock;
     loadLevel: jest.Mock;
     checkStairs: () => boolean;
@@ -30,7 +30,9 @@ describe("M2.39.40e source-cost stairs through Game", () => {
         game.depth = 2;
         game.returnPortalDepth = null;
         game.player = { x: 10, y: 10 };
-        game.level = { getTile: () => ({ type: TileType.StairsDown, isWalkable: true }) };
+        game.level = { getTile: (x, y) => x === 11 && y === 10
+            ? { type: TileType.StairsDown, isWalkable: false, stairFacing: "W" }
+            : { type: TileType.Floor, isWalkable: true } };
         game.playerActionClock = new PlayerActionClock();
         game.loadLevel = jest.fn();
 

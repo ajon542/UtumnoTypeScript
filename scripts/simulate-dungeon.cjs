@@ -9,6 +9,7 @@ require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFil
 const root=path.resolve(__dirname,'..');
 const load=p=>require(path.join(root,'src',p));
 const {OriginalDungeonLayout,ORIGINAL_DUNGEON_WIDTH,ORIGINAL_DUNGEON_HEIGHT}=load('dungeon/OriginalDungeonLayout.ts');
+const {originalStairArrival}=load('dungeon/OriginalStairPlacement.ts');
 const {MonsterSpawner}=load('systems/MonsterSpawner.ts');
 const {OriginalDungeonPressure}=load('systems/OriginalDungeonPressure.ts');
 const {MonsterSystem}=load('systems/MonsterSystem.ts');
@@ -204,12 +205,13 @@ try{
       depthElapsedMs:totalElapsedMs-depthClockStartMs,depth:depthReached,kind,
       level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,...extra});
   };
+  let enteringFrom='up';
   for(;currentDepth<=maxDepth&&!player.isDead&&visitCount<maxVisits;){
    const depth=currentDepth;visitCount++;maxDepthVisited=Math.max(maxDepthVisited,depth);
    depthReached=depth;depthClockStartMs=totalElapsedMs;
-   const level=new OriginalDungeonLayout().generate(ORIGINAL_DUNGEON_WIDTH,ORIGINAL_DUNGEON_HEIGHT,depth),entry=level.rooms[0];if(!entry){reason='generation-failure';break;}
-   player.x=entry.centerX;player.y=entry.centerY-2;
-   if(!canWalkAt(level,player.x,player.y)){const pos=dirs.map(([dx,dy])=>({x:entry.centerX+dx*2,y:entry.centerY+dy*2})).find(p=>canWalkAt(level,p.x,p.y));if(!pos){reason='invalid-entry';break;}player.x=pos.x;player.y=pos.y;}
+   const level=new OriginalDungeonLayout().generate(ORIGINAL_DUNGEON_WIDTH,ORIGINAL_DUNGEON_HEIGHT,depth);
+   const arrival=originalStairArrival(level,enteringFrom);
+   player.x=arrival.x;player.y=arrival.y;
    const monsters=spawner.spawn(level,player.x,player.y),ai=new MonsterSystem(level),movement=new MovementSystem(level);
    ground.clear();chests.clear();chests.spawn(level,player,monsters);ground.populateFloor(level,player,monsters);
    const pressure=(scenario!=='forced-stair')
@@ -255,7 +257,7 @@ try{
      if(!returnStairs){reason='invalid-regeneration-return-stair';event('training-floor-regeneration-error',{depth,reason});break;}
      event('training-floor-regeneration-return',{fromDepth:depth,toDepth:depth-1});
      stairRows.push({run,seed:runSeed,tick:totalTicks,fromDepth:depth,toDepth:depth-1,direction:'up',visit:visitCount,level:player.level,hp:player.health,kills});
-     ascents++;currentDepth=depth-1;retreatToUp=false;
+     ascents++;enteringFrom='down';currentDepth=depth-1;retreatToUp=false;
      continue;
    }
    let refreshTrainingFloor=false;
@@ -630,9 +632,9 @@ try{
    if(ascended){
      depthRetreats.set(depth,{kills,level:player.level,defense:player.defensePower,weapon:JSON.stringify(itemStats(player.equippedWeapon))});
      stairRows.push({run,seed:runSeed,tick:totalTicks,fromDepth:depth,toDepth:depth-1,direction:'up',visit:visitCount,level:player.level,hp:player.health,kills});
-     ascents++;currentDepth=depth-1;retreatToUp=false;continue;
+     ascents++;enteringFrom='down';currentDepth=depth-1;retreatToUp=false;continue;
    }
-   if(descended){if(refreshTrainingFloor)regenerationReturnDepth=depth+1;stairRows.push({run,seed:runSeed,tick:totalTicks,fromDepth:depth,toDepth:depth+1,direction:'down',visit:visitCount,level:player.level,hp:player.health,kills});descents++;currentDepth=depth+1;retreatToUp=false;continue;}
+   if(descended){if(refreshTrainingFloor)regenerationReturnDepth=depth+1;stairRows.push({run,seed:runSeed,tick:totalTicks,fromDepth:depth,toDepth:depth+1,direction:'down',visit:visitCount,level:player.level,hp:player.health,kills});descents++;enteringFrom='up';currentDepth=depth+1;retreatToUp=false;continue;}
    if(depthTicks>=maxTicks||totalTicks>=maxTicks){reason='tick-limit';break;}
    if(!descended && !player.isDead && depthTicks<maxTicks && reason==='max-depth'){reason='missing-descent';break;}
    if(['unreachable-target','invalid-entry','invalid-movement','invalid-stair','invalid-regeneration-return-stair','missing-descent'].includes(reason))break;

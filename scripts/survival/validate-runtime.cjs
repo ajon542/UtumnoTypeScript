@@ -50,6 +50,21 @@ function scenario() {
         assert.equal(player.heroismRemainingMs, remaining, 'Open inventory must pause effect timers');
         r.tap('i'); r.tick(30);
         assert(player.heroismRemainingMs < remaining);
+        // Arrival may now be in a narrow corridor with no diagonal exit.
+        // Select a quiet open room for this movement-specific test; town/stair
+        // transitions were already exercised above with the real arrival.
+        const game = r.game;
+        const room = game.level.rooms.find(room => {
+            const x=room.centerX, y=room.centerY;
+            for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++) {
+                if(game.level.getTile(x+dx,y+dy)?.type!==modules.TileType.Floor ||
+                    game.treasureChestSystem.getChestAt(x+dx,y+dy)) return false;
+            }
+            return game.monsters.every(m=>m.isDead||Math.max(Math.abs(m.x-x),Math.abs(m.y-y))>10);
+        });
+        assert(room,'Fixture must have a quiet open room');
+        player.x=room.centerX; player.y=room.centerY;
+        game.playerRenderer.updatePosition();game.refreshLightVisibility();
         // Use actual diagonal keypad input and the production tick callback.
         const from = r.observe();
         const directions = [[-1,-1,'Numpad7'],[1,-1,'Numpad9'],[-1,1,'Numpad1'],[1,1,'Numpad3']];
