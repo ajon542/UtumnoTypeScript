@@ -1,0 +1,25 @@
+# Original AngbandPlus monster references
+
+These files are the historical M2.39.48e5 audit of AngbandPlus commit `6f7afcf`, retained as a private development reference. The source SHA256 is recorded in both audit files and the imported catalogue.
+
+- [Full monster mechanics audit](Utumno-full-monster-mechanics-audit.md) — original spell, melee, flag and taxonomy requirements, source locations and implementation findings.
+- [Full monster audit index](Utumno-full-monster-audit-index.json) — all 512 source race records and the baseline capability assessment. This is a historical snapshot, not the live activation registry.
+
+## Current catalogue (M2.39.49a onward)
+
+`src/data/OriginalMonsterCatalog.ts` contains source facts for all 498 dungeon and 14 town races. It preserves source IDs, names, native depths, stats, dice, ordered blows, spell frequencies, flag tokens, types, and original graphic references. It does not import source executable code, descriptions or assets. The source race ID is not the Utumno `MonsterType` enum. Omitted blow effects are represented by `null` and omitted dice by `[0, 0]`; repeated source flag tokens are retained, but the capability registry treats them as a set.
+
+`src/data/OriginalMonsterCapabilities.ts` is the current review registry. Use it to inspect missing and partial mechanics for a race; update it alongside actual mechanic implementations and tests. A candidate is **not** an activation approval. `MONSTER_DEFINITIONS` remains the only active roster and no allocation code changed in M2.39.49a. The early roster is grandfathered: some active races have known incomplete mechanics, which remain visible in their reports.
+
+```powershell
+npm run validate:monster-catalog
+npm run report:monsters -- --depth 6
+npm run report:monsters -- --id 543
+npm run report:monsters -- --json
+```
+
+The current review scope is native depths 1–10. The report distinguishes active races, candidates, blockers and other fidelity gaps. All unknown tokens block review. Missing spell/effect handlers, reproduction, escort mechanics, special loot quality, key advanced AI, terrain destruction and quest mechanics are hard blockers. Other missing/partial mechanics (including doors, resistances, source-specific melee methods and initial action delay) are tracked as non-blocking **development limitations**, not claims of implemented behavior. Review each race before adding it to the active roster; revisit these choices as player/terrain systems are added.
+
+M2.39.49a identifies 38 review candidates from depths 6–10; the earlier attack/escort/reproduction-only estimate of 39 did not gate Brodda's `DROP_GOOD`. The registry also covers town-only melee methods `BEG`, `DROOL`, and `MOAN`, which were outside the dungeon-only audit counts. All 60 previously active races remain unchanged.
+
+The original source distribution conditions and intellectual-property considerations remain relevant if the project is ever distributed. Utumno is currently a personal project, with no commercial release target.

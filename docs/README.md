@@ -2,6 +2,7 @@
 
 This directory contains project development records and architecture documentation.
 
+- [Original monster reference](reference/README.md): full source catalogue audit and capability reference.
 - [Milestone notes](milestones/): historical release and implementation READMEs, retaining their original filenames and contents.
 - `adr/` (when created): architectural decision records describing a decision, context, alternatives, consequences, and status.
 
