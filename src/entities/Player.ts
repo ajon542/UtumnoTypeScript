@@ -307,12 +307,14 @@ export class Player extends Entity {
     }
 
     /** spells1.cpp: uniformly pick one of eight original equipment slots;
-     * unsupported bow/cloak/shield positions consume their chance harmlessly. */
+     * unsupported bow position consumes its chance harmlessly. */
     public applyOriginalDisenchantment(random: () => number = Math.random): boolean {
         if (this.statusDefenses.disenchantResistance) return false;
         const slot = 1 + Math.min(7, Math.floor(Math.max(0, random()) * 8));
         const item = slot === 1 ? this.equippedWeapon :
             slot === 3 ? this.equippedArmorSlots[EquipmentSlot.Chest] :
+            slot === 4 ? this.equippedArmorSlots[EquipmentSlot.Cloak] :
+            slot === 5 ? this.equippedArmorSlots[EquipmentSlot.OffHand] :
             slot === 6 ? this.equippedArmorSlots[EquipmentSlot.Head] :
             slot === 7 ? this.equippedArmorSlots[EquipmentSlot.Hands] :
             slot === 8 ? this.equippedArmorSlots[EquipmentSlot.Feet] : undefined;

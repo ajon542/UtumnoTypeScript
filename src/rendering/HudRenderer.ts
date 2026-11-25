@@ -425,7 +425,8 @@ export class HudRenderer extends Container {
             { item: armorSlots[EquipmentSlot.Legs], x: 273, y: 221, symbol: "L", label: "LEGS", slot: EquipmentSlot.Legs },
             { item: armorSlots[EquipmentSlot.Feet], x: 273, y: 306, symbol: "B", label: "BOOTS", slot: EquipmentSlot.Feet },
             { item: equippedWeapon, x: 273, y: 136, symbol: "⚔", label: "WEAPON", slot: "weapon" },
-            { item: armorSlots[EquipmentSlot.OffHand], x: INVENTORY_LAYOUT.shield.x, y: INVENTORY_LAYOUT.shield.y, symbol: "S", label: "SHIELD", slot: EquipmentSlot.OffHand }
+            { item: armorSlots[EquipmentSlot.OffHand], x: INVENTORY_LAYOUT.shield.x, y: INVENTORY_LAYOUT.shield.y, symbol: "S", label: "SHIELD", slot: EquipmentSlot.OffHand },
+            { item: armorSlots[EquipmentSlot.Cloak], x: INVENTORY_LAYOUT.cloak.x, y: INVENTORY_LAYOUT.cloak.y, symbol: "C", label: "CLOAK", slot: EquipmentSlot.Cloak }
         ];
         for (const e of equipment) {
             const g = new Graphics().roundRect(e.x, e.y, 64, 66, 4).fill(0x172025)
@@ -528,6 +529,11 @@ export class HudRenderer extends Container {
                 const blows = warriorBlowsPerRound(item, strength, dexterity);
                 const interval = warriorAttackIntervalMs(item, 110, strength, dexterity);
                 this.invText(`Attack speed: ${blows} ${blows === 1 ? "blow" : "blows"}/round (${Math.round(interval)} ms)`,
+                    36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
+            }
+            if (item.type === ItemType.Armor && item.originalKindId !== undefined) {
+                const bonus = item.defense - item.originalBaseDefense;
+                this.invText(`Base AC: ${item.originalBaseDefense} | Enchantment: ${bonus >= 0 ? "+" : ""}${bonus}`,
                     36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
             }
             if (this.selectedEquipment) {

@@ -1,5 +1,5 @@
 import { createOriginalConsumable, originalConsumableKind } from "../data/OriginalConsumables";
-import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS } from "../data/OriginalEquipment";
+import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createBaseOriginalWeapon, createBaseOriginalArmor } from "../data/OriginalEquipment";
 import { EquipmentSlot } from "../items/EquipmentSlot";
 import { wearableArmorOverlappingDepthRange } from "../data/EquipmentEligibility";
 import {
@@ -65,23 +65,8 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
 export const cloneItem = cloneStockItem;
 
 /** Convert source equipment kinds without changing their combat stats or shop prices. */
-function originalWeaponStock(kind: typeof ORIGINAL_WEAPON_KINDS[number]): Item {
-    return new Item(kind.name, ItemType.Weapon, {
-        damage: { count: kind.dice[0], sides: kind.dice[1], bonus: kind.toDamage },
-        toHit: kind.toHit,
-        baseValue: kind.value,
-        originalKindId: kind.sourceId
-    });
-}
-
-function originalArmorStock(kind: typeof ORIGINAL_ARMOR_KINDS[number]): Item {
-    const slot = EquipmentSlot[kind.slot as keyof typeof EquipmentSlot];
-    if (!slot) throw new Error(`Unsupported original armour slot: ${kind.slot}`);
-    return new Item(kind.name, ItemType.Armor, {
-        equipmentSlot: slot, defense: kind.armor, toHit: kind.toHit,
-        baseValue: kind.value, originalKindId: kind.sourceId
-    });
-}
+const originalWeaponStock = createBaseOriginalWeapon;
+const originalArmorStock = createBaseOriginalArmor;
 
 /** Random selection without duplicate equipment kinds within a single restock. */
 function sampleDistinct<T>(pool: readonly T[], count: number): T[] {

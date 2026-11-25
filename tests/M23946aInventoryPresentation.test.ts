@@ -78,6 +78,18 @@ describe("M2.39.46a inventory presentation",()=>{
         expect(attackSpeed.position.y+attackSpeed.style.fontSize).toBeLessThan(INVENTORY_LAYOUT.footer.bottom);
     });
 
+    test("cloak slot is selectable and armour base AC and enchantment are displayed separately",()=>{
+        const hud=getHud();
+        const cloak=new Item("Test Cloak",ItemType.Armor,{defense:4,originalBaseDefense:1,originalKindId:123,equipmentSlot:EquipmentSlot.Cloak});
+        hud.updateInventory([cloak],undefined,undefined,{[EquipmentSlot.Cloak]:cloak});
+        const nodes=(hud.inventoryWindow.children as any[]);
+        const label=nodes.find(node=>node instanceof Text&&node.text==="CLOAK");
+        expect(label.position.y).toBe(INVENTORY_LAYOUT.cloak.labelY);
+        expect(label.position.y+label.style.fontSize).toBeLessThan(INVENTORY_LAYOUT.equipment.bottom);
+        expect(nodes.some(node=>node instanceof Text&&node.text==="Base AC: 1 | Enchantment: +3")).toBe(true);
+        expect(INVENTORY_LAYOUT.shield.x+INVENTORY_LAYOUT.shield.width).toBeLessThan(INVENTORY_LAYOUT.cloak.x);
+    });
+
     test("shield slot and its label don't enter the description panel",()=>{
         const hud=getHud();
         const shield=new Item("Small Metal Shield",ItemType.Armor,{defense:3,equipmentSlot:EquipmentSlot.OffHand});

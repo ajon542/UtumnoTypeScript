@@ -17,7 +17,7 @@ describe("Original wearable armour generation", () => {
                 expect(armor.name).toBe(kind!.name + (armor.defense > kind!.armor ? ` (+${armor.defense - kind!.armor})` : ""));
                 expect(armor.equipmentSlot).toBe(EquipmentSlot[kind!.slot as keyof typeof EquipmentSlot]);
                 expect(armor.defense).toBeGreaterThanOrEqual(kind!.armor);
-                expect(armor.originalBaseDefense).toBe(kind!.armor);
+                expect(armor.originalBaseDefense).toBe(kind!.baseAC);
                 expect(armor.toHit).toBe(kind!.toHit);
                 expect(armor.baseValue).toBeGreaterThanOrEqual(kind!.value);
             }

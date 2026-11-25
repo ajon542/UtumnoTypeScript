@@ -1,6 +1,6 @@
 import { Item, ItemType, ConsumableEffect, type ItemOptions } from "../items/Item";
 import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot } from "../items/EquipmentSlot";
-import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createOriginalWeaponKind, createOriginalArmorKind } from "../data/OriginalEquipment";
+import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createBaseOriginalWeapon, createBaseOriginalArmor } from "../data/OriginalEquipment";
 import { ORIGINAL_CONSUMABLE_KINDS, createOriginalConsumable } from "../data/OriginalConsumables";
 import { CONSUMABLE_DEFINITIONS, createConsumableItem, createWeaponItem } from "../items/ItemFactory";
 import { WEAPON_DEFINITIONS } from "../data/WeaponConfig";
@@ -12,10 +12,10 @@ import { statIndex } from "../systems/WarriorStartingAttributes";
 
 /** Stable developer catalogue, no random enchantments. Actual Item factories. */
 export const ARENA_ITEMS = [
-    ...ORIGINAL_WEAPON_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Weapon — ${k.name}`,create:()=>createOriginalWeaponKind(k,1,()=>0.99)})),
-    ...ORIGINAL_ARMOR_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Armour — ${k.name}`,create:()=>createOriginalArmorKind(k,1,()=>0.99)})),
+    ...ORIGINAL_WEAPON_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Weapon — ${k.name}`,create:()=>createBaseOriginalWeapon(k)})),
+    ...ORIGINAL_ARMOR_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Armour — ${k.name}`,create:()=>createBaseOriginalArmor(k)})),
     ...WEAPON_DEFINITIONS.map((k,i)=>({id:`weapon:${i}`,label:`Weapon — ${k.name} (adapter)`,create:()=>createWeaponItem(k,k.damageOptions[0])})),
-    {id:"starting:shield",label:"Armour — Small Metal Shield",create:()=>new Item("Small Metal Shield",ItemType.Armor,{equipmentSlot:EquipmentSlot.OffHand,defense:3,baseValue:50})},
+    {id:"starting:shield",label:"Armour — Small Metal Shield (legacy alias)",create:()=>createBaseOriginalArmor(ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===130)!)},
     ...WEARABLE_ARMOR_DEFINITIONS.map((k,i)=>({id:`wearable:${i}`,label:`Armour — ${k.name} (adapter)`,create:()=>createWearableArmorItem(k)})),
     ...ORIGINAL_CONSUMABLE_KINDS.map(k=>({id:`original:${k.id}`,label:`Consumable — ${k.name}`,create:()=>createOriginalConsumable(k)})),
     ...CONSUMABLE_DEFINITIONS.map((k,i)=>({id:`consumable:${i}`,label:`Consumable — ${k.name}`,create:()=>createConsumableItem(k)})),

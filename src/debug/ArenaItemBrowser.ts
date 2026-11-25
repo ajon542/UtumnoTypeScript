@@ -2,11 +2,11 @@ import { ARENA_ITEMS, type ArenaProfile } from "../systems/ArenaProfile";
 import { EquipmentSlot } from "../items/EquipmentSlot";
 import { ItemType, type Item } from "../items/Item";
 
-const CATEGORIES = ["All", "Weapons", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Potions", "Scrolls", "Supplies"] as const;
+const CATEGORIES = ["All", "Weapons", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Potions", "Scrolls", "Supplies"] as const;
 type Category = typeof CATEGORIES[number];
 const SLOT_CATEGORY: Partial<Record<EquipmentSlot, Category>> = {
     [EquipmentSlot.Head]: "Head", [EquipmentSlot.Chest]: "Body", [EquipmentSlot.Hands]: "Hands",
-    [EquipmentSlot.Legs]: "Legs", [EquipmentSlot.Feet]: "Feet", [EquipmentSlot.OffHand]: "Shields"
+    [EquipmentSlot.Legs]: "Legs", [EquipmentSlot.Feet]: "Feet", [EquipmentSlot.OffHand]: "Shields", [EquipmentSlot.Cloak]: "Cloaks"
 };
 const PAGE_SIZE = 8;
 const BUTTON_STYLE = "background:#334052;color:#fff0ce;border:1px solid #8a754f;padding:7px 10px;cursor:pointer;border-radius:4px;font:inherit";
@@ -22,6 +22,10 @@ function categoryOf(item: Item): Category {
 // Preview the same deterministic factories used by giveArenaItem. No item is
 // granted until the user clicks an action; catalogue IDs remain unchanged.
 const entries = ARENA_ITEMS.flatMap(entry => {
+    // Retain legacy grant IDs for fixtures, but present one canonical selection
+    // for original gear. Leg armour is a deliberate Utumno-specific extension.
+    if (entry.id === "starting:shield" || entry.id.startsWith("weapon:")) return [];
+    if (entry.id.startsWith("wearable:") && entry.create()?.equipmentSlot !== EquipmentSlot.Legs) return [];
     const item = entry.create();
     return item ? [{ id: entry.id, label: entry.label, item, category: categoryOf(item) }] : [];
 }).sort((a, b) => a.item.name.localeCompare(b.item.name) || a.id.localeCompare(b.id));
@@ -31,7 +35,7 @@ function describeItem(item: Item): string {
         const { count, sides, bonus } = item.damage;
         return `${count}d${sides}${bonus ? (bonus > 0 ? `+${bonus}` : bonus) : ""} damage · ${item.toHit >= 0 ? "+" : ""}${item.toHit} hit`;
     }
-    if (item.type === ItemType.Armor) return `${item.defense} DEF`;
+    if (item.type === ItemType.Armor) return `${item.defense} DEF` + (item.originalKindId !== undefined && item.defense !== item.originalBaseDefense ? ` (${item.originalBaseDefense} base, ${item.defense-item.originalBaseDefense>=0?"+":""}${item.defense-item.originalBaseDefense} bonus)` : "");
     return "";
 }
 
