@@ -9,6 +9,7 @@ export interface WeaponEvaluationContext {
     strengthIndex?: number;
     dexterityIndex?: number;
     armorToHit?: number;
+    temporaryToHit?: number;
     monsterAC?: number;
 }
 /** Expected weapon damage per second including actual original Warrior attack timing.
@@ -21,7 +22,7 @@ export function weaponScore(item: Item | undefined, context: WeaponEvaluationCon
     const statBonus = context.strengthIndex === undefined || context.dexterityIndex === undefined
         ? 0 : warriorStatToHitBonus(context.strengthIndex, context.dexterityIndex);
     const hit = playerHitChance(context.level ?? 1, item.toHit, context.armorToHit ?? 0,
-        context.monsterAC ?? 0, true, statBonus);
+        context.monsterAC ?? 0, true, statBonus + (context.temporaryToHit ?? 0));
     const interval = item.originalKindId !== undefined
         ? warriorAttackIntervalMs(item, 110, context.strengthIndex, context.dexterityIndex)
         : Math.max(250, item.attackIntervalMs ?? 500);

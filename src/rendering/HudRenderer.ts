@@ -40,6 +40,10 @@ export class HudRenderer extends Container {
             case ConsumableEffect.Boldness: return "Removes fear";
             case ConsumableEffect.ResistHeat: return "Temporarily reduces fire damage to one third";
             case ConsumableEffect.ResistCold: return "Temporarily reduces cold damage to one third";
+            case ConsumableEffect.Heroism: return "Heals 10 HP; +10 max HP, +12 to-hit, fear immunity";
+            case ConsumableEffect.BerserkStrength: return "Heals 30 HP; +30 max HP, +24 to-hit, -10 AC, fear immunity";
+            case ConsumableEffect.Blessing: return "Temporarily grants +10 to-hit and +5 AC";
+            case ConsumableEffect.HolyChant: return "Longer blessing: +10 to-hit and +5 AC";
             case ConsumableEffect.Weakness: return "Drains Strength";
             case ConsumableEffect.Clumsiness: return "Drains Dexterity";
             case ConsumableEffect.RestoreStrength: return "Restores drained Strength";
@@ -68,6 +72,7 @@ export class HudRenderer extends Container {
         const player = this.comparisonPlayer;
         const context = player ? {
             level: player.level, strengthIndex: player.strengthIndex, dexterityIndex: player.dexterityIndex,
+            temporaryToHit: player.temporaryToHitBonus,
             armorToHit: Object.values(player.equippedArmorSlots).reduce((n, armour) => n + (armour?.toHit ?? 0), 0)
         } : undefined;
         return equipmentComparison(item, worn, context);
@@ -482,8 +487,15 @@ export class HudRenderer extends Container {
             const detail = item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
                 : item.type === ItemType.Armor ? `Defense: ${item.defense}`
                 : this.consumableDescription(item);
-            const valueDetail = this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "" : `    •    Value: ${item.value} gold`;
-            this.invText(`${detail}${valueDetail}`.slice(0, 55), 36, INVENTORY_LAYOUT.footerDetail.y, INVENTORY_LAYOUT.footerDetail.size, 0xcbb69b);
+            const known = !this.itemKnowledge || this.itemKnowledge.isKnown(item);
+            if (item.type === ItemType.Consumable) {
+                // Keep the price independent of description length and never leak mystery values.
+                this.invText(detail, 36, INVENTORY_LAYOUT.footerDetail.y, INVENTORY_LAYOUT.footerDetail.size, 0xcbb69b);
+                if (known) this.invText(`Value: ${item.value} gold`, 36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
+            } else {
+                const valueDetail = known ? `    •    Value: ${item.value} gold` : "";
+                this.invText(`${detail}${valueDetail}`.slice(0, 55), 36, INVENTORY_LAYOUT.footerDetail.y, INVENTORY_LAYOUT.footerDetail.size, 0xcbb69b);
+            }
             if (!this.selectedEquipment && item.type !== ItemType.Consumable) {
                 const worn = item.type === ItemType.Weapon ? equippedWeapon
                     : EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
@@ -557,20 +569,26 @@ export class HudRenderer extends Container {
         });
         this.invText("Red = drained attribute", 34, 389, 13, red);
         this.invText("COMBAT STATISTICS", 379, 95, 17, gold);
-        const stats = [
+        const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
+        const stats: [string, string, number?][] = [
             ["Avg. damage / hit*", summary.averageDamage.toFixed(1)],
             ["Attacks / sec*", summary.attacksPerSecond.toFixed(2)],
-            ["Armour class", String(summary.armorClass)],
+            ["Melee to-hit bonus", signed(summary.meleeToHit), summary.temporaryToHit],
+            ["Armour class", String(summary.armorClass), summary.temporaryArmor],
+            ["Maximum HP", String(summary.maxHealth), summary.temporaryMaxHealth],
             ["Hit chance (AC 10)*", `${(summary.hitChance * 100).toFixed(1)}%`],
             ["Movement actions / sec*", summary.movementRate.toFixed(2)],
             ["Saving throw", `${summary.savingThrow}%`]
         ];
-        stats.forEach(([label, value], index) => {
+        stats.forEach(([label, value, temporary = 0], index) => {
             const x = 378 + (index % 2) * 194;
-            const y = 123 + Math.floor(index / 2) * 56;
-            this.inventoryWindow.addChild(new Graphics().roundRect(x, y, 186, 49, 4).fill(0x243037));
-            this.invText(label, x + 8, y + 5, 12, muted);
-            this.invText(value, x + 8, y + 22, 19, light);
+            const y = 123 + Math.floor(index / 2) * 44;
+            this.inventoryWindow.addChild(new Graphics().roundRect(x, y, 186, 40, 4).fill(0x243037));
+            this.invText(label, x + 8, y + 3, 12, muted);
+            this.invText(value, x + 8, y + 18, 16, light);
+            if (temporary !== 0) {
+                this.invText(`(${signed(temporary)})`, x + 145, y + 18, 15, temporary > 0 ? 0x9de1a3 : red, true);
+            }
         });
         this.invText("ACTIVE EFFECTS", 379, 299, 15, gold);
         if (!summary.effects.length) this.invText("No temporary effects", 379, 323, 14, muted);

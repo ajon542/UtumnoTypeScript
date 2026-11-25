@@ -36,6 +36,8 @@ import { Item, ItemType } from "../src/items/Item";
 import { EquipmentSlot } from "../src/items/EquipmentSlot";
 import { INVENTORY_LAYOUT } from "../src/rendering/InventoryLayout";
 import { Player } from "../src/entities/Player";
+import { ItemIdentification } from "../src/systems/ItemIdentification";
+import { createOriginalConsumable, originalConsumableKind } from "../src/data/OriginalConsumables";
 import { characterSummary, formatCharacterStat } from "../src/rendering/CharacterSummary";
 
 function getHud():any {
@@ -144,6 +146,49 @@ describe("M2.39.48b2 character tab", () => {
         expect(statLabel(hud, 239, 190).style.fill).toBe(originalColor);
     });
 
+    test("combat cards display live to-hit, armour and maximum HP with signed buff modifiers", () => {
+        const hud = getHud(), player = new Player(1, 1);
+        const base = characterSummary(player);
+        hud.setEquipmentComparisonPlayer(player);
+        hud.updateInventory([]);
+        clickTab(hud, "Character");
+        const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
+        const checkValues = (toHit: number, armor: number, hp: number) => {
+            expect(statLabel(hud, 386, 185).text).toBe(signed(base.meleeToHit + toHit));
+            expect(statLabel(hud, 580, 185).text).toBe(String(base.armorClass + armor));
+            expect(statLabel(hud, 386, 229).text).toBe(String(base.maxHealth + hp));
+        };
+        checkValues(0, 0, 0);
+        expect(statLabel(hud, 523, 185)).toBeUndefined();
+        player.extendCombatBuff("heroism", 26);
+        hud.updateInventory([]);
+        checkValues(12, 0, 10);
+        expect(statLabel(hud, 523, 185).text).toBe("(+12)");
+        expect(statLabel(hud, 523, 185).style.fill).toBe(0x9de1a3);
+        expect(statLabel(hud, 523, 229).text).toBe("(+10)");
+        player.extendCombatBuff("berserk", 26);
+        hud.updateInventory([]);
+        checkValues(36, -10, 40);
+        expect(statLabel(hud, 717, 185).text).toBe("(-10)");
+        expect(statLabel(hud, 717, 185).style.fill).toBe(0xf18b83);
+        player.extendCombatBuff("blessing", 13);
+        hud.updateInventory([]);
+        checkValues(46, -5, 40);
+        expect(statLabel(hud, 717, 185).text).toBe("(-5)");
+        player.clearTimedStatusEffects();
+        player.extendCombatBuff("blessing", 13);
+        hud.updateInventory([]);
+        checkValues(10, 5, 0);
+        expect(statLabel(hud, 717, 185).text).toBe("(+5)");
+        expect(statLabel(hud, 717, 185).style.fill).toBe(0x9de1a3);
+        player.updateMonsterStatuses(player.blessingRemainingMs);
+        hud.updateInventory([]);
+        checkValues(0, 0, 0);
+        expect(statLabel(hud, 523, 185)).toBeUndefined();
+        expect(statLabel(hud, 717, 185)).toBeUndefined();
+        expect(statLabel(hud, 523, 229)).toBeUndefined();
+    });
+
     test("identification uses backpack temporarily and cannot switch away from its target selection", () => {
         const hud = getHud();
         hud.setEquipmentComparisonPlayer(new Player(1, 1));
@@ -177,5 +222,41 @@ describe("M2.39.48b2 character tab", () => {
         expect(after.effects).toEqual([
             {label:"Afraid 3s",harmful:true}, {label:"Resist fire 2s",harmful:false}, {label:"Resist cold 3s",harmful:false}
         ]);
+    });
+});
+
+
+describe("Consumable inventory values", () => {
+    test("identified scrolls and potions retain their full description and value", () => {
+        const hud = getHud(), knowledge = new ItemIdentification(() => 0.5);
+        hud.setItemIdentification(knowledge);
+        for (const [id, price, description] of [
+            [217, 15, "Temporarily grants +10 to-hit and +5 AC"],
+            [218, 40, "Longer blessing: +10 to-hit and +5 AC"],
+            [258, 100, "Heals 30 HP; +30 max HP, +24 to-hit, -10 AC, fear immunity"],
+            [226, 0, "Drains Strength"]
+        ] as const) {
+            const item = createOriginalConsumable(originalConsumableKind(id)!)!;
+            knowledge.identify(item);
+            hud.updateInventory([item]);
+            const labels = (hud.inventoryWindow.children as any[]).filter(node => node instanceof Text);
+            expect(labels.some(node => node.text === description && node.position.y === INVENTORY_LAYOUT.footerDetail.y)).toBe(true);
+            expect(labels.some(node => node.text === `Value: ${price} gold` && node.position.y === INVENTORY_LAYOUT.footerSpeed.y)).toBe(true);
+        }
+    });
+
+    test("unknown and tried consumables do not expose their value", () => {
+        const hud = getHud(), knowledge = new ItemIdentification(() => 0.5);
+        const item = createOriginalConsumable(originalConsumableKind(217)!)!;
+        hud.setItemIdentification(knowledge);
+        const visiblePrice = () => (hud.inventoryWindow.children as any[]).some(node => node instanceof Text && node.text.includes("Value:"));
+        hud.updateInventory([item]);
+        expect(visiblePrice()).toBe(false);
+        knowledge.markTried(item);
+        hud.updateInventory([item]);
+        expect(visiblePrice()).toBe(false);
+        knowledge.identify(item);
+        hud.updateInventory([item]);
+        expect(visiblePrice()).toBe(true);
     });
 });

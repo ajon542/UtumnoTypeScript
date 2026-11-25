@@ -184,6 +184,9 @@ export class Game {
             this.player.isHasted ? `FAST ${Math.ceil(this.player.hasteRemainingMs / 1000)}s` : "",
             this.player.fireOppositionRemainingMs > 0 ? `RESIST FIRE ${Math.ceil(this.player.fireOppositionRemainingMs / 1000)}s` : "",
             this.player.coldOppositionRemainingMs > 0 ? `RESIST COLD ${Math.ceil(this.player.coldOppositionRemainingMs / 1000)}s` : "",
+            this.player.heroismRemainingMs > 0 ? `HEROISM ${Math.ceil(this.player.heroismRemainingMs / 1000)}s` : "",
+            this.player.berserkRemainingMs > 0 ? `BERSERK ${Math.ceil(this.player.berserkRemainingMs / 1000)}s` : "",
+            this.player.blessingRemainingMs > 0 ? `BLESSED ${Math.ceil(this.player.blessingRemainingMs / 1000)}s` : "",
             this.player.cutSeverity > 0 ? `BLEEDING ${this.player.cutSeverity}` : "",
             this.trapAlertRemainingMs > 0 ? this.trapAlertText : ""
         ].filter(Boolean).join("  ");

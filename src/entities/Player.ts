@@ -59,6 +59,42 @@ export class Player extends Entity {
     // Temporary elemental opposition is independent of equipment/innate defenses.
     public fireOppositionRemainingMs = 0;
     public coldOppositionRemainingMs = 0;
+    // Source xtra1.cpp: separate heroism and berserk timers; blessing and
+    // holy chant share one timer. Bonuses apply only while active.
+    public heroismRemainingMs = 0;
+    public berserkRemainingMs = 0;
+    public blessingRemainingMs = 0;
+    public get temporaryToHitBonus(): number {
+        return (this.heroismRemainingMs > 0 ? 12 : 0) +
+            (this.berserkRemainingMs > 0 ? 24 : 0) + (this.blessingRemainingMs > 0 ? 10 : 0);
+    }
+    public get temporaryArmorBonus(): number {
+        return (this.berserkRemainingMs > 0 ? -10 : 0) + (this.blessingRemainingMs > 0 ? 5 : 0);
+    }
+    public get temporaryMaxHealthBonus(): number {
+        return (this.heroismRemainingMs > 0 ? 10 : 0) + (this.berserkRemainingMs > 0 ? 30 : 0);
+    }
+    public get resistsFear(): boolean {
+        return this.statusDefenses.fearResistance || this.heroismRemainingMs > 0 || this.berserkRemainingMs > 0;
+    }
+    private syncBuffHealth(previousBonus: number): void {
+        const difference = this.temporaryMaxHealthBonus - previousBonus;
+        if (difference === 0) return;
+        this.maxHealth += difference;
+        this.health = Math.min(this.health, this.maxHealth);
+    }
+    /** Extend a source timer without multiplying its bonuses. HP overflow is
+     * clamped when a buff expires, rather than subtracting HP or dealing damage. */
+    public extendCombatBuff(buff: "heroism" | "berserk" | "blessing", turns: number): boolean {
+        if (this.isDead || !Number.isFinite(turns) || turns <= 0) return false;
+        const previousBonus = this.temporaryMaxHealthBonus;
+        const key = buff === "heroism" ? "heroismRemainingMs" : buff === "berserk" ? "berserkRemainingMs" : "blessingRemainingMs";
+        const observed = this[key] === 0;
+        const unit = 10 * ORIGINAL_ENERGY_STEP_MS;
+        this[key] = Math.min(10000 * unit, this[key] + Math.floor(turns) * unit);
+        this.syncBuffHealth(previousBonus);
+        return observed;
+    }
     public cutSeverity = 0;
     private cutTickMs = 0;
     public get isSlowed(): boolean { return this.slowRemainingMs > 0; }
@@ -83,6 +119,9 @@ export class Player extends Entity {
         this.blindnessRemainingMs = this.confusionRemainingMs = this.fearRemainingMs = 0;
         this.slowRemainingMs = this.hasteRemainingMs = 0;
         this.fireOppositionRemainingMs = this.coldOppositionRemainingMs = 0;
+        const previousBonus = this.temporaryMaxHealthBonus;
+        this.heroismRemainingMs = this.berserkRemainingMs = this.blessingRemainingMs = 0;
+        this.syncBuffHealth(previousBonus);
         this.cutSeverity = this.poisonTickMs = this.cutTickMs = 0;
     }
 
@@ -138,7 +177,7 @@ export class Player extends Entity {
      * use max(current, old+new), represented in 500ms world-tick units. */
     public resistOriginalSpell(spell: "SCARE" | "BLIND" | "CONF" | "CAUSE_1"): boolean {
         const d = this.statusDefenses;
-        if ((spell === "SCARE" && d.fearResistance) ||
+        if ((spell === "SCARE" && this.resistsFear) ||
             (spell === "BLIND" && d.blindnessResistance) ||
             (spell === "CONF" && d.confusionResistance)) return true;
         return this.statusRoll() * 100 < Math.max(0, Math.min(100, d.savingThrowPercent));
@@ -146,7 +185,7 @@ export class Player extends Entity {
     public applyOriginalSpellStatus(spell: "SCARE" | "BLIND" | "CONF", turns: number): void {
         if (this.isDead) return;
         const ms = Math.max(0, Math.floor(turns)) * 10 * ORIGINAL_ENERGY_STEP_MS;
-        if (spell === "SCARE") this.fearRemainingMs += ms;
+        if (spell === "SCARE" && !this.resistsFear) this.fearRemainingMs += ms;
         if (spell === "BLIND") this.blindnessRemainingMs += ms;
         if (spell === "CONF") this.confusionRemainingMs += ms;
         console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][APPLY] ${spell} | Added ${ms}ms | HP ${this.health}/${this.maxHealth}`);
@@ -158,7 +197,7 @@ export class Player extends Entity {
         const defenses = this.statusDefenses;
         if (effect === "BLIND" && defenses.blindnessResistance) return;
         if (effect === "CONFUSE" && defenses.confusionResistance) return;
-        if (effect === "TERRIFY" && (defenses.fearResistance ||
+        if (effect === "TERRIFY" && (this.resistsFear ||
             this.statusRoll() * 100 < Math.max(0, Math.min(100, defenses.savingThrowPercent)))) return;
         const turns = (effect === "BLIND" ? 10 : 3) + 1 +
             Math.floor(Math.max(0, random()) * Math.max(1, Math.floor(level)));
@@ -316,6 +355,11 @@ export class Player extends Entity {
         this.hasteRemainingMs = Math.max(0, this.hasteRemainingMs - dt);
         this.fireOppositionRemainingMs = Math.max(0, this.fireOppositionRemainingMs - dt);
         this.coldOppositionRemainingMs = Math.max(0, this.coldOppositionRemainingMs - dt);
+        const previousBuffHealth = this.temporaryMaxHealthBonus;
+        this.heroismRemainingMs = Math.max(0, this.heroismRemainingMs - dt);
+        this.berserkRemainingMs = Math.max(0, this.berserkRemainingMs - dt);
+        this.blessingRemainingMs = Math.max(0, this.blessingRemainingMs - dt);
+        this.syncBuffHealth(previousBuffHealth);
         if (this.cutSeverity > 0) {
             this.cutTickMs += dt;
             while (this.cutTickMs >= 10 * ORIGINAL_ENERGY_STEP_MS && this.cutSeverity > 0 && !this.isDead) {
@@ -562,6 +606,7 @@ export class Player extends Entity {
             strengthIndex: this.strengthIndex,
             dexterityIndex: this.dexterityIndex,
             armorToHit: Object.values(this.equippedArmorSlots).reduce((n, armor) => n + (armor?.toHit ?? 0), 0),
+            temporaryToHit: this.temporaryToHitBonus,
             monsterAC: 10
         };
     }
@@ -588,7 +633,7 @@ export class Player extends Entity {
     public get defensePower(): number {
         const equipmentAC = EQUIPPABLE_ARMOR_SLOTS.reduce((total, slot) => total + (this.equippedArmorSlots[slot]?.defense ?? 0), 0);
         // Original source xtra1.cpp adds DEX to_a to all equipped armour AC.
-        return equipmentAC + warriorDexterityArmorBonus(this.dexterityIndex);
+        return equipmentAC + warriorDexterityArmorBonus(this.dexterityIndex) + this.temporaryArmorBonus;
     }
 
     /** Pre-rolled Human Warrior maximum HP at a given level. */
@@ -599,7 +644,7 @@ export class Player extends Entity {
 
     private levelUp(): void {
         this.level++;
-        this.maxHealth = this.hitPointProgression[Math.min(this.level, this.hitPointProgression.length) - 1];
+        this.maxHealth = this.hitPointProgression[Math.min(this.level, this.hitPointProgression.length) - 1] + this.temporaryMaxHealthBonus;
 
         console.log(
             `[UTUMNO][BALANCE][PLAYER][LEVEL] Level ${this.level} | Max HP ${this.maxHealth} | XP to next ${this.experienceToNextLevel}`
@@ -614,7 +659,7 @@ export class Player extends Entity {
         this.level = target;
         this.experience = this.experienceAtCurrentLevel;
         this.experienceFraction = 0;
-        this.maxHealth = this.maxHealthAtLevel(target);
+        this.maxHealth = this.maxHealthAtLevel(target) + this.temporaryMaxHealthBonus;
         this.health = Math.min(this.health, this.maxHealth);
     }
 

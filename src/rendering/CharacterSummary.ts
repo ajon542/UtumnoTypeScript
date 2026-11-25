@@ -35,8 +35,14 @@ export function characterSummary(player: Player) {
         warriorAttackIntervalMs(weapon, speed, player.strengthIndex, player.dexterityIndex)
     );
     const armorToHit = Object.values(player.equippedArmorSlots).reduce((n, item) => n + (item?.toHit ?? 0), 0);
+    const temporaryToHit = player.temporaryToHitBonus;
+    const temporaryArmor = player.temporaryArmorBonus;
+    const temporaryMaxHealth = player.temporaryMaxHealthBonus;
+    const statToHit = warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex) + temporaryToHit;
+    // Same raw modifier used by melee hit rolls (before the level-based skill multiplier).
+    const meleeToHit = (weapon?.toHit ?? 0) + armorToHit + statToHit;
     const hitChance = playerHitChance(player.level, weapon?.toHit ?? 0, armorToHit,
-        EQUIPMENT_REFERENCE_MONSTER_AC, !player.isBlind, warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex));
+        EQUIPMENT_REFERENCE_MONSTER_AC, !player.isBlind, statToHit);
     const movementRate = 1000 * energyAtSpeed(speed) / (ORIGINAL_ENERGY_PER_ACTION * ORIGINAL_ENERGY_STEP_MS);
     const timed = [
         ["Poisoned", player.poisonRemainingMs, true],
@@ -47,12 +53,16 @@ export function characterSummary(player: Player) {
         ["Slowed", player.slowRemainingMs, true],
         ["Hasted", player.hasteRemainingMs, false],
         ["Resist fire", player.fireOppositionRemainingMs, false],
-        ["Resist cold", player.coldOppositionRemainingMs, false]
+        ["Resist cold", player.coldOppositionRemainingMs, false],
+        ["Heroism", player.heroismRemainingMs, false],
+        ["Berserk", player.berserkRemainingMs, false],
+        ["Blessed", player.blessingRemainingMs, false]
     ] as const;
     const effects = timed.filter(([, ms]) => ms > 0).map(([name, ms, harmful]) => ({
         label: `${name} ${Math.ceil(ms / 1000)}s`, harmful: Boolean(harmful)
     }));
     if (player.cutSeverity > 0) effects.push({ label: `Bleeding ${player.cutSeverity}`, harmful: true });
     return { attributes, averageDamage, attacksPerSecond: 1000 / interval, armorClass: player.defensePower,
+        meleeToHit, temporaryToHit, temporaryArmor, temporaryMaxHealth, maxHealth: player.maxHealth,
         hitChance, movementRate, savingThrow: player.statusDefenses.savingThrowPercent, effects };
 }

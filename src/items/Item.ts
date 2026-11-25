@@ -20,7 +20,8 @@ export enum ConsumableEffect {
     Identify, PhaseDoor, Teleport, Light, Darkness,
     MagicMapping, DetectTreasure, DetectObjects, DetectTraps, LocateDoorsStairs,
     SlowPoison, Boldness, ResistHeat, ResistCold, Weakness, Clumsiness,
-    RestoreStrength, RestoreDexterity, Water, AppleJuice, SlimeMoldJuice
+    RestoreStrength, RestoreDexterity, Water, AppleJuice, SlimeMoldJuice,
+    Heroism, BerserkStrength, Blessing, HolyChant
 }
 
 export interface ItemOptions {

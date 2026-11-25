@@ -110,6 +110,24 @@ export class ConsumableSystem {
                 player[key] = Math.min(turnsMs(10000), player[key] + turnsMs(11 + randint0(10, rng)));
                 return outcome(observed ? `You feel resistant to ${fire ? "fire" : "cold"}!` : "You feel no different.", observed);
             }
+            case ConsumableEffect.Heroism:
+            case ConsumableEffect.BerserkStrength: {
+                const berserk = item.effect === ConsumableEffect.BerserkStrength;
+                // cmd6.cpp: heal existing HP first, remove fear, then raise maximum HP.
+                const healed = player.heal(berserk ? 30 : 10) > 0;
+                const wasAfraid = player.isAfraid;
+                player.fearRemainingMs = 0;
+                const started = player.extendCombatBuff(berserk ? "berserk" : "heroism", 26 + randint0(25, rng));
+                return outcome(started ? (berserk ? "You feel like a killing machine!" : "You feel like a hero!") :
+                    healed ? "You feel better." : wasAfraid ? "You feel bolder now." : "You feel no different.",
+                    healed || wasAfraid || started);
+            }
+            case ConsumableEffect.Blessing:
+            case ConsumableEffect.HolyChant: {
+                const chant = item.effect === ConsumableEffect.HolyChant;
+                const started = player.extendCombatBuff("blessing", chant ? 13 + randint0(24, rng) : 7 + randint0(12, rng));
+                return outcome(started ? "You feel righteous!" : "You feel no different.", started);
+            }
             case ConsumableEffect.Weakness:
             case ConsumableEffect.Clumsiness: {
                 const strength = item.effect === ConsumableEffect.Weakness;

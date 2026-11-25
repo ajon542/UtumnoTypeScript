@@ -38,7 +38,7 @@ export class PlayerCombatSystem {
         const accuracy = (() => {
             const armorToHit = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);
             const weaponToHit = player.equippedWeapon?.toHit ?? 0;
-            const statToHit = warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex);
+            const statToHit = (warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex) + (player.temporaryToHitBonus ?? 0));
             const quality = meleeAttackQuality(player.level, weaponToHit, armorToHit, statToHit);
             const ac = monster.originalArmorClass ?? 0;
             return ` | Stat To-Hit +${statToHit} | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac, !player.isBlind && originalMonsterDetected(monster, player), statToHit) * 100).toFixed(1)}% | Blows ${warriorBlowsPerRound(player.equippedWeapon, player.strengthIndex, player.dexterityIndex)} | Attack Interval ${Math.round(this.attackCooldown)}ms`;
