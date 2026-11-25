@@ -1,3 +1,4 @@
+import type { CombatObserver } from "./CombatTelemetry";
 import { MONSTER_DEFINITIONS, MonsterType } from "../data/MonsterConfig";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Monster } from "../entities/Monster";
@@ -58,7 +59,7 @@ export function blinkOriginalMonster(monster: Monster, player: Player, others: r
  */
 export function tryOriginalMonsterSpell(
     monster: Monster, player: Player, level: DungeonLevel, monsters: readonly Monster[],
-    random: Random = Math.random, world?: UtilitySpellWorld
+    random: Random = Math.random, world?: UtilitySpellWorld, observer?: CombatObserver
 ): boolean {
     if (monster.isDead || player.isDead) return false;
     const race = MONSTER_DEFINITIONS[monster.type];
@@ -74,15 +75,19 @@ export function tryOriginalMonsterSpell(
         throw new Error(`Unsupported source monster spell ${spell} for ${race.name ?? MonsterType[monster.type]}`);
     }
     const levelNumber = Math.max(1, race.originalDepth ?? 1);
+    const before = player.health;
+    const report = (details: Record<string, unknown> = {}) => observer?.({kind:"spell", monster:monster.type, spell, casterHP:monster.health, hpLost:before-player.health, before, after:player.health, ...details});
     if (PROJECTION_SET.has(spell)) {
         const spec = originalProjectionSpell(spell as ProjectionSpell, monster.health, levelNumber,
             race.originalFlags?.includes("POWERFUL") ?? false, random);
-        resolveOriginalMonsterProjection(level, monster, player, monsters, spec, random);
+        const geometry = resolveOriginalMonsterProjection(level, monster, player, monsters, spec, random);
+        report({raw:spec.damage, element:spec.element, shape:spec.shape, impact:geometry.impact, playerHit:geometry.cells.some(c=>c.x===player.x&&c.y===player.y), distance:geometry.cells.find(c=>c.x===player.x&&c.y===player.y)?.distance??null, defenses:{...player.statusDefenses}, fireOppositionMs:player.fireOppositionRemainingMs, coldOppositionMs:player.coldOppositionRemainingMs});
         console.log(`[UTUMNO][BALANCE][MONSTER][SPELL] ${race.name ?? MonsterType[monster.type]} | ${spell} | Depth ${levelNumber} | Player ${player.health}/${player.maxHealth}`);
         return true;
     }
     if (UTILITY_SET.has(spell)) {
         castOriginalUtilitySpell(spell as UtilitySpell, monster, player, level, monsters, random, world);
+        report();
         console.log(`[UTUMNO][BALANCE][MONSTER][SPELL] ${race.name} | ${spell} | Depth ${levelNumber} | Player ${player.health}/${player.maxHealth}`);
         return true;
     }
@@ -122,6 +127,7 @@ export function tryOriginalMonsterSpell(
             break;
         }
     }
+    report();
     console.log(`[UTUMNO][BALANCE][MONSTER][SPELL] ${race.name ?? MonsterType[monster.type]} | ${spell} | Depth ${levelNumber} | Player ${player.health}/${player.maxHealth}`);
     return true;
 }

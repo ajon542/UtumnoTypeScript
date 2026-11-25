@@ -1,0 +1,76 @@
+import { Item, ItemType, ConsumableEffect, type ItemOptions } from "../items/Item";
+import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot } from "../items/EquipmentSlot";
+import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createOriginalWeaponKind, createOriginalArmorKind } from "../data/OriginalEquipment";
+import { ORIGINAL_CONSUMABLE_KINDS, createOriginalConsumable } from "../data/OriginalConsumables";
+import { CONSUMABLE_DEFINITIONS, createConsumableItem, createWeaponItem } from "../items/ItemFactory";
+import { WEAPON_DEFINITIONS } from "../data/WeaponConfig";
+import { WEARABLE_ARMOR_DEFINITIONS } from "../data/ArmorConfig";
+import { createWearableArmorItem } from "../items/ItemFactory";
+import type { Player } from "../entities/Player";
+import type { ItemIdentification } from "../systems/ItemIdentification";
+import { statIndex } from "../systems/WarriorStartingAttributes";
+
+/** Stable developer catalogue, no random enchantments. Actual Item factories. */
+export const ARENA_ITEMS = [
+    ...ORIGINAL_WEAPON_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Weapon — ${k.name}`,create:()=>createOriginalWeaponKind(k,1,()=>0.99)})),
+    ...ORIGINAL_ARMOR_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Armour — ${k.name}`,create:()=>createOriginalArmorKind(k,1,()=>0.99)})),
+    ...WEAPON_DEFINITIONS.map((k,i)=>({id:`weapon:${i}`,label:`Weapon — ${k.name} (adapter)`,create:()=>createWeaponItem(k,k.damageOptions[0])})),
+    {id:"starting:shield",label:"Armour — Small Metal Shield",create:()=>new Item("Small Metal Shield",ItemType.Armor,{equipmentSlot:EquipmentSlot.OffHand,defense:3,baseValue:50})},
+    ...WEARABLE_ARMOR_DEFINITIONS.map((k,i)=>({id:`wearable:${i}`,label:`Armour — ${k.name} (adapter)`,create:()=>createWearableArmorItem(k)})),
+    ...ORIGINAL_CONSUMABLE_KINDS.map(k=>({id:`original:${k.id}`,label:`Consumable — ${k.name}`,create:()=>createOriginalConsumable(k)})),
+    ...CONSUMABLE_DEFINITIONS.map((k,i)=>({id:`consumable:${i}`,label:`Consumable — ${k.name}`,create:()=>createConsumableItem(k)})),
+    {id:"starting:food",label:"Supply — Ration of Food",create:()=>new Item("Ration of Food",ItemType.Consumable,{baseValue:5})},
+    {id:"starting:torch",label:"Supply — Torch",create:()=>new Item("Torch",ItemType.Consumable,{baseValue:2})}
+].filter(k=>k.create()!=null);
+
+interface ItemSnapshot extends ItemOptions { name:string; type:ItemType; quantity:number; knowledge:"known"|"tried"|"unknown"; }
+const itemSnapshot=(item:Item, knowledge:ItemIdentification):ItemSnapshot=>({
+    name:item.name,type:item.type,quantity:item.quantity,knowledge:knowledge.isKnown(item)?"known":knowledge.wasTried(item)?"tried":"unknown",
+    effect:item.effect,baseValue:item.baseValue,damage:item.damage?{...item.damage}:undefined,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot,
+    visualId:item.visualId,toHit:item.toHit,attackIntervalMs:item.attackIntervalMs,originalKindId:item.originalKindId,originalBaseToHit:item.originalBaseToHit,
+    originalBaseToDamage:item.originalBaseToDamage,originalBaseDefense:item.originalBaseDefense,originalArtifact:item.originalArtifact
+});
+export function exportArenaProfile(p:Player, knowledge:ItemIdentification) {
+    return {version:1,level:p.level,hp:Math.min(p.health,p.maxHealth-p.temporaryMaxHealthBonus),hpProgression:Array.from({length:50},(_,i)=>p.maxHealthAtLevel(i+1)),
+        xp:p.experience,xpFraction:p.experienceFraction,gold:p.gold,stats:{...p.currentStats},defenses:{...p.statusDefenses},
+        inventory:p.inventory.map(i=>itemSnapshot(i,knowledge)),weapon:p.equippedWeapon?itemSnapshot(p.equippedWeapon,knowledge):null,
+        armour:EQUIPPABLE_ARMOR_SLOTS.flatMap(slot=>{const i=p.equippedArmorSlots[slot];return i?[itemSnapshot(i,knowledge)]:[];})};
+}
+export type ArenaProfile=ReturnType<typeof exportArenaProfile>;
+function checkInt(v:unknown,min:number,max:number,label:string):number {
+    if(typeof v!=="number"||!Number.isSafeInteger(v)||v<min||v>max) throw new Error(`Invalid ${label}.`);return v;
+}
+function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowledge"]} {
+    if(!raw||typeof raw.name!=="string"||!raw.name.trim()||raw.name.length>200||![ItemType.Weapon,ItemType.Armor,ItemType.Consumable].includes(raw.type)) throw new Error("Invalid item.");
+    const quantity=checkInt(raw.quantity,1,999,"quantity");
+    if(raw.type!==ItemType.Consumable&&quantity!==1)throw new Error("Equipment cannot stack.");
+    if(!["known","tried","unknown"].includes(raw.knowledge))throw new Error("Invalid item knowledge.");
+    if(raw.type===ItemType.Weapon&&!raw.damage)throw new Error("Missing weapon dice.");
+    if(raw.damage){checkInt(raw.damage.count,1,100,"dice count");checkInt(raw.damage.sides,1,1000,"dice sides");checkInt(raw.damage.bonus,-1000,1000,"damage bonus");}
+    if(raw.type===ItemType.Armor&&!EQUIPPABLE_ARMOR_SLOTS.includes(raw.equipmentSlot as typeof EQUIPPABLE_ARMOR_SLOTS[number]))throw new Error("Unsupported armour slot.");
+    if(raw.type===ItemType.Consumable&&raw.effect!==undefined&&(typeof raw.effect!=="number"||typeof ConsumableEffect[raw.effect]!=="string"))throw new Error("Unsupported consumable effect.");
+    for(const field of ["baseValue","defense","strength","toHit","attackIntervalMs","originalKindId","originalBaseToHit","originalBaseToDamage","originalBaseDefense"] as const)if(raw[field]!==undefined)checkInt(raw[field],-1000,1000000,field);
+    if(raw.visualId!==undefined&&typeof raw.visualId!=="string")throw new Error("Invalid visual ID.");
+    if(raw.originalArtifact!==undefined&&typeof raw.originalArtifact!=="boolean")throw new Error("Invalid artifact flag.");
+    const item=new Item(raw.name,raw.type,{...raw,damage:raw.damage?{...raw.damage}:undefined});item.quantity=quantity;return {item,knowledge:raw.knowledge};
+}
+/** Validate and reconstruct before mutating the active test character. This is a
+ * loadout, not a save game: timers, movement and in-progress combat are excluded. */
+export function applyArenaProfile(p:Player, knowledge:ItemIdentification, raw:ArenaProfile):void {
+    if(!raw||raw.version!==1||!Array.isArray(raw.inventory)||raw.inventory.length>250||!Array.isArray(raw.armour)||raw.armour.length>6||!Array.isArray(raw.hpProgression)||raw.hpProgression.length!==50||!raw.stats||!raw.defenses)throw new Error("Invalid arena profile.");
+    const level=checkInt(raw.level,1,50,"level"),gold=checkInt(raw.gold,0,1000000000,"gold"),xp=checkInt(raw.xp,0,1000000000,"XP"),fraction=checkInt(raw.xpFraction,0,65535,"XP fraction");
+    const progression=raw.hpProgression.map((v,i)=>checkInt(v,i?raw.hpProgression[i-1]+1:19,i?raw.hpProgression[i-1]+19:19,"HP progression"));
+    const hp=checkInt(raw.hp,1,progression[level-1],"HP");
+    const stats={...p.currentStats},defenses={...p.statusDefenses};
+    for(const k of Object.keys(stats) as Array<keyof typeof stats>)stats[k]=checkInt(raw.stats[k],3,238,k);
+    for(const k of Object.keys(defenses) as Array<keyof typeof defenses>){const v=raw.defenses[k];if(k==="savingThrowPercent")defenses[k]=checkInt(v,0,100,k);else{if(typeof v!=="boolean")throw new Error(`Invalid ${k}.`);defenses[k]=v;}}
+    const inv=raw.inventory.map(parseItem),weapon=raw.weapon===null?null:parseItem(raw.weapon),armor=raw.armour.map(parseItem);
+    if(weapon&&weapon.item.type!==ItemType.Weapon)throw new Error("Invalid weapon slot.");
+    if(armor.some(a=>a.item.type!==ItemType.Armor)||new Set(armor.map(a=>a.item.equipmentSlot)).size!==armor.length)throw new Error("Invalid armour slots.");
+    p.debugRestoreHitPointProgression(progression);p.debugSetLevel(level);p.health=hp;p.gold=gold;p.experience=xp;p.experienceFraction=fraction;
+    Object.assign(p.currentStats,stats);p.strengthIndex=statIndex(stats.str);p.dexterityIndex=statIndex(stats.dex);Object.assign(p.statusDefenses,defenses);
+    p.inventory.splice(0,p.inventory.length,...inv.map(a=>a.item));p.equippedWeapon=weapon?.item;
+    for(const slot of EQUIPPABLE_ARMOR_SLOTS)delete p.equippedArmorSlots[slot];
+    for(const a of armor)p.equippedArmorSlots[a.item.equipmentSlot as typeof EQUIPPABLE_ARMOR_SLOTS[number]]=a.item;
+    knowledge.resetKnowledge();for(const a of [...inv,...armor,...(weapon?[weapon]:[])]){if(a.knowledge==="known")knowledge.identify(a.item);else if(a.knowledge==="tried")knowledge.markTried(a.item);}
+}

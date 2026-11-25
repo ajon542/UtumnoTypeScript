@@ -1,3 +1,4 @@
+import type { CombatObserver } from "../systems/CombatTelemetry";
 import { EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
 import { Entity } from "./Entity";
 import { Item, ItemType } from "../items/Item";
@@ -15,7 +16,7 @@ import { warriorStrengthDamageBonus, warriorDexterityArmorBonus } from "../syste
 
 export class Player extends Entity {
     public health: number;
-    private readonly hitPointProgression: readonly number[];
+    private hitPointProgression: readonly number[];
     public maxHealth = PLAYER_BASE_HEALTH;
 
     public level = 1;
@@ -440,12 +441,14 @@ export class Player extends Entity {
         this.health = this.maxHealth;
     }
 
+    public combatObserver?: CombatObserver;
     public takeDamage(amount: number): void {
         const healthBefore = this.health;
         // AngbandPlus AC affects the to-hit roll, not raw damage after a hit.
         const damage = Math.max(0, Math.floor(amount));
 
         this.health = Math.max(0, this.health - damage);
+        this.combatObserver?.({kind:"player-damage", incoming:amount, hpLost:healthBefore-this.health, before:healthBefore, after:this.health});
         
         console.log(
             `[UTUMNO][BALANCE][PLAYER][DAMAGE] Incoming ${amount} | Defense ${this.defensePower} | Damage ${damage} | HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
@@ -663,6 +666,10 @@ export class Player extends Entity {
     }
 
     /** Development-only level calibration. Called exclusively by src/debug. */
+    public debugRestoreHitPointProgression(values: readonly number[]): void {
+        this.hitPointProgression = [...values];
+    }
+
     public debugSetLevel(target: number): void {
         if (!Number.isSafeInteger(target) || target < 1 || target > this.hitPointProgression.length) {
             throw new RangeError("Unsupported Warrior level");

@@ -1,4 +1,7 @@
 import { Application, Container, Graphics, Text, type Ticker } from "pixi.js";
+import { ARENA_ITEMS, exportArenaProfile, applyArenaProfile, type ArenaProfile } from "../systems/ArenaProfile";
+import { CombatTelemetry } from "../systems/CombatTelemetry";
+import { statIndex } from "../systems/WarriorStartingAttributes";
 import { generateArena } from "../dungeon/ArenaGenerator";
 import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { TILE_SIZE } from "./GameConfig";
@@ -41,7 +44,7 @@ import { LevelGenerationSystem } from "../systems/LevelGenerationSystem";
 import { createStartingPlayer } from "../systems/PlayerCreationSystem";
 import { TreasureChestSystem } from "../systems/TreasureChestSystem";
 import { TreasureChestRendererManager } from "../rendering/TreasureChestRendererManager";
-import { createOriginalPressure, isValidLevelSeed, LevelRandomSession, randomLevelSeed } from "../systems/SeededLevelGeneration";
+import { createOriginalPressure, isValidLevelSeed, LevelRandomSession, randomLevelSeed, withRandomSource } from "../systems/SeededLevelGeneration";
 
 interface PlayerMoveInProgress {
     readonly originX: number;
@@ -101,25 +104,32 @@ export class Game {
     private readonly playerHealthBarDurationMs = 5000;
     private trapAlertRemainingMs = 0;
     private trapAlertText = "";
+    public readonly arenaTelemetry?: CombatTelemetry;
+    private arenaRandom?: () => number;
+    private runArenaRandom<T>(action: () => T): T { return this.arenaRandom ? withRandomSource(this.arenaRandom, action) : action(); }
     private suspended = false;
     private disposed = false;
     private readonly onTick = (ticker: Ticker): void => {
         if (this.suspended || this.disposed) return;
-        this.updateRealtime(ticker.deltaMS);
+        this.runArenaRandom(() => this.updateRealtime(ticker.deltaMS));
         this.hud.updateLootNotification(ticker.deltaMS);
     };
     constructor(
         private readonly app: Application,
-        private readonly arenaDepth?: number
+        private readonly arenaDepth?: number, arenaRandom?: () => number
     ) {
-        if (arenaDepth !== undefined) this.depth = arenaDepth;
+        if (arenaDepth !== undefined) {
+            this.depth = arenaDepth; this.arenaRandom = arenaRandom;
+            this.arenaTelemetry = new CombatTelemetry();
+            this.playerCombatSystem.observer = this.arenaTelemetry.record;
+        }
         this.app.stage.addChild(this.world);
         this.app.stage.addChild(this.hud);
         this.monsterStatusText.position.set(16, 226);
         this.app.stage.addChild(this.monsterStatusText);
         this.hud.setItemIdentification(this.itemIdentification);
         this.shopSystem.setItemIdentification(this.itemIdentification);
-        this.hud.onInventoryAction = (key: string) => this.handleKeyDown(new KeyboardEvent("keydown", { key }));
+        this.hud.onInventoryAction = (key: string) => this.runArenaRandom(() => this.handleKeyDown(new KeyboardEvent("keydown", { key })));
         this.hud.onEquipmentUnequip = slot => {
             const item = slot === "weapon" ? this.player.equippedWeapon : this.player.getEquippedArmor(slot);
             if (!item) return;
@@ -132,12 +142,12 @@ export class Game {
             this.world,
             () => this.level,
             () => !this.isGameOver && !this.shopSystem.isOpen && !this.hud.isInventoryOpen,
-            event => this.handleKeyDown(event),
-            (x, y) => this.handleWorldClick(x, y),
+            event => this.runArenaRandom(() => this.handleKeyDown(event)),
+            (x, y) => this.runArenaRandom(() => this.handleWorldClick(x, y)),
             // Redirect the in-progress step to another tile adjoining its
             // original square. Never change the sprite direction unless the
             // actual movement vector changes as well.
-            ([dx, dy]) => this.redirectPlayerStep(dx, dy),
+            ([dx, dy]) => this.runArenaRandom(() => this.redirectPlayerStep(dx, dy)),
             () => !this.suspended && !this.disposed
         );
         this.input.hasCombatTarget = () => this.combatTarget !== null;
@@ -172,7 +182,11 @@ export class Game {
 
     public get isArena(): boolean { return this.arenaDepth !== undefined; }
 
-    public spawnArenaMonsters(type: MonsterType, quantity: number, distance: number, sleeping: boolean, companions = false): number {
+    public spawnArenaMonsters(type: MonsterType, quantity: number, distance: number, sleeping: boolean, companions = false, startingHP?: number): number {
+        if (startingHP !== undefined && (!Number.isSafeInteger(startingHP) || startingHP < 1 || startingHP > 100000)) throw new Error("Starting monster HP must be 1–100000.");
+        return this.runArenaRandom(() => this.spawnArenaGroup(type,quantity,distance,sleeping,companions,startingHP));
+    }
+    private spawnArenaGroup(type: MonsterType, quantity: number, distance: number, sleeping: boolean, companions: boolean, startingHP?: number): number {
         if (!this.isArena || this.isGameOver) throw new Error("Enter or reset the arena first.");
         if (!MONSTER_DEFINITIONS[type] || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 ||
             !Number.isInteger(distance) || distance < 1 || distance > 12) throw new Error("Invalid monster, quantity (1–20) or distance (1–12).");
@@ -193,6 +207,8 @@ export class Game {
             if (group.length) leaders++;
             this.monsters.push(...group); added.push(...group);
         }
+        if (startingHP !== undefined) for (const m of added) if (m.type===type) m.health = Math.min(m.maxHealth,startingHP);
+        this.arenaTelemetry?.record({kind:"spawn", monster:type, quantity, distance, sleeping, companions, startingHP:startingHP??null, spawned:added.map(m=>({type:m.type,x:m.x,y:m.y,hp:m.health,maxHP:m.maxHealth}))});
         this.monsterRenderers.add(added,this.level,this.player);
         this.updateMonsterVisibility();
         console.log(`[UTUMNO][ARENA][SPAWN] ${MONSTER_DEFINITIONS[type].name} | Count ${added.length} | Distance ${distance} | Sleeping ${sleeping} | Companions ${companions}`);
@@ -201,6 +217,7 @@ export class Game {
 
     public clearArenaMonsters(): void {
         if (!this.isArena) throw new Error("Enter the arena first.");
+        this.arenaTelemetry?.record({kind:"clear-monsters", count:this.monsters.length});
         this.monsterRenderers.clear();
         this.monsters.splice(0);
         this.monsterSpawner.uniqueRegistry.reset();
@@ -210,7 +227,52 @@ export class Game {
 
     public resetArena(): void {
         if (!this.isArena) throw new Error("Enter the arena first.");
-        this.restart();
+        this.runArenaRandom(() => this.restart());
+        this.arenaTelemetry?.reset();
+    }
+
+    public configureArenaPlayer(level:number, hp:number|null, stats:Partial<Player["currentStats"]>, defenses:Partial<Player["statusDefenses"]>): void {
+        if (!this.isArena || this.isGameOver) throw new Error("Enter or reset the arena first.");
+        if (!Number.isInteger(level) || level<1 || level>50 || (hp!==null && (!Number.isInteger(hp)||hp<1||hp>100000))) throw new Error("Invalid player level or HP.");
+        for (const [key,value] of Object.entries(stats)) if (!Object.prototype.hasOwnProperty.call(this.player.currentStats,key)||!Number.isInteger(value)||value<3||value>238) throw new Error("Invalid attribute: "+key);
+        for (const [key,value] of Object.entries(defenses)) if (!Object.prototype.hasOwnProperty.call(this.player.statusDefenses,key) || (key==="savingThrowPercent" ? typeof value!=="number"||!Number.isInteger(value)||value<0||value>100 : typeof value!=="boolean")) throw new Error("Invalid defense: "+key);
+        this.player.debugSetLevel(level);
+        Object.assign(this.player.currentStats,stats);
+        this.player.strengthIndex=statIndex(this.player.currentStats.str); this.player.dexterityIndex=statIndex(this.player.currentStats.dex);
+        Object.assign(this.player.statusDefenses,defenses);
+        this.player.health=hp===null?this.player.maxHealth:Math.min(hp,this.player.maxHealth);
+        this.arenaTelemetry?.record({kind:"configure-player",level,hp:this.player.health,maxHP:this.player.maxHealth,stats:{...this.player.currentStats},defenses:{...this.player.statusDefenses}});
+        this.updateHud(); this.visibilitySystem.update(this.player); this.updateMonsterVisibility();
+    }
+    public giveArenaItem(id:string, quantity:number, equip:boolean):void {
+        if(!this.isArena || this.isGameOver) throw new Error("Enter or reset the arena first.");
+        if(!Number.isInteger(quantity)||quantity<1||quantity>99)throw new Error("Quantity must be 1–99.");
+        const item=ARENA_ITEMS.find(k=>k.id===id)?.create();if(!item)throw new Error("Unsupported item.");
+        if(item.type===ItemType.Consumable){item.quantity=quantity;this.player.addItem(item);}else{this.player.addItem(item);if(equip)this.player.equipItem(item);}
+        this.refreshArenaInventory();this.arenaTelemetry?.record({kind:"give-item",id,quantity:item.quantity,equip});
+    }
+    private refreshArenaInventory():void {
+        this.hud.updateInventory(this.player.inventory,this.player.equippedWeapon,this.player.equippedArmor,this.player.equippedArmorSlots);
+        this.updateHud();this.visibilitySystem.update(this.player);this.updateMonsterVisibility();
+    }
+    /** Read-only loadout export is also available for the parked normal character. */
+    public exportArenaPlayer():ArenaProfile {
+        return exportArenaProfile(this.player,this.itemIdentification);
+    }
+    public importArenaPlayer(profile:ArenaProfile):void {
+        if(!this.isArena||this.isGameOver||this.monsters.length||this.arenaTelemetry?.summary().elapsedMs)throw new Error("Import requires a fresh empty arena.");
+        applyArenaProfile(this.player,this.itemIdentification,profile);this.refreshArenaInventory();
+        this.arenaTelemetry?.record({kind:"import-player",profile:this.exportArenaPlayer()});
+    }
+    public arenaState() {
+        if (!this.isArena) throw new Error("Arena only.");
+        const p=this.player; return {depth:this.depth, player:{x:p.x,y:p.y,hp:p.health,maxHP:p.maxHealth,level:p.level,xp:p.experience,stats:{...p.currentStats},defenses:{...p.statusDefenses},weapon:p.equippedWeapon?.name??null}, monsters:this.monsters.map(m=>({type:m.type,x:m.x,y:m.y,hp:m.health,maxHP:m.maxHealth,sleep:m.originalSleep})), dead:this.isGameOver};
+    }
+    private arenaStatus = "";
+    private observeArenaStatus(): void {
+        if (!this.arenaTelemetry) return; const p=this.player;
+        const status={poison:p.poisonRemainingMs>0, paralysis:p.isParalyzed, blind:p.isBlind, confusion:p.isConfused, fear:p.isAfraid, slow:p.isSlowed, haste:p.isHasted, fireOpposition:p.fireOppositionRemainingMs>0,coldOpposition:p.coldOppositionRemainingMs>0,heroism:p.heroismRemainingMs>0,berserk:p.berserkRemainingMs>0,blessing:p.blessingRemainingMs>0,bleeding:p.cutSeverity>0};
+        const serialized=JSON.stringify(status); if (serialized!==this.arenaStatus) { this.arenaStatus=serialized; this.arenaTelemetry.record({kind:"status",status}); }
     }
 
     private updateRealtime(deltaMs: number): void {
@@ -235,6 +297,7 @@ export class Game {
         // Inventory and identification are menu decisions in the original
         // turn-based game. Don't let real-time monsters attack while a menu is open.
         if (this.hud.isInventoryOpen || this.shopSystem.isOpen) return;
+        this.arenaTelemetry?.advance(deltaMs);
         this.playerCombatSystem.update(deltaMs);
         this.playerActionClock.setSpeed(WARRIOR_BASE_SPEED + (this.player.isHasted ? 10 : 0) - (this.player.isSlowed ? 10 : 0));
         this.playerActionClock.update(deltaMs);
@@ -285,6 +348,7 @@ export class Game {
             }
         }
         this.monsterRenderers.updateTweens(deltaMs);
+        this.observeArenaStatus();
     }
 
     private loadLevel(
@@ -347,6 +411,7 @@ export class Game {
         recordStage("generation");
         this.level = generated.level;
         this.player = generated.player;
+        if (this.arenaTelemetry) { this.player.combatObserver = this.arenaTelemetry.record; this.arenaStatus=""; }
         this.hud.setEquipmentComparisonPlayer(this.player);
         this.updateHud();
         this.updateStairPrompt();
@@ -361,6 +426,7 @@ export class Game {
         this.movementSystem = new MovementSystem(this.level);
         this.navigation = new PlayerNavigationSystem(this.level);
         this.monsterSystem = new MonsterSystem(this.level);
+        this.monsterSystem.observer = this.arenaTelemetry?.record;
         this.monsterSystem.setReproductionBlocked((x,y) => !!this.monsterRenderers.getMonsterLeaving(x,y));
         this.visibilitySystem = new VisibilitySystem(this.level);
         this.visibilitySystem.update(this.player);
@@ -941,6 +1007,7 @@ export class Game {
         this.activePlayerStep = {
             originX, originY, targetX: this.player.x, targetY: this.player.y
         };
+        this.arenaTelemetry?.record({kind:"player-move",from:{x:originX,y:originY},to:{x:this.player.x,y:this.player.y},actionMs:this.playerActionClock.waitMs});
         this.playerRenderer.tweenToEntity(this.playerActionClock.waitMs);
         // Finish tile effects after movement ends, so redirected steps cannot collect abandoned loot.
     }
@@ -1104,7 +1171,9 @@ export class Game {
             to:{x:this.activePlayerStep.targetX,y:this.activePlayerStep.targetY}
         } : null);
         this.monsterSystem.update(this.monsters, this.player);
+        if (this.arenaTelemetry) for (const m of this.monsters) { const old=previousPositions.get(m); if (old && (old.x!==m.x||old.y!==m.y)) this.arenaTelemetry.record({kind:"monster-move",monster:m.type,from:old,to:{x:m.x,y:m.y}}); }
         const offspring = this.monsters.filter(monster => !previousPositions.has(monster) && !monster.isDead);
+        if (offspring.length) this.arenaTelemetry?.record({kind:"reproduction",offspring:offspring.map(m=>({type:m.type,x:m.x,y:m.y,hp:m.health}))});
         if (offspring.length) this.monsterRenderers.add(offspring, this.level, this.player);
         // Collateral projection deaths drop loot but grant no player XP.
         // Preserve the shared live-array reference used by dungeon pressure.

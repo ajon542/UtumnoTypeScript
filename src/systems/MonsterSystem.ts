@@ -1,3 +1,4 @@
+import type { CombatObserver } from "./CombatTelemetry";
 import { originalMoveDirections, originalRandomDirection, originalMonsterWillRun } from "./OriginalMonsterMovement";
 import { applyOriginalMonsterBlows } from "./OriginalMonsterCombat";
 import { tryOriginalReproduction } from "./OriginalReproduction";
@@ -19,6 +20,7 @@ export class MonsterSystem {
     private readonly lineOfSight: VisibilitySystem;
     private playerInFlight: GridTransit | null = null;
     private spellWorld?: UtilitySpellWorld;
+    public observer?: CombatObserver;
 
     private reproductionBlocked: (x: number, y: number) => boolean = () => false;
     public setReproductionBlocked(blocked: (x: number, y: number) => boolean): void { this.reproductionBlocked = blocked; }
@@ -57,6 +59,7 @@ export class MonsterSystem {
                 continue;
             }
 
+            this.observer?.({kind:"monster-energy-action", monster:monster.type, x:monster.x,y:monster.y});
             const sourceDistance = originalMonsterDistance(monster.x, monster.y, player.x, player.y);
             const awareness = MONSTER_DEFINITIONS[monster.type].originalAwareness ?? 0;
             const seesPlayer = sourceDistance <= 10 && this.lineOfSight.hasLineOfSight(
@@ -74,7 +77,7 @@ export class MonsterSystem {
                 if (tryOriginalMonsterSpell(monster, player, this.level, monsters, Math.random, world && {
                     ...world, playerTransitOrigin: this.playerInFlight?.from,
                     playerTeleported: () => { this.playerInFlight = null; world.playerTeleported(); }
-                })) continue;
+                }, this.observer)) continue;
                 const target = { x: player.x, y: player.y };
                 const randomMovement = monster.originalRandomMovement > 0 && Math.random() * 100 < monster.originalRandomMovement;
                 if (randomMovement) {
@@ -132,7 +135,7 @@ export class MonsterSystem {
      * Source door/wall abilities are not faked in the current tile model.
      */
     private attackOriginal(monster: Monster, player: Player, monsters: Monster[]): void {
-        if (applyOriginalMonsterBlows(monster, player)) {
+        if (applyOriginalMonsterBlows(monster, player, Math.random, this.observer)) {
             // melee1.cpp: thieves teleport after finishing all blows.
             blinkOriginalMonster(monster, player, monsters, this.level, Math.random, 25);
         }

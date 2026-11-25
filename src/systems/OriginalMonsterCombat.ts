@@ -1,3 +1,4 @@
+import type { CombatObserver } from "./CombatTelemetry";
 import { isMeleeAdjacent, chebyshevDistance } from "./MeleeRange";
 import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
@@ -8,7 +9,7 @@ import { originalHurtDamage, originalMonsterAttackQuality, rollOriginalHit } fro
  * EAT_ITEM/UN_BONUS remain unspawned until artifact/enchantment support exists.
  * A true return requests source-style teleport after theft.
  */
-export function applyOriginalMonsterBlows(monster: Monster, player: Player, random: () => number = Math.random): boolean {
+export function applyOriginalMonsterBlows(monster: Monster, player: Player, random: () => number = Math.random, observer?: CombatObserver): boolean {
     if (!isMeleeAdjacent(monster, player)) {
         console.warn(`[UTUMNO][BALANCE][PLAYER][OUT_OF_RANGE] ${MonsterType[monster.type]} | Monster (${monster.x},${monster.y}) | Player (${player.x},${player.y}) | Distance ${chebyshevDistance(monster, player)}`);
         return false;
@@ -22,6 +23,7 @@ export function applyOriginalMonsterBlows(monster: Monster, player: Player, rand
         const quality = originalMonsterAttackQuality(blow.effect, level);
         const ac = player.defensePower;
         if (!rollOriginalHit(quality, ac, random)) {
+            observer?.({kind:"monster-miss", monster:monster.type, method:blow.method, effect:blow.effect, quality, ac});
             console.log(`[UTUMNO][BALANCE][PLAYER][MISS] ${MonsterType[monster.type]} | ${blow.method}/${blow.effect} | Quality ${quality} | AC ${ac} | ${location}`);
             continue;
         }
@@ -30,11 +32,13 @@ export function applyOriginalMonsterBlows(monster: Monster, player: Player, rand
         for (let i = 0; i < count; i++) raw += 1 + Math.floor(random() * sides);
         const damage = blow.effect === "HURT" ? originalHurtDamage(raw, ac) : raw;
         console.log(`[UTUMNO][BALANCE][PLAYER][HIT] ${MonsterType[monster.type]} | ${blow.method}/${blow.effect} | Quality ${quality} | AC ${ac} | ${location} | Raw ${raw} | Damage ${damage}`);
+        const before = player.health;
         if (["ACID", "ELEC", "FIRE", "COLD"].includes(blow.effect)) {
             player.takeOriginalElementalDamage(blow.effect as "ACID"|"ELEC"|"FIRE"|"COLD", damage);
         } else if (damage > 0) {
             player.takeDamage(damage);
         }
+        observer?.({kind:"monster-hit", monster:monster.type, method:blow.method, effect:blow.effect, quality, ac, raw, preResistanceDamage:damage, hpLost:before-player.health, before, after:player.health});
         if (player.isDead) break;
         switch (blow.effect) {
             case "POISON": case "PARALYZE": player.applyMonsterStatus(blow.effect); break;

@@ -1,3 +1,4 @@
+import type { CombatObserver } from "./CombatTelemetry";
 import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { CombatSystem } from "./CombatSystem";
@@ -9,6 +10,7 @@ import { warriorAttackIntervalMs, warriorBlowsPerRound } from "./OriginalWarrior
 export class PlayerCombatSystem {
     private readonly combatSystem = new CombatSystem();
     private attackCooldown = 0;
+    public observer?: CombatObserver;
 
     constructor(private readonly groundItems: GroundItemSystem) {}
 
@@ -30,12 +32,14 @@ export class PlayerCombatSystem {
         this.attackCooldown = warriorAttackIntervalMs(player.equippedWeapon, 110, player.strengthIndex, player.dexterityIndex);
         onAttack?.();
         if (player.isAfraid) {
+            this.observer?.({kind:"player-fear-blocked", monster:monster.type});
             console.log(`[UTUMNO][BALANCE][PLAYER][FEAR_BLOCKED] ${MonsterType[monster.type]}`);
             return false;
         }
         const healthBefore = monster.health;
         const hit = this.combatSystem.attack(player, monster);
         const damage = healthBefore - monster.health;
+        this.observer?.({kind:hit?"player-hit":"player-miss", monster:monster.type, weapon:player.equippedWeapon?.name??"Unarmed", hpLost:damage, before:healthBefore, after:monster.health, cooldownMs:this.attackCooldown});
         // Diagnostic only: do not alter or add any RNG calls to original melee.
         const accuracy = (() => {
             const armorToHit = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);
@@ -47,6 +51,7 @@ export class PlayerCombatSystem {
         })();
         console.log(`[UTUMNO][BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${player.equippedWeapon?.name ?? "Unarmed"} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}${accuracy}`);
         if (!monster.isDead) return false;
+        this.observer?.({kind:"player-kill", monster:monster.type});
         const xpAwarded = player.gainMonsterExperience(monster.originalExperienceNumerator ?? monster.experienceReward);
         console.log(`[UTUMNO][BALANCE][MONSTER][KILL] Depth ${depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP +${xpAwarded} | Fraction ${player.experienceFraction}/65536 | Total XP ${player.experience}/${player.experienceToNextLevel}`);
         this.groundItems.drop(monster, depth);

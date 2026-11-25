@@ -15,6 +15,10 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
     banner.textContent = "COMBAT ARENA  ·  TEST CHARACTER  ·  F9 to exit";
     banner.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:8999;pointer-events:none;padding:7px 14px;background:#17241ded;color:#e3d39b;border:1px solid #ad9563;border-radius:4px;font:600 12px monospace;display:none";
     document.body.append(banner);
+    const liveStats=document.createElement("pre");liveStats.style.cssText="position:fixed;top:44px;right:12px;z-index:8999;pointer-events:none;padding:10px;background:#0c131ce8;color:#e4eadf;border:1px solid #8a754f;border-radius:5px;font:12px monospace;display:none";document.body.append(liveStats);
+    let statsEnabled=false;
+    const updateArenaStats=()=>{const stats=arena.active&&statsEnabled?arena.currentGame.arenaTelemetry?.summary():null;liveStats.style.display=stats?"block":"none";if(stats)liveStats.textContent=`ARENA STATS\nTime: ${(stats.elapsedMs/1000).toFixed(1)}s\nDealt: ${stats.damageDealt} (${stats.dealtPerSecond.toFixed(1)} DPS)\nReceived: ${stats.damageReceived} (${stats.receivedPerSecond.toFixed(1)} DPS)\nPlayer hits/misses: ${stats.playerHits}/${stats.playerMisses}\nMonster hits/misses: ${stats.monsterHits}/${stats.monsterMisses}\nSpells: ${Object.values(stats.spells).reduce((a,b)=>a+b,0)}\nMonster actions: ${stats.counts["monster-energy-action"]??0}`;};
+    const refreshAdapter=()=>{adapter=new GameAdapter(arena.currentGame);banner.style.display=arena.active?"block":"none";updateArenaStats();};
     const coverage = getOriginalMonsterCoverage();
     const overlay = document.createElement("div");
     overlay.id = "utumno-debug-room-labels";
@@ -90,13 +94,21 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         () => arena.active ? "ARENA — isolated test character" : `${coverage.activeCount}/${coverage.dungeonCount} races active; native depth ${coverage.maxActiveNativeDepth}${adapter.getDepth() > coverage.maxActiveNativeDepth ? " (beyond reviewed depth)" : ""}`,
         {
             active: () => arena.active,
-            enter: depth => { arena.enter(depth); adapter = new GameAdapter(arena.currentGame); banner.style.display = "block"; },
-            exit: () => { arena.exit(); adapter = new GameAdapter(game); banner.style.display = "none"; },
-            reset: () => arena.reset(), clear: () => arena.clear(),
-            spawn: (type, quantity, distance, sleeping, companions) => arena.spawn(type, quantity, distance, sleeping, companions)
+            enter: (depth,seed) => { arena.enter(depth,seed); refreshAdapter(); },
+            exit: () => { arena.exit(); refreshAdapter(); },
+            reset: () => {arena.reset();refreshAdapter();}, clear: () => arena.clear(),
+            spawn: (type, quantity, distance, sleeping, companions, startingHP) => arena.spawn(type, quantity, distance, sleeping, companions,startingHP),
+            profile:()=>arena.currentGame.exportArenaPlayer(),
+            configure:(level,hp,stats,defenses)=>arena.currentGame.configureArenaPlayer(level,hp,stats,defenses),
+            give:(id,qty,equip)=>arena.currentGame.giveArenaItem(id,qty,equip),
+            load:s=>{const n=arena.loadScenario(s);refreshAdapter();return n;},
+            telemetry:()=>arena.currentGame.arenaTelemetry!.export(),
+            resetStats:()=>{arena.currentGame.arenaTelemetry!.reset();updateArenaStats();},
+            showStats:show=>{statsEnabled=show;updateArenaStats();}
         }
     );
     app.ticker.add(updateLabels);
+    app.ticker.add(updateArenaStats);
     let wasRunning = false;
     const onKeyDown = (event: KeyboardEvent): void => {
         if (event.key === "F9" || (toolkit.isOpen && event.key === "Escape")) {
@@ -151,6 +163,7 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         window.removeEventListener("blur", onBlur, true);
         if (toolkit.isOpen && wasRunning) app.ticker.start();
         app.ticker.remove(updateLabels);
+        app.ticker.remove(updateArenaStats);liveStats.remove();
         arena.exit();
         banner.remove();
         overlay.remove();
