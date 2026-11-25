@@ -80,3 +80,10 @@ The runner uses the actual `ArenaSession.loadScenario`, `Game` and existing head
 - `initialSha256` fingerprints the full initial character/encounter state; `spawnSha256` fingerprints only the starting monsters. The comparison reports matching spawns, paired outcomes and B-minus-A differences. Different character choices can alter later RNG draw order; paired starting seeds are not proof of identical individual attack rolls. Changes to game mechanics or catalogues can also alter replay results across revisions.
 
 Run `npm run validate:arena-simulation` for repeatability, actual keyboard combat, interleaved comparison, isolated seed replay, stationary resistance, outcome classification, and malformed-scenario cleanup checks. No production gameplay rules change in this milestone.
+
+## M2.39.50a — Full item catalogue audit
+
+- [Full item mechanics audit](Utumno-full-item-mechanics-audit.md): source counts, category coverage, numeric field verification, all 78 property flags, implementation gaps and roadmap.
+- [Full item audit index](Utumno-full-item-audit-index.json): 433 base-kind records (including the placeholder), 80 ego definitions and 113 artifacts, original raw directives, typed fields, artifact base-kind links and coverage as of M2.39.49f3.
+
+These are development references, not runtime inputs. The current 116 source-ID-backed item adapters and all 396 existing allocation entries remain unchanged. No gameplay, loot probabilities or balance adjustments are included. Next: canonical equipment identity, separated base AC/enchantments, and supported slots/factories (50b).
