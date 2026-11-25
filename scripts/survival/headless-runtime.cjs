@@ -79,7 +79,8 @@ function loadGameModules() {
         return { Game: src('core/Game').Game, ...src('systems/SeededLevelGeneration'),
             ...src('dungeon/Tile'), ...src('systems/OriginalMonsterVisibility'),
             ...src('data/MonsterConfig'), ...src('data/OriginalConsumables'), ...src('items/Item'),
-            ...src('debug/GameAdapter'), ...src('debug/LevelExport') };
+            ...src('debug/GameAdapter'), ...src('debug/LevelExport'),
+            ...src('systems/OriginalWarriorMelee'), ...src('items/EquipmentSlot') };
     } finally {
         Module._load = original;
         if (oldTs) require.extensions['.ts'] = oldTs;
@@ -137,17 +138,23 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
     }
     // Observations expose only the explored terrain, rendered monsters and the
     // player's own inventory. No original IDs/effects for unidentified items.
-    function observe() {
+    function observe(resources = false) {
         const p = game.player, level = game.level;
         const tileRows = level.tiles.map(row => row.map(tile => {
             if (tile.visibility === modules.VisibilityState.Unexplored) return '?';
             return ['#', '.', '<', '>'][tile.type];
         }).join(''));
+        // Resource policy gets only stats displayed by the inventory/character UI.
+        const equipmentStats = item => item.type === modules.ItemType.Weapon ? {
+            averageDamage: item.damage ? item.damage.count * (item.damage.sides + 1) / 2 + item.damage.bonus : 0,
+            blowsPerRound: modules.warriorBlowsPerRound(item,p.strengthIndex,p.dexterityIndex)
+        } : { slot:item.equipmentSlot, defense:item.defense };
         const inventory = p.inventory.map((item, index) => {
             const known = game.itemIdentification.isKnown(item);
             return { index, name: game.itemIdentification.displayName(item),
                 type: item.type, known, quantity: item.quantity,
-                ...(known ? { effect: item.effect ?? null } : {}) };
+                ...(known ? { effect: item.effect ?? null } : {}),
+                ...(resources && item.type !== modules.ItemType.Consumable ? equipmentStats(item) : {}) };
         });
         return { frames, timeMs: frames * FRAME_MS, depth: game.depth, seed: game.levelSeed,
             x: p.x, y: p.y, hp: p.health, maxHp: p.maxHealth, level: p.level, xp: p.experience, gold: p.gold,
@@ -156,6 +163,11 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
             blind: p.isBlind, afraid: p.isAfraid, paralyzed: p.isParalyzed, poisonMs: p.poisonRemainingMs,
             weapon: p.equippedWeapon?.name ?? null, armour: p.equippedArmor?.name ?? null,
             inventory, tiles: tileRows,
+            ...(resources ? { equipment: {
+                weapon:p.equippedWeapon ? equipmentStats(p.equippedWeapon) : null,
+                armour:Object.fromEntries(Object.entries(p.equippedArmorSlots).map(([slot,item])=>[slot,equipmentStats(item)]))
+            }, buffs:{heroism:p.heroismRemainingMs>0,berserk:p.berserkRemainingMs>0,
+                blessing:p.blessingRemainingMs>0,speed:p.isHasted}, confused:p.isConfused } : {}),
             monsters: game.monsters.filter(m => !m.isDead && modules.originalMonsterRendered(m, level.getTile(m.x, m.y)?.visibility, p))
                 .map(m => ({ x: m.x, y: m.y, name: modules.MONSTER_DEFINITIONS[m.type].name, hp: m.health, maxHp: m.maxHealth })),
             loot: game.groundItemSystem.listItems().filter(i => i.isDetected || level.getTile(i.x,i.y)?.visibility === modules.VisibilityState.Visible).map(i => ({x:i.x,y:i.y})),
@@ -164,13 +176,23 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
     }
     // Execute the same numbered inventory shortcut as a human, including
     // pagination. Do not bypass the action clock or consumable system.
-    function useInventoryItem(index) {
+    function useInventoryItem(index, targetIndex) {
         if (!Number.isInteger(index) || index < 0 || index >= game.player.inventory.length) throw new Error('Invalid inventory index');
         if (game.hud.isInventoryOpen || game.shopSystem.isOpen) throw new Error('Unexpected open menu');
         tap('i');
         if (!game.hud.isInventoryOpen) return;
         for(let page=0;page<Math.floor(index/9);page++) tap(']');
         tap(String(index%9+1));
+        // The identify-target prompt is visible to the player. Never inspect the
+        // hidden effect of a mystery scroll to decide whether to choose a target.
+        if(game.hud.isInventoryOpen && game.hud.identifyingTarget && Number.isInteger(targetIndex)) {
+            if(targetIndex>=0 && targetIndex<game.player.inventory.length && targetIndex!==index) {
+                for(let page=game.hud.inventoryPage;page<Math.floor(targetIndex/9);page++) tap(']');
+                for(let page=game.hud.inventoryPage;page>Math.floor(targetIndex/9);page--) tap('[');
+                tap(String(targetIndex%9+1));
+            }
+        }
+        if(game.hud.isInventoryOpen) tap('Escape');
         if(game.hud.isInventoryOpen) tap('Escape');
     }
     // Full initial snapshot for benchmark verification only, not an observation.

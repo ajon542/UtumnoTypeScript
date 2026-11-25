@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { createRuntime, modules } = require('./headless-runtime.cjs');
 const { createCautiousPolicy } = require('./cautious-policy.cjs');
+const { createResourcePolicy } = require('./resource-policy.cjs');
 // Fixtures may inspect internal state; the bot itself never receives it.
 function scenario() {
     const r = createRuntime(42);
@@ -124,6 +125,58 @@ function cautiousScenario() {
         assert(!r.observe().ready,'Real potion use spends action energy');
     } finally {r.dispose();}
 }
+// Real equipment actions and identification, including an initially unknown
+// Identify scroll, through the same paginated menu as the browser.
+function resourceScenario() {
+    const E=modules.ConsumableEffect,T=modules.ItemType;
+    const state={depth:1,seed:42,frames:0,x:3,y:3,hp:20,maxHp:20,
+        tiles:['#######','#.....#','#.....#','#.....#','#.....#','#.....#','#######'],
+        monsters:[],chests:[],loot:[],inventory:[],poisonMs:0,
+        equipment:{weapon:{averageDamage:5,blowsPerRound:2},armour:{chest:{defense:5}}},buffs:{}};
+    const decide=extra=>createResourcePolicy()({...state,...extra});
+    assert.equal(decide({inventory:[{index:0,type:T.Weapon,averageDamage:6,blowsPerRound:1}]}).kind,'move');
+    assert.equal(decide({inventory:[{index:0,type:T.Weapon,averageDamage:4,blowsPerRound:3}]}).reason,'equip upgrade');
+    assert.equal(decide({inventory:[{index:0,type:T.Armor,slot:'chest',defense:4}]}).kind,'move');
+    assert.equal(decide({inventory:[{index:0,type:T.Armor,slot:'head',defense:2}]}).reason,'equip upgrade');
+    const mystery={index:1,type:T.Consumable,name:'Pink Potion',quantity:2,known:false};
+    const identify={index:0,type:T.Consumable,name:'Scroll of Identify',quantity:1,known:true,effect:E.Identify};
+    assert.deepEqual(decide({inventory:[identify,mystery]}),{kind:'use',index:0,reason:'identify consumable',targetIndex:1});
+    assert.equal(decide({inventory:[mystery],hp:15}).kind,'move');
+    const policy=createResourcePolicy();
+    assert.equal(policy({...state,inventory:[mystery]}).reason,'experiment');
+    assert.equal(policy({...state,inventory:[mystery],frames:100}).kind,'move');
+    const hero={index:0,type:T.Consumable,known:true,effect:E.Heroism};
+    assert.equal(decide({inventory:[hero],monsters:[{x:4,y:3,hp:10}]}).reason,'combat buff');
+    assert.equal(decide({inventory:[hero],monsters:[{x:4,y:3,hp:10}],buffs:{heroism:true}}).reason,'attack');
+    for(const knownScroll of [false,true]){
+        const r=createRuntime(42);
+        try {
+            const p=r.game.player;
+            r.tap('i'); r.tap('1'); r.tap('1'); r.tap('1'); r.tap('i');
+            const make=name=>modules.createOriginalConsumable(modules.ORIGINAL_CONSUMABLE_KINDS.find(k=>k.name===name));
+            const target=make('Potion of Heroism');target.quantity=3;p.addItem(target);
+            for(const k of modules.ORIGINAL_CONSUMABLE_KINDS.filter(k=>!['Potion of Heroism','Scroll of Identify'].includes(k.name)).slice(0,10))p.addItem(modules.createOriginalConsumable(k));
+            const scroll=make('Scroll of Identify');p.addItem(scroll);
+            if(knownScroll)r.game.itemIdentification.identify(scroll);
+            const o=r.observe(true), scrollIndex=p.inventory.indexOf(scroll), targetIndex=p.inventory.indexOf(target);
+            assert(targetIndex>=9);
+            assert(!('effect' in o.inventory[targetIndex]));
+            if(!knownScroll)assert(!('effect' in o.inventory[scrollIndex]));
+            const action=createResourcePolicy()({...o,monsters:[],inventory:o.inventory.filter(i=>i.index===scrollIndex||i.index===targetIndex)});
+            assert.equal(action.index,scrollIndex);assert.equal(action.targetIndex,targetIndex);
+            r.useInventoryItem(action.index,action.targetIndex);
+            assert(r.game.itemIdentification.isKnown(target));
+            assert(r.game.itemIdentification.isKnown(scroll));
+            assert(!p.inventory.includes(scroll));assert(!r.observe().inventoryOpen);assert(!r.observe().ready);
+            r.tick(60);
+            const helm=new modules.Item('Fixture Helm',T.Armor,{equipmentSlot:modules.EquipmentSlot.Head,defense:10});p.addItem(helm);
+            const equip=createResourcePolicy()({...r.observe(true),monsters:[]});
+            assert.equal(equip.reason,'equip upgrade');
+            r.useInventoryItem(equip.index);assert.equal(p.getEquippedArmor(modules.EquipmentSlot.Head),helm);
+            assert(!r.observe().inventoryOpen);
+        }finally{r.dispose();}
+    }
+}
 const log=console.log, info=console.info, debug=console.debug;
 let result;
 try {
@@ -142,6 +195,7 @@ try {
     assert.throws(()=>createRuntime(42,{dungeonSeed:-1}),/uint32/);
     assert.throws(()=>createRuntime(42,{depth:0}),/Depth/);
     cautiousScenario();
+    resourceScenario();
     result={depth:first.depth, frames:first.frames, hp:first.hp, gold:first.gold, weapon:first.weapon};
 } finally { console.log=log; console.info=info; console.debug=debug; }
 console.log('PASS real Game constructor, starting equipment and gold');
@@ -152,4 +206,5 @@ console.log('PASS deterministic replay of the complete scenario');
 console.log('PASS fixed dungeon seeds and depths match full JSON export, independent of gameplay seed');
 console.log('PASS boundary dungeon seeds and invalid scenario rejection');
 console.log('PASS cautious policy, unknown item masking and real paginated healing action');
+console.log('PASS resource policy, equipment comparisons, mystery masking and paginated Identify selection');
 console.log(JSON.stringify(result));
