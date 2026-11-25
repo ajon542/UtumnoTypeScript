@@ -738,7 +738,11 @@ export class Game {
                 this.playerActionClock.tryAttack(
                     this.player.equippedWeapon, this.player.strengthIndex, this.player.dexterityIndex
                 );
-                this.playerRenderer.playAttack();
+                if (this.player.isAfraid) {
+                    this.hud.showItemNotice("You are too afraid to attack!");
+                } else {
+                    this.playerRenderer.playAttack();
+                }
             });
             if (monster.health !== healthBefore || killed) {
                 if (monster.health < healthBefore) this.monsterRenderers.showHit(monster, this.player.x, this.player.y);
