@@ -114,7 +114,16 @@ export class Player extends Entity {
     }
 
     /** Clear active timed conditions and their pending damage ticks, without healing or restoring attributes. */
+    /** Recall is a pending level transition, not a combat buff. */
+    public recallRemainingMs = 0;
+    public advanceRecall(deltaMs: number): boolean {
+        if (this.isDead || this.recallRemainingMs <= 0) return false;
+        this.recallRemainingMs = Math.max(0, this.recallRemainingMs - Math.max(0, deltaMs));
+        return this.recallRemainingMs === 0;
+    }
+
     public clearTimedStatusEffects(): void {
+        this.recallRemainingMs = 0;
         this.poisonRemainingMs = this.paralysisRemainingMs = this.paralysisRecoveryMs = 0;
         this.blindnessRemainingMs = this.confusionRemainingMs = this.fearRemainingMs = 0;
         this.slowRemainingMs = this.hasteRemainingMs = 0;

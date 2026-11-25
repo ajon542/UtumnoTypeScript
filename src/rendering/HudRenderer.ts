@@ -61,6 +61,11 @@ export class HudRenderer extends Container {
             case ConsumableEffect.DetectObjects: return "Reveals nearby items and chests";
             case ConsumableEffect.DetectTraps: return "Reveals nearby hidden traps";
             case ConsumableEffect.LocateDoorsStairs: return "Locates nearby stairs";
+            case ConsumableEffect.WordOfRecall: return "Delayed recall to town or deepest dungeon level; read again to cancel";
+            case ConsumableEffect.SummonMonster: return "Summons nearby monsters";
+            case ConsumableEffect.AggravateMonster: return "Wakes nearby monsters and hastens monsters in sight";
+            case ConsumableEffect.TrapCreation: return "Creates hidden traps on adjacent empty floor";
+            case ConsumableEffect.TrapDoorDestruction: return "Destroys nearby traps and doors";
             case ConsumableEffect.TownPortal: return "Returns you to town";
             default: return "Supplies (effects not yet implemented)";
         }

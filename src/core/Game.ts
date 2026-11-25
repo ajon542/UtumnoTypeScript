@@ -32,6 +32,7 @@ import { PlayerCombatSystem } from "../systems/PlayerCombatSystem";
 import { PlayerActionClock } from "../systems/PlayerActionClock";
 import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
 import { WARRIOR_BASE_SPEED } from "../systems/OriginalWarriorMelee";
+import { originalMonsterDistance } from "../systems/OriginalMonsterAwareness";
 import { OriginalDungeonPressure } from "../systems/OriginalDungeonPressure";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
 import { LevelGenerationSystem } from "../systems/LevelGenerationSystem";
@@ -187,10 +188,12 @@ export class Game {
             this.player.heroismRemainingMs > 0 ? `HEROISM ${Math.ceil(this.player.heroismRemainingMs / 1000)}s` : "",
             this.player.berserkRemainingMs > 0 ? `BERSERK ${Math.ceil(this.player.berserkRemainingMs / 1000)}s` : "",
             this.player.blessingRemainingMs > 0 ? `BLESSED ${Math.ceil(this.player.blessingRemainingMs / 1000)}s` : "",
+            this.player.recallRemainingMs > 0 ? `RECALL ${Math.ceil(this.player.recallRemainingMs / 1000)}s` : "",
             this.player.cutSeverity > 0 ? `BLEEDING ${this.player.cutSeverity}` : "",
             this.trapAlertRemainingMs > 0 ? this.trapAlertText : ""
         ].filter(Boolean).join("  ");
         if (this.player.isDead) { this.gameOver(); return; }
+        if (this.advanceWordOfRecall(Math.min(deltaMs, 100))) return;
         // Both clocks use fixed steps; preserve fractional frame time and catch up
         // after slow frames. Original monsters use the reference energy table.
         this.originalMonsterUpdateTimer += deltaMs;
@@ -645,6 +648,27 @@ export class Game {
             message = exploration.message;
             this.dungeonRenderer.updateVisibility();
             this.updateMonsterVisibility();
+        } else if (result.worldAction === "summonMonster") {
+            const added = this.originalPressure?.summonNearby() ?? [];
+            observed = added.length > 0;
+            message = observed ? "Monsters appear nearby!" : "Nothing happens.";
+            if (added.length) {
+                this.monsterRenderers.add(added, this.level, this.player);
+                this.updateMonsterVisibility();
+            }
+        } else if (result.worldAction === "aggravateMonster") {
+            for (const monster of this.monsters) {
+                if (monster.isDead) continue;
+                if (originalMonsterDistance(monster.x, monster.y, this.player.x, this.player.y) < 20) monster.originalSleep = 0;
+                if (this.visibilitySystem.hasLineOfSight(this.player.x, this.player.y, monster.x, monster.y)) monster.applyOriginalHaste(10);
+            }
+        } else if (result.worldAction === "createTraps") {
+            this.originalPressure?.createAdjacentTraps();
+            message = "You feel no different.";
+        } else if (result.worldAction === "destroyTraps") {
+            observed = this.originalPressure?.destroyAdjacentTraps() ?? false;
+            message = observed ? "There is a bright flash of light!" : "Nothing happens.";
+            this.updateMonsterVisibility();
         } else if (result.worldAction === "darkness") {
             // Current renderer has no permanent-light field; the original scroll
             // also blinds an unresistant player. Keep this risk, defer terrain light.
@@ -709,6 +733,19 @@ export class Game {
         }
         this.dungeonRenderer.updateVisibility();
         return changed;
+    }
+
+    /** Recall uses normal level generation and preserves the character. Unlike
+     * the prototype Town Portal, it creates no return portal. */
+    private advanceWordOfRecall(deltaMs: number): boolean {
+        if (!this.player.advanceRecall(deltaMs)) return false;
+        const goingUp = this.depth > 0;
+        this.returnPortalDepth = null;
+        this.depth = goingUp ? 0 : Math.max(1, this.deepestDepthReached);
+        this.input.clear();
+        this.loadLevel(this.depth);
+        this.hud.showItemNotice(goingUp ? "You feel yourself yanked upwards!" : "You feel yourself yanked downwards!");
+        return true;
     }
 
     private teleportToTown(): boolean {

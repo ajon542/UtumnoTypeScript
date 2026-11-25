@@ -12,7 +12,7 @@ describe("M2.39.45 original unidentified potions and scrolls", () => {
     const item = (id: number) => createOriginalConsumable(originalConsumableKind(id)!)!;
 
     test("all implemented kinds refer to authentic original source kinds and values", () => {
-        expect(ORIGINAL_CONSUMABLE_KINDS).toHaveLength(36);
+        expect(ORIGINAL_CONSUMABLE_KINDS).toHaveLength(41);
         for (const kind of ORIGINAL_CONSUMABLE_KINDS) {
             const source = ORIGINAL_OBJECT_KINDS.find(entry => entry.id === kind.id)!;
             expect(source).toBeDefined();

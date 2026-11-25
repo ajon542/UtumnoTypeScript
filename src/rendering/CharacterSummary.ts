@@ -56,7 +56,8 @@ export function characterSummary(player: Player) {
         ["Resist cold", player.coldOppositionRemainingMs, false],
         ["Heroism", player.heroismRemainingMs, false],
         ["Berserk", player.berserkRemainingMs, false],
-        ["Blessed", player.blessingRemainingMs, false]
+        ["Blessed", player.blessingRemainingMs, false],
+        ["Recall pending", player.recallRemainingMs, false]
     ] as const;
     const effects = timed.filter(([, ms]) => ms > 0).map(([name, ms, harmful]) => ({
         label: `${name} ${Math.ceil(ms / 1000)}s`, harmful: Boolean(harmful)

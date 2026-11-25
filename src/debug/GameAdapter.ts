@@ -66,7 +66,7 @@ export class GameAdapter {
             ["Slowness", p.slowRemainingMs], ["Paralysis", p.paralysisRemainingMs],
             ["Haste", p.hasteRemainingMs], ["Resist heat", p.fireOppositionRemainingMs],
             ["Resist cold", p.coldOppositionRemainingMs], ["Heroism", p.heroismRemainingMs],
-            ["Berserk", p.berserkRemainingMs], ["Blessed", p.blessingRemainingMs]
+            ["Berserk", p.berserkRemainingMs], ["Blessed", p.blessingRemainingMs], ["Recall pending", p.recallRemainingMs]
         ];
         const active = timers.filter(([, ms]) => ms > 0).map(([name, ms]) => `${name}: ${Math.ceil(ms / 1000)}s`);
         if (p.cutSeverity > 0) active.push(`Bleeding: ${p.cutSeverity}`);

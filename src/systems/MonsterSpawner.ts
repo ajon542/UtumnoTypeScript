@@ -80,8 +80,8 @@ export class MonsterSpawner {
     /** Source summon_specific placement near the player, adapted to currently
      * available walkable tiles; groups are not multiplied for summon traps. */
     public spawnNearPlayer(level: DungeonLevel, playerX: number, playerY: number,
-        existing: readonly Monster[], random: () => number = Math.random): Monster[] {
-        const spots = this.originalCandidatePositions(level, playerX, playerY, existing, 0)
+        existing: readonly Monster[], random: () => number = Math.random, blocked: readonly {x:number;y:number}[] = []): Monster[] {
+        const spots = this.originalCandidatePositions(level, playerX, playerY, existing, 0, blocked)
             .filter(p => Math.max(Math.abs(p.x-playerX), Math.abs(p.y-playerY)) <= 4);
         if (!spots.length) return [];
         const spot = spots[Math.min(spots.length-1, Math.floor(random() * spots.length))];

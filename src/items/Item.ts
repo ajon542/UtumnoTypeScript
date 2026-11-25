@@ -21,7 +21,8 @@ export enum ConsumableEffect {
     MagicMapping, DetectTreasure, DetectObjects, DetectTraps, LocateDoorsStairs,
     SlowPoison, Boldness, ResistHeat, ResistCold, Weakness, Clumsiness,
     RestoreStrength, RestoreDexterity, Water, AppleJuice, SlimeMoldJuice,
-    Heroism, BerserkStrength, Blessing, HolyChant
+    Heroism, BerserkStrength, Blessing, HolyChant,
+    WordOfRecall, SummonMonster, AggravateMonster, TrapCreation, TrapDoorDestruction
 }
 
 export interface ItemOptions {

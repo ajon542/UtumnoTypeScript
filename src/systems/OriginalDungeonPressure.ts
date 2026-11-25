@@ -1,5 +1,5 @@
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { TileType } from "../dungeon/Tile";
+import { TileType, VisibilityState } from "../dungeon/Tile";
 import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { MonsterSpawner } from "./MonsterSpawner";
@@ -94,6 +94,49 @@ export class OriginalDungeonPressure {
             console.log(`[UTUMNO][BALANCE][MONSTER][PERIODIC_SPAWN] Depth ${this.level.depth} | Tick ${this.worldTicks} | Added ${added.length} | Total ${this.monsters.filter(m => !m.isDead).length} | Parent (${parent.x},${parent.y}) | ParentDistance ${parentDistance} | NearestGroupDistance ${nearest} | Tiles ${added.map(m=>`${m.x},${m.y}`).join(';')}`);
         }
         return added;
+    }
+
+    /** Scroll summon uses the same source-backed near-player allocator as summon traps.
+     * It must register uniques in the live registry and exclude occupied loot/trap tiles. */
+    public summonNearby(): Monster[] {
+        const added: Monster[] = [];
+        // cmd6.cpp re-evaluates randint(3) on every loop condition.
+        for (let i = 0; i < r1(3, this.random); i++) {
+            const blocked = [...this.additionalOccupied(), ...[...this.traps.values()].filter(t => !t.removed)];
+            const next = this.spawner.spawnNearPlayer(this.level, this.player.x, this.player.y, this.monsters, this.random, blocked);
+            this.monsters.push(...next);
+            added.push(...next);
+        }
+        return added;
+    }
+
+    /** Source GF_MAKE_TRAP: hidden traps on naked floor in radius one.
+     * Trap creation is not observable merely because hidden traps are placed. */
+    public createAdjacentTraps(): number {
+        const occupied = new Set([...this.additionalOccupied(), ...this.monsters.filter(m => !m.isDead), this.player].map(p => `${p.x},${p.y}`));
+        let count = 0;
+        for (let y = this.player.y - 1; y <= this.player.y + 1; y++) {
+            for (let x = this.player.x - 1; x <= this.player.x + 1; x++) {
+                const key = `${x},${y}`;
+                const trap = this.traps.get(key);
+                if (occupied.has(key) || (trap && !trap.removed) ||
+                    this.level.getTile(x, y)?.type !== TileType.Floor || !canWalkAt(this.level, x, y)) continue;
+                this.traps.set(key, { x, y, known: false });
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** Source GF_KILL_DOOR: remove adjacent traps, identify only if visible. */
+    public destroyAdjacentTraps(): boolean {
+        let observed = false;
+        for (const trap of this.traps.values()) {
+            if (trap.removed || originalMonsterDistance(trap.x, trap.y, this.player.x, this.player.y) > 1) continue;
+            trap.removed = true;
+            if (!this.player.isBlind && this.level.getTile(trap.x, trap.y)?.visibility === VisibilityState.Visible) observed = true;
+        }
+        return observed;
     }
 
     /** Detection assigns the original trap type without triggering its effect. */

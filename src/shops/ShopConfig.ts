@@ -101,7 +101,7 @@ export function generateShopInventory(definition: ShopDefinition): Item[] {
             case TownShopType.Alchemist: {
                 const staple = definition.inventory.map(cloneStockItem);
                 // Actual original item types, sold identified by the shopkeeper.
-                const special = [237, 240, 176, 176, 185].map(id =>
+                const special = [237, 240, 176, 176, 185, 220, 220].map(id =>
                     createOriginalConsumable(originalConsumableKind(id)!)!);
                 return [...staple, ...special];
             }

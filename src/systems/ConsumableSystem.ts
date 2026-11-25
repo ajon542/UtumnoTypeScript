@@ -4,7 +4,7 @@ import { ORIGINAL_ENERGY_STEP_MS } from "./OriginalEnergy";
 
 import type { ExplorationScrollAction } from "./ExplorationScrolls";
 
-export type ConsumableWorldAction = "phase" | "teleport" | "light" | "darkness" | "identify" | ExplorationScrollAction;
+export type ConsumableWorldAction = "phase" | "teleport" | "light" | "darkness" | "identify" | ExplorationScrollAction | "summonMonster" | "aggravateMonster" | "createTraps" | "destroyTraps";
 export interface OriginalUseResult {
     readonly consumed: boolean;
     readonly observed: boolean;
@@ -148,6 +148,15 @@ export class ConsumableSystem {
             case ConsumableEffect.SlimeMoldJuice:
                 // Source always identifies these on use. Nutrition awaits a food system.
                 return outcome("You feel less thirsty.");
+            case ConsumableEffect.WordOfRecall: {
+                const cancelling = player.recallRemainingMs > 0;
+                player.recallRemainingMs = cancelling ? 0 : turnsMs(16 + randint0(20, rng));
+                return outcome(cancelling ? "A tension leaves the air around you..." : "The air about you becomes charged...");
+            }
+            case ConsumableEffect.SummonMonster: return { consumed: true, observed: false, message: "", worldAction: "summonMonster" };
+            case ConsumableEffect.AggravateMonster: return { consumed: true, observed: true, message: "There is a high pitched humming noise.", worldAction: "aggravateMonster" };
+            case ConsumableEffect.TrapCreation: return { consumed: true, observed: false, message: "", worldAction: "createTraps" };
+            case ConsumableEffect.TrapDoorDestruction: return { consumed: true, observed: false, message: "", worldAction: "destroyTraps" };
             case ConsumableEffect.Identify: return { consumed: false, observed: true, message: "Choose an unidentified item.", worldAction: "identify" };
             case ConsumableEffect.PhaseDoor: return { consumed: true, observed: true, message: "Space twists around you.", worldAction: "phase" };
             case ConsumableEffect.Teleport: return { consumed: true, observed: true, message: "You are transported elsewhere!", worldAction: "teleport" };

@@ -48,6 +48,11 @@ export const ORIGINAL_CONSUMABLE_KINDS: readonly OriginalConsumableKind[] = [
     { id: 192, name: "Scroll of Treasure Detection", category: "scroll", effect: ConsumableEffect.DetectTreasure, value: 15 },
     { id: 193, name: "Scroll of Object Detection", category: "scroll", effect: ConsumableEffect.DetectObjects, value: 15 },
     { id: 194, name: "Scroll of Trap Detection", category: "scroll", effect: ConsumableEffect.DetectTraps, value: 35 },
+    { id: 220, name: "Scroll of Word of Recall", category: "scroll", effect: ConsumableEffect.WordOfRecall, value: 150 },
+    { id: 184, name: "Scroll of Summon Monster", category: "scroll", effect: ConsumableEffect.SummonMonster, value: 0 },
+    { id: 202, name: "Scroll of Aggravate Monster", category: "scroll", effect: ConsumableEffect.AggravateMonster, value: 0 },
+    { id: 203, name: "Scroll of Trap Creation", category: "scroll", effect: ConsumableEffect.TrapCreation, value: 0 },
+    { id: 204, name: "Scroll of Trap/Door Destruction", category: "scroll", effect: ConsumableEffect.TrapDoorDestruction, value: 50 },
     { id: 197, name: "Scroll of Door/Stair Location", category: "scroll", effect: ConsumableEffect.LocateDoorsStairs, value: 35 }
 ];
 
