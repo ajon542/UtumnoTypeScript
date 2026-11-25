@@ -1,7 +1,6 @@
 import { MONSTER_DEFINITIONS, MonsterType } from "../src/data/MonsterConfig";
 import { ORIGINAL_EARLY_RACES } from "../src/data/OriginalEarlyMonsterCatalog";
 import { OriginalUniqueRegistry } from "../src/data/OriginalUniqueRegistry";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { DungeonLevel } from "../src/dungeon/DungeonLevel";
 import { TileType } from "../src/dungeon/Tile";
 import { Monster } from "../src/entities/Monster";
@@ -31,13 +30,9 @@ const newIds = [30, 44, 45, 50, 52, 73, 81];
 
 describe("M2.39.41d complete original depth-1–5 roster and special abilities", () => {
     beforeEach(() => {
-        setOriginalMonsterMode(true);
         jest.spyOn(console, "log").mockImplementation(() => {});
     });
-    afterEach(() => {
-        setOriginalMonsterMode(false);
-        jest.restoreAllMocks();
-    });
+    afterEach(() => jest.restoreAllMocks());
 
     test("all 60 native-depth races are live with unmodified source definitions", () => {
         const active = Object.values(MONSTER_DEFINITIONS).filter(d => d.originalId !== undefined);
@@ -121,7 +116,7 @@ describe("M2.39.41d complete original depth-1–5 roster and special abilities",
         const normal = new Monster(6, 11, MonsterType.NoviceWarrior);
         jest.spyOn(Math, "random").mockReturnValue(0.99); // no spells or random movement
         const system = new MonsterSystem(level);
-        for (let i = 0; i < 8; i++) system.update([ghost, normal], player, "original");
+        for (let i = 0; i < 8; i++) system.update([ghost, normal], player);
         expect(ghost.x).toBeGreaterThanOrEqual(7);
         expect(normal.x).toBeLessThanOrEqual(6);
         expect(level.getTile(7, 10)?.type).toBe(TileType.Wall); // pass, don't destroy

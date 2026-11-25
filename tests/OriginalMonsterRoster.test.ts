@@ -1,16 +1,6 @@
 import { MonsterType, MONSTER_DEFINITIONS } from "../src/data/MonsterConfig";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { rollMonsterType } from "../src/data/MonsterSpawnSelection";
 import { Monster } from "../src/entities/Monster";
-
-afterEach(() => setOriginalMonsterMode(false));
-
-test("original roster is opt-in and legacy selection stays unchanged", () => {
-    setOriginalMonsterMode(false);
-    expect(rollMonsterType(1, () => 0)).toBe(MonsterType.Rat);
-    setOriginalMonsterMode(true);
-    expect(rollMonsterType(1, () => 0)).toBe(MonsterType.GreyMold);
-});
 
 test("original monsters have grounded source identities and dice", () => {
     const mouse = MONSTER_DEFINITIONS[MonsterType.GiantWhiteMouse];
@@ -20,8 +10,7 @@ test("original monsters have grounded source identities and dice", () => {
     expect(mouse.originalDamageDice).toEqual([1,2]);
 });
 
-test("source dice apply to opt-in monsters", () => {
-    setOriginalMonsterMode(true);
+test("source dice always apply to monsters", () => {
     const mouse = new Monster(0,0,MonsterType.GiantWhiteMouse,1);
     expect(mouse.maxHealth).toBeGreaterThanOrEqual(1);
     expect(mouse.maxHealth).toBeLessThanOrEqual(3);

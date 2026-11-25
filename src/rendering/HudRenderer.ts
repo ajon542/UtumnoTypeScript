@@ -4,7 +4,6 @@ import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
 import { shopListings, equipmentComparison } from "../shops/ShopListings";
 import { shopSellOffer } from "../shops/ShopTradePricing";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Player } from "../entities/Player";
 import { ItemIdentification } from "../systems/ItemIdentification";
 import { originalConsumableKind } from "../data/OriginalConsumables";
@@ -48,7 +47,7 @@ export class HudRenderer extends Container {
     public setEquipmentComparisonPlayer(player: Player): void { this.comparisonPlayer = player; }
     private compareItem(item: Item, worn?: Item): string | null {
         const player = this.comparisonPlayer;
-        const context = player && isOriginalMonsterMode() ? {
+        const context = player ? {
             level: player.level, strengthIndex: player.strengthIndex, dexterityIndex: player.dexterityIndex,
             armorToHit: Object.values(player.equippedArmorSlots).reduce((n, armour) => n + (armour?.toHit ?? 0), 0)
         } : undefined;
@@ -460,7 +459,7 @@ export class HudRenderer extends Container {
                     }
                 }
             }
-            if (item.type === ItemType.Weapon && isOriginalMonsterMode()) {
+            if (item.type === ItemType.Weapon) {
                 // Attack frequency belongs in selected item details, never on item cards.
                 const strength = this.comparisonPlayer?.strengthIndex;
                 const dexterity = this.comparisonPlayer?.dexterityIndex;

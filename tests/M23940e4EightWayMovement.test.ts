@@ -17,7 +17,6 @@ import { DungeonLevel } from "../src/dungeon/DungeonLevel";
 import { TileType } from "../src/dungeon/Tile";
 import { Player } from "../src/entities/Player";
 import { TILE_SIZE } from "../src/core/GameConfig";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 const EIGHT: Array<[string, number, number]> = [
     ["numpad7", -1, -1], ["numpad8", 0, -1], ["numpad9", 1, -1],
@@ -65,7 +64,7 @@ function harness(): any {
 }
 
 describe("M2.39.40e4 original eight-direction tile movement", () => {
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test.each(EIGHT)("%s moves exactly one adjacent square", (key, dx, dy) => {
         expect(movementVectorForKey(key)).toEqual([dx, dy]);
@@ -91,7 +90,6 @@ describe("M2.39.40e4 original eight-direction tile movement", () => {
     });
 
     test("keydown and keyup update the actual intended movement, not just facing", () => {
-        setOriginalMonsterMode(true);
         const handlers = new Map<string, (event: any) => void>();
         const oldWindow = (globalThis as any).window;
         (globalThis as any).window = { addEventListener: (name: string, cb: any) => handlers.set(name, cb) };
@@ -121,7 +119,6 @@ describe("M2.39.40e4 original eight-direction tile movement", () => {
     });
 
     test("a consumed quick turn cannot replay as a ghost step after keys are released", () => {
-        setOriginalMonsterMode(true);
         const handlers = new Map<string, (event: any) => void>();
         const oldWindow = (globalThis as any).window;
         (globalThis as any).window = { addEventListener: (name: string, cb: any) => handlers.set(name, cb) };
@@ -159,13 +156,11 @@ describe("M2.39.40e4 original eight-direction tile movement", () => {
     });
 
     test("original mouse route and click-to-fight pathfinding use diagonals", () => {
-        setOriginalMonsterMode(true);
         const path = new PathfindingSystem(openLevel());
         expect(path.findNextStep({ x: 1, y: 1 }, { x: 3, y: 3 })).toEqual({ x: 2, y: 2 });
     });
 
     test("turning halfway retains the unfinished step's other axis, with no free step", () => {
-        setOriginalMonsterMode(true);
         const game = harness();
         game.movePlayer(0, -1);
         expect([game.player.x, game.player.y]).toEqual([3, 2]);
@@ -186,7 +181,6 @@ describe("M2.39.40e4 original eight-direction tile movement", () => {
     });
 
     test("Down then Left halfway from (1,0) finishes at (0,1), never (0,0)", () => {
-        setOriginalMonsterMode(true);
         const game = harness();
         game.player.x = 1;
         game.player.y = 0;
@@ -214,7 +208,6 @@ describe("M2.39.40e4 original eight-direction tile movement", () => {
     });
 
     test("release Down, tap Left before arrival: input redirects to the next row", () => {
-        setOriginalMonsterMode(true);
         const game = harness();
         game.player.x = 1;
         game.player.y = 0;
@@ -251,7 +244,6 @@ describe("M2.39.40e4 original eight-direction tile movement", () => {
     });
 
     test("the orthogonal redirected destination is checked for walls and monsters", () => {
-        setOriginalMonsterMode(true);
         const game = harness();
         const level = openLevel();
         game.movementSystem = new MovementSystem(level);
@@ -269,7 +261,6 @@ describe("M2.39.40e4 original eight-direction tile movement", () => {
     });
 
     test("an explicit two-key diagonal and a reversed direction stay origin-relative", () => {
-        setOriginalMonsterMode(true);
         const diagonal = harness();
         diagonal.movePlayer(0, 1);
         expect(diagonal.redirectPlayerStep(-1, 1)).toBe(true);
@@ -283,7 +274,6 @@ describe("M2.39.40e4 original eight-direction tile movement", () => {
     });
 
     test("retarget may not jump beyond one tile from the action's origin", () => {
-        setOriginalMonsterMode(true);
         const game = harness();
         game.movePlayer(0, -1);
         game.redirectPlayerStep(2, -1);
@@ -298,7 +288,6 @@ describe("M2.39.40e4 original eight-direction tile movement", () => {
     });
 
     test("diagonal and cardinal player actions cost identical energy", () => {
-        setOriginalMonsterMode(true);
         const game = harness();
         game.movePlayer(1, -1);
         expect(game.playerActionClock.waitMs).toBe(game.playerActionClock.moveActionMs);

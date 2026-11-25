@@ -6,8 +6,7 @@ import { VisibilityState } from "../dungeon/Tile";
 /** An invisible monster may occupy a visible tile without being visible to
  * a Warrior who lacks See Invisible. The effect applies to hit rolls too. */
 export function originalMonsterDetected(monster: Monster, player?: Player): boolean {
-    return !monster.originalMode ||
-        !MONSTER_DEFINITIONS[monster.type].originalFlags?.includes("INVISIBLE") ||
+    return !MONSTER_DEFINITIONS[monster.type].originalFlags?.includes("INVISIBLE") ||
         Boolean(player?.statusDefenses.seeInvisible);
 }
 

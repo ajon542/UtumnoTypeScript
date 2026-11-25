@@ -13,8 +13,7 @@ describe("M2.38 original equipment progression and economy", () => {
     test("real-time weapon comparison includes attack interval", () => {
         const quick=new Item("Quick",ItemType.Weapon,{damage:{count:1,sides:6,bonus:0},attackIntervalMs:350});
         const slow=new Item("Slow",ItemType.Weapon,{damage:{count:1,sides:8,bonus:0},attackIntervalMs:800});
-        expect(weaponScore(quick,true)).toBeGreaterThan(weaponScore(slow,true));
-        expect(weaponScore(slow,false)).toBeGreaterThan(weaponScore(quick,false));
+        expect(weaponScore(quick)).toBeGreaterThan(weaponScore(slow));
     });
     test("armour score considers offensive penalty", () => {
         const a=new Item("A",ItemType.Armor,{equipmentSlot:EquipmentSlot.Chest,defense:5,toHit:0});

@@ -4,7 +4,6 @@ import { Player } from "../entities/Player";
 import { Monster } from "../entities/Monster";
 import { PathfindingSystem } from "./PathfindingSystem";
 import { canWalkAt } from "./StairCollision";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 export class PlayerNavigationSystem {
     private readonly pathfinding: PathfindingSystem;
     constructor(private readonly level: DungeonLevel) {
@@ -18,10 +17,10 @@ export class PlayerNavigationSystem {
         const directions = [
             { x: 0, y: -1 }, { x: 0, y: 1 },
             { x: -1, y: 0 }, { x: 1, y: 0 },
-            ...(isOriginalMonsterMode() ? [
+            ...[
                 { x: -1, y: -1 }, { x: 1, y: -1 },
                 { x: -1, y: 1 }, { x: 1, y: 1 }
-            ] : [])
+            ]
         ];
         const occupied = new Set(monsters.filter(monster => !monster.isDead).map(monster => `${monster.x},${monster.y}`));
         let best: { x: number; y: number } | undefined;

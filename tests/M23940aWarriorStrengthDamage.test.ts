@@ -1,4 +1,3 @@
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { Player } from "../src/entities/Player";
 import { Monster, MonsterType } from "../src/entities/Monster";
 import { Item, ItemType } from "../src/items/Item";
@@ -10,7 +9,7 @@ import { weaponScore } from "../src/systems/EquipmentEvaluation";
 // Original AngbandPlus 6f7afcf: tables.cpp adj_str_td, xtra1.cpp calc_bonuses,
 // cmd1.cpp py_attack. Critical hits and weapon slays are subsequent milestones.
 describe("M2.39.40a original Warrior Strength damage", () => {
-    afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
+    afterEach(() => jest.restoreAllMocks());
 
     test("source Strength table returns the original modifiers", () => {
         expect(ORIGINAL_STR_TO_DAMAGE).toHaveLength(38);
@@ -22,16 +21,7 @@ describe("M2.39.40a original Warrior Strength damage", () => {
         expect(warriorStrengthDamageBonus(37)).toBe(20);
     });
 
-    test("starting Warrior uses source Strength bonus, legacy base remains one", () => {
-        const player = new Player(0, 0);
-        setOriginalMonsterMode(true);
-        expect(player.attackPower).toBe(3);
-        setOriginalMonsterMode(false);
-        expect(player.attackPower).toBe(1);
-    });
-
     test("original melee damage includes Strength, weapon dice and item bonus exactly once", () => {
-        setOriginalMonsterMode(true);
         const player = new Player(0, 0);
         const weapon = new Item("Test sword", ItemType.Weapon, { damage: { count: 2, sides: 5, bonus: 2 } });
         player.equippedWeapon = weapon;
@@ -42,25 +32,11 @@ describe("M2.39.40a original Warrior Strength damage", () => {
         expect(takeDamage).toHaveBeenCalledWith(7); // 2 + 2 weapon bonus + 3 STR
     });
 
-    test("unarmed original melee is one plus Strength; legacy remains one", () => {
-        const player = new Player(0, 0);
-        const monster = new Monster(1, 0, MonsterType.LargeBrownSnake, 1);
-        const spy = jest.spyOn(monster, "takeDamage");
-        jest.spyOn(Math, "random").mockReturnValue(0);
-        setOriginalMonsterMode(true);
-        new CombatSystem().attack(player, monster);
-        expect(spy).toHaveBeenLastCalledWith(4);
-        setOriginalMonsterMode(false);
-        new CombatSystem().attack(player, monster);
-        expect(spy).toHaveBeenLastCalledWith(1);
-    });
-
     test("UI and evaluator use the same Strength-dependent damage baseline", () => {
         const weapon = new Item("Sword", ItemType.Weapon, { damage: { count: 1, sides: 6, bonus: 0 } });
         const context = { level: 1, strengthIndex: 18, dexterityIndex: 14, armorToHit: 0, monsterAC: 10 };
-        setOriginalMonsterMode(true);
         expect(expectedWeaponDamage(1, 6, 0, warriorStrengthDamageBonus(18))).toBeCloseTo(6.5);
         expect(equipmentComparison(weapon, undefined, context)).toBe("vs equipped: +2.5 avg damage");
-        expect(weaponScore(weapon, true, context)).toBeGreaterThan(weaponScore(weapon, true, { ...context, strengthIndex: 15 }));
+        expect(weaponScore(weapon, context)).toBeGreaterThan(weaponScore(weapon, { ...context, strengthIndex: 15 }));
     });
 });

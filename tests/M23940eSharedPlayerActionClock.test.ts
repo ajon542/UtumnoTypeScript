@@ -3,7 +3,6 @@ import { ORIGINAL_ENERGY_STEP_MS } from "../src/systems/OriginalEnergy";
 import { Item, ItemType } from "../src/items/Item";
 import { ORIGINAL_WEAPON_KINDS } from "../src/data/OriginalEquipment";
 import { warriorAttackIntervalMs } from "../src/systems/OriginalWarriorMelee";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 function weapon(name: string): Item {
     const kind = ORIGINAL_WEAPON_KINDS.find(entry => entry.name === name)!;
@@ -13,7 +12,7 @@ function weapon(name: string): Item {
 const normalActionMs = ORIGINAL_ENERGY_STEP_MS * 10;
 
 describe("M2.39.40e shared original player action economy", () => {
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test("a move delays the next move for one normal-speed monster action", () => {
         const clock = new PlayerActionClock();

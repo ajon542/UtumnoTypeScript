@@ -1,4 +1,3 @@
-import { DungeonGenerator } from "../src/dungeon/DungeonGenerator";
 import { TownGenerator } from "../src/dungeon/TownGenerator";
 import { TileType } from "../src/dungeon/Tile";
 import { Player } from "../src/entities/Player";
@@ -6,7 +5,7 @@ import { LevelGenerationSystem } from "../src/systems/LevelGenerationSystem";
 
 describe("LevelGenerationSystem", () => {
     test("ascending from dungeon depth one places the player on the town stairs", () => {
-        const system = new LevelGenerationSystem(new DungeonGenerator(), new TownGenerator());
+        const system = new LevelGenerationSystem(new TownGenerator());
         const player = new Player(0, 0);
 
         const result = system.generate(0, "down", player);
@@ -17,7 +16,7 @@ describe("LevelGenerationSystem", () => {
     });
 
     test("arriving in town by portal retains the existing town spawn", () => {
-        const system = new LevelGenerationSystem(new DungeonGenerator(), new TownGenerator());
+        const system = new LevelGenerationSystem(new TownGenerator());
         const player = new Player(0, 0);
 
         const result = system.generate(0, "up", player);

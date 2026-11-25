@@ -11,9 +11,9 @@ describe('M2.39.32 melee2.cpp decision-order fidelity', () => {
         return level;
     };
     const monster = (randomMovement = 0) => ({
-        x: 10, y: 10, type: MonsterType.SmallKobold, originalMode: true,
+        x: 10, y: 10, type: MonsterType.SmallKobold, 
         originalRandomMovement: randomMovement, health: 10, maxHealth: 10,
-        isDead: false, immobile: false, isFleeing: false, canAct: () => true,
+        isDead: false, immobile: false, isFleeing: false, canAct: () => true, processOriginalSleep: () => false,
         originalBlows: [{ method: 'HIT', effect: 'HURT', dice: [1, 1] }],
     });
     const player = (x: number, y: number, level = 1) => ({ x, y, level,
@@ -30,7 +30,7 @@ describe('M2.39.32 melee2.cpp decision-order fidelity', () => {
     });
     test('ordinary adjacent original monsters attack without moving onto player', () => {
         const m = monster(), p = player(11,10);
-        new MonsterSystem(makeLevel()).update([m as any],p as any,'original');
+        new MonsterSystem(makeLevel()).update([m as any],p as any);
         expect([m.x,m.y]).toEqual([10,10]);
         // A hit check can miss; the invariant is that the monster did not move.
     });
@@ -39,19 +39,19 @@ describe('M2.39.32 melee2.cpp decision-order fidelity', () => {
         const saved = Math.random;
         // First roll = random movement; second roll picks keypad direction 1 (-1,+1).
         Math.random = () => 0;
-        try { new MonsterSystem(makeLevel()).update([m as any],p as any,'original'); }
+        try { new MonsterSystem(makeLevel()).update([m as any],p as any); }
         finally { Math.random = saved; }
         expect([m.x,m.y]).toEqual([9,11]);
         expect(p.takeDamage).not.toHaveBeenCalled();
     });
     test('original stronger-player morale makes a distant monster retreat, not chase', () => {
         const m = monster(), p = player(16,10,50);
-        new MonsterSystem(makeLevel()).update([m as any], p as any, 'original');
+        new MonsterSystem(makeLevel()).update([m as any], p as any);
         expect([m.x,m.y]).toEqual([9,10]);
     });
     test('immobile original monster can attack from an adjacent floor tile', () => {
         const m = { ...monster(), immobile: true }, p = player(11,10);
-        new MonsterSystem(makeLevel()).update([m as any], p as any, 'original');
+        new MonsterSystem(makeLevel()).update([m as any], p as any);
         expect([m.x,m.y]).toEqual([10,10]);
     });
     test('source permits diagonal corner traversal based on destination only', () => {
@@ -59,7 +59,7 @@ describe('M2.39.32 melee2.cpp decision-order fidelity', () => {
         level.setTileType(11, 10, TileType.Wall);
         level.setTileType(10, 11, TileType.Wall);
         const m = monster(), p = player(14,14);
-        new MonsterSystem(level).update([m as any], p as any, 'original');
+        new MonsterSystem(level).update([m as any], p as any);
         expect([m.x,m.y]).toEqual([11,11]);
     });
 });

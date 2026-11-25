@@ -1,6 +1,5 @@
 import { MONSTER_DEFINITIONS, MonsterType } from "../src/data/MonsterConfig";
 import { ORIGINAL_EARLY_RACES } from "../src/data/OriginalEarlyMonsterCatalog";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { DungeonLevel } from "../src/dungeon/DungeonLevel";
 import { TileType } from "../src/dungeon/Tile";
 import { Monster } from "../src/entities/Monster";
@@ -23,8 +22,8 @@ const sequence = (...values: number[]): (() => number) => {
 const NEW_RACES = [16, 31, 34, 37, 38, 41, 51, 56, 58, 59, 65, 69, 75, 76, 77, 83];
 
 describe("M2.39.41c original shallow melee effects, theft and mana drain", () => {
-    beforeEach(() => { setOriginalMonsterMode(true); jest.spyOn(console, "log").mockImplementation(() => {}); });
-    afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
+    beforeEach(() => { jest.spyOn(console, "log").mockImplementation(() => {}); });
+    afterEach(() => jest.restoreAllMocks());
 
     test("16 new races preserve the source definitions and retain source definitions across later utility monsters", () => {
         const active = Object.values(MONSTER_DEFINITIONS).filter(def => def.originalId !== undefined);
@@ -167,7 +166,7 @@ describe("M2.39.41c original shallow melee effects, theft and mana drain", () =>
         p.setStatusRandomSource(() => 0.99);
         jest.spyOn(Math, "random").mockReturnValue(0.5);
         const system = new MonsterSystem(dungeon);
-        for (let i = 0; i < 12; i++) system.update([rogue], p, "original");
+        for (let i = 0; i < 12; i++) system.update([rogue], p);
         expect(p.gold).toBeLessThanOrEqual(99);
         expect(Math.max(Math.abs(rogue.x - 11), Math.abs(rogue.y - 10))).toBeGreaterThanOrEqual(1);
         expect(dungeon.getTile(rogue.x, rogue.y)?.isWalkable).toBe(true);

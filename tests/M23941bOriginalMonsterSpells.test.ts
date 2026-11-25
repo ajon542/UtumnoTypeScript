@@ -1,6 +1,5 @@
 import { MONSTER_DEFINITIONS, MonsterType } from "../src/data/MonsterConfig";
 import { ORIGINAL_EARLY_RACES } from "../src/data/OriginalEarlyMonsterCatalog";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { DungeonLevel } from "../src/dungeon/DungeonLevel";
 import { TileType } from "../src/dungeon/Tile";
 import { Monster } from "../src/entities/Monster";
@@ -23,8 +22,8 @@ const sequence = (...values: number[]): (() => number) => {
 };
 
 describe("M2.39.41b original shallow monster spells and timed statuses", () => {
-    beforeEach(() => { setOriginalMonsterMode(true); jest.spyOn(console, "log").mockImplementation(() => {}); });
-    afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
+    beforeEach(() => { jest.spyOn(console, "log").mockImplementation(() => {}); });
+    afterEach(() => jest.restoreAllMocks());
 
     test("original caster spell lists/frequencies remain source-derived", () => {
         const ids = [35, 36, 67, 68, 74];

@@ -23,7 +23,7 @@ assert.equal(game.dungeonLifecycle.generation, game.levelGeneration);
 assert.equal(game.dungeonLifecycle.content, game.dungeonContent);
 assert.throws(() => wireDungeonLifecycle({}, name => modules[name]), /requires/);
 assert.throws(() => wireDungeonLifecycle(game, null), /loader/);
-for (const name of ['validate-dual-execution.cjs', 'validate-game-action-replay.cjs', 'validate-runtime-lifecycle.cjs', 'validate-runtime-transitions.cjs']) {
+for (const name of ['validate-runtime-lifecycle.cjs', 'validate-runtime-transitions.cjs']) {
   const source = fs.readFileSync(path.join(__dirname, name), 'utf8');
   assert.match(source, /wireDungeonLifecycle\(g,load\)/);
   assert.doesNotMatch(source, /new DungeonLevelLifecycle\(/);

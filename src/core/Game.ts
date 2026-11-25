@@ -1,5 +1,4 @@
 import { Application, Container, Graphics, Text } from "pixi.js";
-import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { TILE_SIZE } from "./GameConfig";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { ShopSystem } from "../systems/ShopSystem";
@@ -7,7 +6,6 @@ import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType, VisibilityState } from "../dungeon/Tile";
 import { stairAtEntrance } from "../systems/StairFootprint";
 import { Player } from "../entities/Player";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { Camera } from "../rendering/Camera";
 import { DungeonRenderer } from "../rendering/DungeonRenderer";
 import { EntityRenderer } from "../rendering/EntityRenderer";
@@ -39,6 +37,7 @@ import { LevelGenerationSystem } from "../systems/LevelGenerationSystem";
 import { createStartingPlayer } from "../systems/PlayerCreationSystem";
 import { TreasureChestSystem } from "../systems/TreasureChestSystem";
 import { TreasureChestRendererManager } from "../rendering/TreasureChestRendererManager";
+import { createOriginalPressure, isValidLevelSeed, LevelRandomSession, randomLevelSeed } from "../systems/SeededLevelGeneration";
 
 interface PlayerMoveInProgress {
     readonly originX: number;
@@ -52,15 +51,13 @@ export class Game {
     private readonly monsterStatusText = new Text({
         text: "", style: { fontFamily: "Arial", fontSize: 16, fill: 0xffdf85 }
     });
-    private readonly playerMoveDurationMs = 140;
-    private readonly generator = new DungeonGenerator();
     private readonly townGenerator = new TownGenerator();
     private readonly monsterSpawner = new MonsterSpawner();
-    private readonly levelGeneration = new LevelGenerationSystem(this.generator, this.townGenerator);
+    private readonly levelGeneration = new LevelGenerationSystem(this.townGenerator);
     private readonly hud = new HudRenderer();
     private readonly debugSystem = new DebugSystem();
     private readonly consumableSystem = new ConsumableSystem();
-    private itemIdentification = new ItemIdentification(isOriginalMonsterMode() ? Math.random : () => 0.5);
+    private itemIdentification = new ItemIdentification(Math.random);
     private pendingIdentificationScroll: Item | null = null;
     private readonly treasureChestSystem = new TreasureChestSystem(new TreasureChestRendererManager(this.world));
     private level!: DungeonLevel;
@@ -81,9 +78,9 @@ export class Game {
     private readonly trapMarkers = new Map<string, Graphics>();
     private activePlayerStep: PlayerMoveInProgress | null = null;
     private depth = 1;
+    private levelSeed: number | null = null;
     private deepestDepthReached = 1;
     private isGameOver = false;
-    private monsterUpdateTimer = 0;
     private originalMonsterUpdateTimer = 0;
     private input!: InputSystem;
     private navigation!: PlayerNavigationSystem;
@@ -159,16 +156,14 @@ export class Game {
         }
         // Inventory and identification are menu decisions in the original
         // turn-based game. Don't let real-time monsters attack while a menu is open.
-        if (isOriginalMonsterMode() && (this.hud.isInventoryOpen || this.shopSystem.isOpen)) return;
+        if (this.hud.isInventoryOpen || this.shopSystem.isOpen) return;
         this.playerCombatSystem.update(deltaMs);
-        if (isOriginalMonsterMode()) {
-            this.playerActionClock.setSpeed(WARRIOR_BASE_SPEED + (this.player.isHasted ? 10 : 0) - (this.player.isSlowed ? 10 : 0));
-            this.playerActionClock.update(deltaMs);
-        }
+        this.playerActionClock.setSpeed(WARRIOR_BASE_SPEED + (this.player.isHasted ? 10 : 0) - (this.player.isSlowed ? 10 : 0));
+        this.playerActionClock.update(deltaMs);
         this.input.update(
             deltaMs,
             !this.shopSystem.isOpen && !this.hud.isInventoryOpen &&
-                (!isOriginalMonsterMode() || this.playerActionClock.isReady),
+                this.playerActionClock.isReady,
             key => this.handleMovementKey(key),
             () => this.followAutomaticMovement()
         );
@@ -195,7 +190,7 @@ export class Game {
         this.originalMonsterUpdateTimer += deltaMs;
         while (this.originalMonsterUpdateTimer >= ORIGINAL_ENERGY_STEP_MS && !this.isGameOver) {
             this.originalMonsterUpdateTimer -= ORIGINAL_ENERGY_STEP_MS;
-            this.updateMonsters("original");
+            this.updateMonsters();
             if (this.originalPressure && !this.isGameOver) {
                 const added = this.originalPressure.worldStep();
                 if (added.length) {
@@ -204,17 +199,13 @@ export class Game {
                 }
             }
         }
-        this.monsterUpdateTimer += deltaMs;
-        while (this.monsterUpdateTimer >= 500 && !this.isGameOver) {
-            this.monsterUpdateTimer -= 500;
-            this.updateMonsters("legacy");
-        }
         this.monsterRenderers.updateTweens(deltaMs);
     }
 
     private loadLevel(
         depth: number,
-        enteringFrom: "up" | "down" = "up"
+        enteringFrom: "up" | "down" = "up",
+        seed?: number
     ): void {
         if (depth > this.deepestDepthReached) {
             this.deepestDepthReached = depth;
@@ -259,7 +250,10 @@ export class Game {
         if (this.portalRenderer) this.portalRenderer.destroy({ children: true });
         this.world.removeChildren();
         this.portalRenderer = null;
-        const generated = this.levelGeneration.generate(depth, enteringFrom, this.player);
+        const levelRandom = new LevelRandomSession(depth === 0 ? null : seed ?? randomLevelSeed(), depth);
+        this.levelSeed = levelRandom.seed;
+        const existingPlayer = this.player ?? createStartingPlayer(0, 0);
+        const generated = levelRandom.run(() => this.levelGeneration.generate(depth, enteringFrom, existingPlayer));
         recordStage("generation");
         this.level = generated.level;
         this.player = generated.player;
@@ -271,7 +265,8 @@ export class Game {
         );
         this.monsters = depth === 0
             ? []
-            : this.monsterSpawner.spawn(this.level, this.player.x, this.player.y);
+            : levelRandom.run(() => this.monsterSpawner.spawn(this.level, this.player.x, this.player.y,
+                { ignoreUniqueHistory: seed !== undefined }));
         recordStage("spawn");
         this.movementSystem = new MovementSystem(this.level);
         this.navigation = new PlayerNavigationSystem(this.level);
@@ -311,12 +306,17 @@ export class Game {
         }
         this.monsterRenderers.initialize(this.monsters, this.level, this.player);
         recordStage("monster-renderers");
-        this.treasureChestSystem.spawn(this.level, this.player, this.monsters);
-        this.groundItemSystem.populateFloor(this.level, this.player, this.monsters);
-        if (depth > 0 && isOriginalMonsterMode()) {
-            this.originalPressure = new OriginalDungeonPressure(this.level, this.monsterSpawner, this.monsters, this.player, Math.random,
-                () => [...this.treasureChestSystem.listPositions(), ...this.groundItemSystem.listPositions()]);
-            this.originalPressure.generateTraps([...this.treasureChestSystem.listPositions(), ...this.groundItemSystem.listPositions()]);
+        this.originalPressure = levelRandom.run(() => {
+            this.treasureChestSystem.spawn(this.level, this.player, this.monsters);
+            this.groundItemSystem.populateFloor(this.level, this.player, this.monsters);
+            return createOriginalPressure(this.level, {
+                monsterSpawner: this.monsterSpawner,
+                treasureChests: this.treasureChestSystem,
+                groundItems: this.groundItemSystem
+            }, this.monsters, this.player);
+        });
+        if (this.levelSeed !== null) {
+            console.log(`[UTUMNO][LEVEL][SEED] Depth ${depth} | Seed ${this.levelSeed}${seed === undefined ? "" : " (manual)"}`);
         }
         recordStage("chests-and-floor-loot");
         this.camera = new Camera(
@@ -357,7 +357,7 @@ export class Game {
     }
 
     private redirectPlayerStep(dx: number, dy: number): boolean {
-        if (!isOriginalMonsterMode() || !this.activePlayerStep || this.player.isParalyzed) return false;
+        if (!this.activePlayerStep || this.player.isParalyzed) return false;
         const step = this.activePlayerStep;
         if (!Number.isInteger(dx) || !Number.isInteger(dy) ||
             Math.abs(dx) > 1 || Math.abs(dy) > 1 || (!dx && !dy)) return false;
@@ -540,13 +540,11 @@ export class Game {
                         this.hud.cancelDropMode();
                     }
                 } else if (item.type === ItemType.Consumable) {
-                    if (isOriginalMonsterMode() && !this.playerActionClock.isReady) return;
+                    if (!this.playerActionClock.isReady) return;
                     if (item.effect === ConsumableEffect.TownPortal) {
                         if (this.teleportToTown()) this.player.removeItem(item);
-                    } else if (isOriginalMonsterMode()) {
+                    } else {
                         this.useOriginalConsumable(item);
-                    } else if (this.consumableSystem.use(item, this.player)) {
-                        this.player.removeItem(item);
                     }
                 } else if (
                     this.player.equippedWeapon === item ||
@@ -571,7 +569,7 @@ export class Game {
             return;
         }
         if (event.key.toLowerCase() === "e" && !event.repeat) {
-            if (isOriginalMonsterMode() && !this.playerActionClock.isReady) return;
+            if (!this.playerActionClock.isReady) return;
             if (this.checkStairs()) {
                 return;
             }
@@ -710,9 +708,9 @@ export class Game {
 
     private movePlayer(deltaX: number, deltaY: number): void {
         if (this.player.isParalyzed) return;
-        if (isOriginalMonsterMode() && !this.playerActionClock.isReady) return;
+        if (!this.playerActionClock.isReady) return;
         // Confusion changes the intended direction of a paid tile action.
-        if (isOriginalMonsterMode() && this.player.isConfused) {
+        if (this.player.isConfused) {
             [deltaX, deltaY] = this.player.confusedMovement(deltaX, deltaY);
         }
         this.setPlayerTravelFacing(deltaX, deltaY);
@@ -720,11 +718,11 @@ export class Game {
         const targetY = this.player.y + deltaY;
         const monster = this.monsters.find(
             monster => !monster.isDead && monster.x === targetX && monster.y === targetY
-        ) ?? (isOriginalMonsterMode() ? this.monsterRenderers?.getMonsterLeaving?.(targetX,targetY) : undefined);
+        ) ?? this.monsterRenderers?.getMonsterLeaving?.(targetX,targetY);
         if (monster) {
             const healthBefore = monster.health;
             const killed = this.playerCombatSystem.attack(this.player, monster, this.depth, () => {
-                if (isOriginalMonsterMode()) this.playerActionClock.tryAttack(
+                this.playerActionClock.tryAttack(
                     this.player.equippedWeapon, this.player.strengthIndex, this.player.dexterityIndex
                 );
                 this.playerRenderer.playAttack();
@@ -740,16 +738,16 @@ export class Game {
             }
             return;
         }
-        if (isOriginalMonsterMode() && this.playerPathTouchesMonster(
+        if (this.playerPathTouchesMonster(
             {x:this.player.x,y:this.player.y},{x:targetX,y:targetY})) return;
         // Two diagonals can cross at their midpoint without sharing an
         // endpoint. Wait for the monster's current animation to finish rather
         // than awarding a movement action that visually passes through it.
-        if (isOriginalMonsterMode() && this.monsterRenderers?.crossesMovingMonster?.(
+        if (this.monsterRenderers?.crossesMovingMonster?.(
             {x:this.player.x,y:this.player.y},{x:targetX,y:targetY})) return;
         const chest = this.treasureChestSystem.getChestAt(targetX, targetY);
         if (chest) {
-            if (isOriginalMonsterMode()) this.playerActionClock.tryMove();
+            this.playerActionClock.tryMove();
             const loot = this.treasureChestSystem.open(chest, this.player, this.depth);
             this.hud.showLootNotification(loot.gold, loot.items);
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
@@ -766,19 +764,12 @@ export class Game {
         if (!moved) {
             return;
         }
-        const originalMovement = isOriginalMonsterMode();
-        if (originalMovement) {
-            this.playerActionClock.tryMove();
-            this.activePlayerStep = {
-                originX, originY, targetX: this.player.x, targetY: this.player.y
-            };
-        }
-        this.playerRenderer.tweenToEntity(
-            originalMovement ? this.playerActionClock.waitMs : this.playerMoveDurationMs
-        );
-        // In original mode finish tile effects only after the movement ends.
-        // A redirected step cannot collect loot from an abandoned destination.
-        if (!originalMovement) this.completePlayerMovement();
+        this.playerActionClock.tryMove();
+        this.activePlayerStep = {
+            originX, originY, targetX: this.player.x, targetY: this.player.y
+        };
+        this.playerRenderer.tweenToEntity(this.playerActionClock.waitMs);
+        // Finish tile effects after movement ends, so redirected steps cannot collect abandoned loot.
     }
 
     private completePlayerMovement(): void {
@@ -900,7 +891,7 @@ export class Game {
         const transition = stairAtEntrance(this.level, this.player.x, this.player.y, this.depth);
 
         if (transition === "down") {
-            if (isOriginalMonsterMode() && !this.playerActionClock.tryStairs()) return false;
+            if (!this.playerActionClock.tryStairs()) return false;
             this.returnPortalDepth = null;
             this.depth++;
             this.loadLevel(this.depth, "up");
@@ -908,7 +899,7 @@ export class Game {
         }
 
         if (transition === "up") {
-            if (isOriginalMonsterMode() && !this.playerActionClock.tryStairs()) return false;
+            if (!this.playerActionClock.tryStairs()) return false;
             this.depth--;
             this.loadLevel(this.depth, "down");
             return true;
@@ -931,7 +922,7 @@ export class Game {
         return true;
     }
 
-    private updateMonsters(mode: "original" | "legacy"): void {
+    private updateMonsters(): void {
         const previousPositions = new Map(this.monsters.map(monster => [monster, { x: monster.x, y: monster.y }] as const));
         const healthBefore = this.player.health;
         const wasBlind = this.player.isBlind;
@@ -939,7 +930,7 @@ export class Game {
             from:{x:this.activePlayerStep.originX,y:this.activePlayerStep.originY},
             to:{x:this.activePlayerStep.targetX,y:this.activePlayerStep.targetY}
         } : null);
-        this.monsterSystem.update(this.monsters, this.player, mode);
+        this.monsterSystem.update(this.monsters, this.player);
         if (this.player.isBlind !== wasBlind) this.visibilitySystem.update(this.player);
         if (this.player.health < healthBefore) {
             this.playerHealthBarTimeMs = this.playerHealthBarDurationMs;
@@ -1005,7 +996,7 @@ export class Game {
         this.depth = 1;
         this.deepestDepthReached = 1;
         this.shopSystem.restockAll();
-        this.itemIdentification = new ItemIdentification(isOriginalMonsterMode() ? Math.random : () => 0.5);
+        this.itemIdentification = new ItemIdentification(Math.random);
         this.pendingIdentificationScroll = null;
         this.hud.setItemIdentification(this.itemIdentification);
         this.hud.setIdentifyingTarget(false);
@@ -1013,7 +1004,6 @@ export class Game {
         this.player = createStartingPlayer(0, 0);
         this.hud.setEquipmentComparisonPlayer(this.player);
         this.returnPortalDepth = null;
-        this.monsterUpdateTimer = 0;
         this.originalMonsterUpdateTimer = 0;
         this.playerActionClock.reset();
         this.monsterSpawner.uniqueRegistry.reset();
@@ -1039,7 +1029,7 @@ export class Game {
         const weaponDamage = this.player.equippedWeapon?.damage;
         const attackLabel = weaponDamage
             ? `${Math.max(0, weaponDamage.count + this.player.attackPower + (weaponDamage.bonus ?? 0))}–${Math.max(0, weaponDamage.count * weaponDamage.sides + this.player.attackPower + (weaponDamage.bonus ?? 0))}`
-            : `${this.player.attackPower + (isOriginalMonsterMode() ? 1 : 0)}`;
+            : `${this.player.attackPower + 1}`;
         this.hud.setCombatStats(attackLabel, this.player.defensePower);
         this.hud.setGold(this.player.gold);
     }
@@ -1065,5 +1055,13 @@ export class Game {
         }
         this.depth = newDepth;
         this.loadLevel(this.depth, change > 0 ? "up" : "down");
+    }
+
+    private debugLoadSeededLevel(depth: number, seed?: number): void {
+        if (!Number.isSafeInteger(depth) || depth < 1) throw new Error(`Invalid dungeon depth: ${depth}`);
+        if (seed !== undefined && !isValidLevelSeed(seed)) throw new Error(`Invalid level seed: ${seed}`);
+        this.returnPortalDepth = null;
+        this.depth = depth;
+        this.loadLevel(depth, "up", seed);
     }
 }

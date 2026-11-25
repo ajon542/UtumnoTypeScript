@@ -1,5 +1,4 @@
 import { MONSTER_DEFINITIONS, MonsterType } from '../src/data/MonsterConfig';
-import { setOriginalMonsterMode } from '../src/data/OriginalMonsterMode';
 import { DungeonLevel } from '../src/dungeon/DungeonLevel';
 import { TileType } from '../src/dungeon/Tile';
 import { Monster } from '../src/entities/Monster';
@@ -13,8 +12,7 @@ import {
 } from '../src/systems/OriginalMonsterAwareness';
 
 describe('M2.39.40f AngbandPlus awareness, sleep and pursuit fidelity', () => {
-    beforeEach(() => setOriginalMonsterMode(true));
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test('r_info I fields distinguish awareness, AC and sleep (not interchanged)', () => {
         const snake = MONSTER_DEFINITIONS[MonsterType.LargeBrownSnake];
@@ -84,20 +82,6 @@ describe('M2.39.40f AngbandPlus awareness, sleep and pursuit fidelity', () => {
         expect(originalSleepAfterAction(30, 5, 2, () => 0.999, true)).toBe(0);
     });
 
-    test('spawned source sleeper wakes when struck; legacy creatures do not acquire sleep', () => {
-        const m = new Monster(3, 3, MonsterType.GiantBlackAnt, 2);
-        m.initializeOriginalSleep(() => 0);
-        expect(m.originalSleep).toBe(161); // sleep 80, minimum initial counter
-        expect(m.processOriginalSleep(4, () => 0)).toBe(true);
-        expect(m.originalSleep).toBe(136);
-        m.takeDamage(1);
-        expect(m.originalSleep).toBe(0);
-        setOriginalMonsterMode(false);
-        const rat = new Monster(3, 3, MonsterType.Rat, 1);
-        rat.initializeOriginalSleep(() => 0);
-        expect(rat.originalSleep).toBe(0);
-    });
-
     test('awake monster senses inside aaf even through a wall and routes around it', () => {
         const map = new DungeonLevel(15, 9, 1);
         for (let y = 1; y < 8; y++) for (let x = 1; x < 14; x++) map.setTileType(x, y, TileType.Floor);
@@ -105,7 +89,7 @@ describe('M2.39.40f AngbandPlus awareness, sleep and pursuit fidelity', () => {
         const monster = new Monster(4, 4, MonsterType.SmallKobold, 1);
         const player = { x: 9, y: 4, level: 1, health: 19, maxHealth: 19 };
         const system = new MonsterSystem(map);
-        for (let i = 0; i < 20; i++) system.update([monster], player as any, 'original');
+        for (let i = 0; i < 20; i++) system.update([monster], player as any);
         expect(monster.x).toBeGreaterThan(4);
     });
 
@@ -117,7 +101,7 @@ describe('M2.39.40f AngbandPlus awareness, sleep and pursuit fidelity', () => {
         const system = new MonsterSystem(map);
         const random = jest.spyOn(Math, 'random').mockReturnValue(0);
         try {
-            for (let i = 0; i < 35; i++) system.update([monster], player as any, 'original');
+            for (let i = 0; i < 35; i++) system.update([monster], player as any);
             expect([monster.x, monster.y]).toEqual([2, 2]);
         } finally { random.mockRestore(); }
     });

@@ -13,15 +13,13 @@ import { EntityRenderer } from "../src/rendering/EntityRenderer";
 import { MonsterType } from "../src/entities/Monster";
 import { TILE_SIZE } from "../src/core/GameConfig";
 import { ORIGINAL_ENERGY_STEP_MS, ORIGINAL_ENERGY_PER_ACTION, energyAtSpeed } from "../src/systems/OriginalEnergy";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 const normalActionMs = ORIGINAL_ENERGY_STEP_MS * ORIGINAL_ENERGY_PER_ACTION / energyAtSpeed(110);
 
 describe("M2.39.40e3 responsive turns and monster render continuity", () => {
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test("a direction input can redirect the paid step without queuing an extra action", () => {
-        setOriginalMonsterMode(true);
         const handlers = new Map<string, (event: any) => void>();
         const previousWindow = (globalThis as any).window;
         (globalThis as any).window = { addEventListener: (name: string, callback: (event: any) => void) => handlers.set(name, callback) };
@@ -58,7 +56,7 @@ describe("M2.39.40e3 responsive turns and monster render continuity", () => {
     test("original normal and slow monsters interpolate across the next logical tick without changing it", () => {
         const manager = Object.create(MonsterRendererManager.prototype) as any;
         const renderer = { setDirection: jest.fn(), tweenToEntity: jest.fn(), updatePosition: jest.fn(), zIndex: 0 };
-        const monster: any = { type: MonsterType.Kobold, originalMode: true, x: 2, y: 1 };
+        const monster: any = { type: MonsterType.Kobold, x: 2, y: 1 };
         manager.renderers = new Map([[monster, renderer]]);
         manager.updateVisibility = jest.fn();
         manager.update([monster], new Map([[monster, { x: 1, y: 1 }]]), {} as any);

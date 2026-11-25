@@ -1,5 +1,4 @@
 import { PLAYER_STARTING_GOLD } from "../core/GameConfig";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { ORIGINAL_WEAPON_KINDS } from "../data/OriginalEquipment";
 import { Player } from "../entities/Player";
 import { Item, ItemType } from "../items/Item";
@@ -13,7 +12,6 @@ import { WARRIOR_STARTING_POINTS } from "./WarriorStartingAttributes";
 export function createStartingPlayer(x: number, y: number): Player {
     const player = new Player(x, y);
     player.addGold(PLAYER_STARTING_GOLD);
-    if (!isOriginalMonsterMode()) return player;
     if (WARRIOR_STARTING_POINTS !== 20) throw new Error("Invalid Warrior starting attribute allocation");
     const broad = ORIGINAL_WEAPON_KINDS.find(kind => kind.name === "Broadsword");
     if (!broad) throw new Error("Missing source Broadsword kind");

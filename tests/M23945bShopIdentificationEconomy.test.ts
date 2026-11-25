@@ -1,4 +1,3 @@
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { createOriginalConsumable, originalConsumableKind } from "../src/data/OriginalConsumables";
 import { Player } from "../src/entities/Player";
 import { ConsumableEffect, Item, ItemType } from "../src/items/Item";
@@ -16,8 +15,7 @@ const make = () => {
 };
 
 describe("M2.39.45b source-backed shop identification and valuation", () => {
-    beforeEach(() => setOriginalMonsterMode(true));
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test("unaware consumables all use the source's 20 gold guess (10 gold offer), not their hidden true values", () => {
         const {knowledge} = make();
@@ -93,17 +91,6 @@ describe("M2.39.45b source-backed shop identification and valuation", () => {
         expect(player.inventory).toContain(scroll);
         expect(knowledge.displayName(scroll)).toBe("Scroll of Identify");
         expect(shopSellOffer(scroll, knowledge)).toBe(25);
-    });
-
-    test("legacy economy still uses existing item.sellValue and accepts legacy stock", () => {
-        const {knowledge, player, shop} = make();
-        setOriginalMonsterMode(false);
-        const old = new Item("Legacy Tonic", ItemType.Consumable, {effect: ConsumableEffect.Heal, baseValue: 12});
-        player.addItem(old);
-        expect(shopSellOffer(old, knowledge)).toBe(6);
-        expect(shop.sell(player, old, knowledge)).toBe(true);
-        expect(player.gold).toBe(6);
-        expect(shop.inventory).toHaveLength(1);
     });
 
     test("ShopSystem uses the pre-identification offer in notices, and next sale reports no offer", () => {

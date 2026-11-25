@@ -1,4 +1,3 @@
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { ORIGINAL_CONSUMABLE_KINDS, createOriginalConsumable, originalConsumableKind } from "../src/data/OriginalConsumables";
 import { ORIGINAL_OBJECT_KINDS } from "../src/data/OriginalObjectAllocation";
 import { ItemIdentification } from "../src/systems/ItemIdentification";
@@ -9,8 +8,7 @@ import { Player } from "../src/entities/Player";
 import { PlayerActionClock } from "../src/systems/PlayerActionClock";
 
 describe("M2.39.45 original unidentified potions and scrolls", () => {
-    beforeEach(() => setOriginalMonsterMode(true));
-    afterEach(() => setOriginalMonsterMode(false));
+
     const item = (id: number) => createOriginalConsumable(originalConsumableKind(id)!)!;
 
     test("all implemented kinds refer to authentic original source kinds and values", () => {

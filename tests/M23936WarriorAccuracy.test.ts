@@ -3,10 +3,9 @@ import { WARRIOR_STARTING_DEX_INDEX, WARRIOR_STARTING_STR_INDEX } from "../src/s
 import { CombatSystem } from "../src/systems/CombatSystem";
 import { Player } from "../src/entities/Player";
 import { Monster, MonsterType } from "../src/entities/Monster";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 describe("M2.39.36 original source-derived Warrior melee accuracy", () => {
-    afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
+    afterEach(() => jest.restoreAllMocks());
     test("source table boundaries and fixed starting Warrior indices", () => {
         expect(ORIGINAL_STR_TO_HIT).toHaveLength(38);
         expect(ORIGINAL_DEX_TO_HIT).toHaveLength(38);
@@ -27,7 +26,6 @@ describe("M2.39.36 original source-derived Warrior melee accuracy", () => {
         expect(rollPlayerHit(1, 0, -2, 40, true, () => hit.shift()!, 4)).toBe(true);
     });
     test("the actual combat roll responds to player attributes", () => {
-        setOriginalMonsterMode(true);
         const player = new Player(0, 0);
         const monster = new Monster(1, 0, MonsterType.GiantWhiteCentipede, 1);
         const combat = new CombatSystem();

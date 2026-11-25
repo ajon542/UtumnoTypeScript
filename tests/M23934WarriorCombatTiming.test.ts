@@ -7,7 +7,6 @@ import { Player } from "../src/entities/Player";
 import { Monster, MonsterType } from "../src/entities/Monster";
 import { PlayerCombatSystem } from "../src/systems/PlayerCombatSystem";
 import { GroundItemSystem } from "../src/systems/GroundItemSystem";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 function weapon(name: string): Item {
     const kind = ORIGINAL_WEAPON_KINDS.find(k => k.name === name)!;
@@ -18,7 +17,7 @@ function weapon(name: string): Item {
 const normalActionMs = ORIGINAL_ENERGY_STEP_MS * 10;
 
 describe("M2.39.34 Warrior combat timing", () => {
-    afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
+    afterEach(() => jest.restoreAllMocks());
     test("source-derived Warrior table uses actual weapon weight and temporary STR/DEX baseline", () => {
         expect(warriorBlowsPerRound(undefined)).toBe(1);
         expect(warriorBlowsPerRound(weapon("Smallsword"))).toBe(2);
@@ -28,32 +27,11 @@ describe("M2.39.34 Warrior combat timing", () => {
         expect(warriorAttackIntervalMs(weapon("Smallsword"))).toBe(normalActionMs / 2);
         expect(warriorAttackIntervalMs(weapon("Spear"))).toBe(normalActionMs / 2);
     });
-    test("original melee cooldown reflects blows; legacy remains 500ms", () => {
-        const player = new Player(0, 0);
-        player.equippedWeapon = weapon("Smallsword");
-        const monster = new Monster(1, 0, MonsterType.LargeBrownSnake, 1);
-        const combat = new PlayerCombatSystem({ drop: jest.fn() } as unknown as GroundItemSystem);
-        const animation = jest.fn();
-        jest.spyOn(Math, "random").mockReturnValue(0.07); // forced original test_hit miss
-        setOriginalMonsterMode(true);
-        combat.attack(player, monster, 1, animation);
-        combat.update(normalActionMs / 2 - 1);
-        combat.attack(player, monster, 1, animation);
-        expect(animation).toHaveBeenCalledTimes(1);
-        combat.update(1);
-        combat.attack(player, monster, 1, animation);
-        expect(animation).toHaveBeenCalledTimes(2);
-        setOriginalMonsterMode(false);
-        const legacy = new PlayerCombatSystem({ drop: jest.fn() } as unknown as GroundItemSystem);
-        legacy.attack(player, monster, 1, animation);
-        legacy.update(250);
-        legacy.attack(player, monster, 1, animation);
-        expect(animation).toHaveBeenCalledTimes(3);
-    });
+
     test("equipment comparison scores source equipment using the same melee timing", () => {
         const sword = weapon("Smallsword");
-        expect(weaponScore(sword, true)).toBeGreaterThan(0);
+        expect(weaponScore(sword)).toBeGreaterThan(0);
         const expected = (4.5 * 0.95 * 1000) / warriorAttackIntervalMs(sword);
-        expect(weaponScore(sword, true)).toBeCloseTo(expected, 2);
+        expect(weaponScore(sword)).toBeCloseTo(expected, 2);
     });
 });

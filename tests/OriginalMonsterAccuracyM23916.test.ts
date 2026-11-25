@@ -2,10 +2,9 @@ import { originalHurtDamage, originalMonsterAttackQuality, rollOriginalHit } fro
 import { Player } from "../src/entities/Player";
 import { Monster, MonsterType } from "../src/entities/Monster";
 import { applyOriginalMonsterBlows } from "../src/systems/OriginalMonsterCombat";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 describe("M2.39.16 reference monster melee", () => {
-    afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
+    afterEach(() => jest.restoreAllMocks());
     test("blow effect determines accuracy quality", () => {
         expect(originalMonsterAttackQuality("HURT", 1)).toBe(63);
         expect(originalMonsterAttackQuality("PARALYZE", 1)).toBe(5);
@@ -25,7 +24,6 @@ describe("M2.39.16 reference monster melee", () => {
         expect(originalHurtDamage(10, 200)).toBe(4);
     });
     test("original HURT blow avoids legacy armour reduction", () => {
-        setOriginalMonsterMode(true);
         const player = new Player(0, 0);
         const monster = new Monster(1, 0, MonsterType.GiantYellowCentipede, 1);
         jest.spyOn(Math, "random").mockReturnValue(0);

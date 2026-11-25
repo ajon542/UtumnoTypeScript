@@ -14,8 +14,10 @@ type GameInternals = {
     input: { clear(): void };
     updateHud(): void;
     depth: number;
+    levelSeed: number | null;
     shopSystem: { restockAll(): void; isOpen: boolean; close(): void };
     debugChangeDepth(change: number): void;
+    debugLoadSeededLevel(depth: number, seed?: number): void;
 };
 
 export class GameAdapter {
@@ -29,6 +31,10 @@ export class GameAdapter {
         if (change !== 1 && change !== -1) return;
         this.internals.debugChangeDepth(change);
     }
+    loadSeededLevel(depth: number, seed?: number): void {
+        this.internals.debugLoadSeededLevel(depth, seed);
+    }
+    getLevelSeed(): number | null { return this.internals.levelSeed; }
     getPlayerLevel(): number { return this.internals.player.level; }
     setPlayerLevel(level: number): void {
         this.internals.player.debugSetLevel(level);

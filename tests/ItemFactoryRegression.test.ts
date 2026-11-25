@@ -52,38 +52,24 @@ describe("M2.28 shared item definitions and constructors", () => {
         ]);
     });
 
-    test("town shop inventory generation retains one random call per stock item", () => {
+    test("original equipment shops randomly sample distinct imported kinds", () => {
         const random = jest.spyOn(Math, "random").mockReturnValue(0);
         try {
             const shops = createTownShops();
-            const stockCount = SHOP_DEFINITIONS.reduce((n, d) => n + d.inventory.length, 0);
-            expect(random).toHaveBeenCalledTimes(stockCount);
             expect(shops.size).toBe(4);
+            // Four weapons and one additional armour kind are sampled;
+            // staples and consumables no longer consume random draws.
+            expect(random).toHaveBeenCalledTimes(5);
+            const weapons = shops.get(TownShopType.Weaponsmith)!.inventory;
+            const armour = shops.get(TownShopType.Armoury)!.inventory;
+            expect(weapons.length).toBeGreaterThanOrEqual(4);
+            expect(armour.length).toBeGreaterThanOrEqual(4);
+            expect(weapons.every(item => item.originalKindId !== undefined)).toBe(true);
+            expect(armour.every(item => item.originalKindId !== undefined)).toBe(true);
+            expect(new Set(weapons.map(item => item.originalKindId)).size).toBe(weapons.length);
         } finally {
             random.mockRestore();
         }
     });
 
-    test("loot generation keeps weapon selection then damage-option selection RNG calls", () => {
-        const random = jest.spyOn(Math, "random").mockReturnValue(0);
-        try {
-            const item = new LootSystem().generateItem(1);
-            expect(item.name).toBe("Rusty Sword");
-            expect(item.damage).toEqual({ count: 1, sides: 4, bonus: 0 });
-            expect(random).toHaveBeenCalledTimes(3);
-        } finally {
-            random.mockRestore();
-        }
-    });
-
-    test("loot generation keeps armor selection RNG calls", () => {
-        const random = jest.spyOn(Math, "random").mockReturnValue(0.75);
-        try {
-            const item = new LootSystem().generateItem(1);
-            expect(item.type).toBe(ItemType.Armor);
-            expect(random).toHaveBeenCalledTimes(2);
-        } finally {
-            random.mockRestore();
-        }
-    });
 });

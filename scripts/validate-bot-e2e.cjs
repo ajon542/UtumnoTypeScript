@@ -89,7 +89,7 @@ const equipmentEvents=a?a.events.filter(e=>e.kind==='equipment-change'):[];
 const coverage={
  actionCadence:'150ms matches InputSystem.movementInterval, but simulated input phase is approximate',
  frameStep:'50ms synthetic frames; real browser delta varies',
- monsterClock:'500ms accumulator modeled; Game.updateRealtime calls one AI update when threshold reached',
+ monsterClock:'OriginalEnergy fixed-step meter (Game and headless runtime)',
  naturalStairDescents:naturalStairs,
  naturalStairCoverage:naturalStairs?'OBSERVED':'NOT TESTED',
  controlledStairDescents:fixture?fixture.events.filter(e=>e.kind==='stair-down').length:0,

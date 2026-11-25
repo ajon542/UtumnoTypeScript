@@ -15,20 +15,20 @@ export class OriginalUniqueRegistry {
     /** Invoked when a new level replaces the previous level, NOT on every spawn roll. */
     public beginLevel(): void { this.present.clear(); }
 
-    public canSpawn(type: MonsterType): boolean {
+    public canSpawn(type: MonsterType, ignoreSlain = false): boolean {
         const def = MONSTER_DEFINITIONS[type];
         const id = def.originalId;
         if (id === undefined || !def.originalFlags?.includes("UNIQUE")) return true;
-        return !this.slain.has(id) && !this.present.has(id);
+        return (ignoreSlain || !this.slain.has(id)) && !this.present.has(id);
     }
 
     /** Attach the death notification to the monster itself, so browser and
      * simulation kills use the same lifecycle without a global singleton. */
-    public track(monster: Monster): void {
+    public track(monster: Monster, ignoreSlain = false): void {
         const def = MONSTER_DEFINITIONS[monster.type];
         const id = def.originalId;
         if (id === undefined || !def.originalFlags?.includes("UNIQUE")) return;
-        if (!this.canSpawn(monster.type)) throw new Error(`Duplicate unique: ${def.name}`);
+        if (!this.canSpawn(monster.type, ignoreSlain)) throw new Error(`Duplicate unique: ${def.name}`);
         this.present.add(id);
         monster.onOriginalDeath = () => { this.slain.add(id); this.present.delete(id); };
     }

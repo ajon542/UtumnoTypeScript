@@ -18,16 +18,6 @@ const dice = (count: number, sides: number, rng: () => number): number => {
 const turnsMs = (turns: number): number => turns * 10 * ORIGINAL_ENERGY_STEP_MS;
 
 export class ConsumableSystem {
-    /** Historical legacy rules are intentionally unchanged. */
-    public use(item: Item, player: Player): boolean {
-        if (item.type !== ItemType.Consumable) return false;
-        switch (item.effect) {
-            case ConsumableEffect.Heal: return player.heal(item.strength) > 0;
-            case ConsumableEffect.TownPortal: return false; // Game coordinates the level transition
-            default: return false;
-        }
-    }
-
     /** Original cmd6.cpp: use removes a potion even if its effect wasn't
      * observable. The caller decides whether the kind becomes known or tried. */
     public useOriginal(item: Item, player: Player, rng: () => number = Math.random): OriginalUseResult {

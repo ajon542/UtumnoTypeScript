@@ -42,8 +42,7 @@ for (const abs of sourceFiles) {
 }
 check('debug-one-way-dependency', nonDebugImports.length === 0, nonDebugImports);
 const fixture = read('scripts/validation/game-lifecycle-fixture.cjs');
-const consumers = ['validate-dual-execution.cjs', 'validate-game-action-replay.cjs',
-  'validate-runtime-lifecycle.cjs', 'validate-runtime-transitions.cjs'];
+const consumers = ['validate-runtime-lifecycle.cjs', 'validate-runtime-transitions.cjs'];
 const fixtureConsumers = consumers.map(name => ({
   name, shared: /wireDungeonLifecycle\(g,\s*load\)/.test(read('scripts/' + name))
 }));

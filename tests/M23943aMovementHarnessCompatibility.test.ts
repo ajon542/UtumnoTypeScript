@@ -12,13 +12,11 @@ import { Game } from "../src/core/Game";
 import { MonsterRendererManager } from "../src/rendering/MonsterRendererManager";
 import { MonsterType } from "../src/entities/Monster";
 import { PlayerActionClock } from "../src/systems/PlayerActionClock";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 describe("M2.39.43a prototype-only movement harness compatibility", () => {
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test("player's paid movement needs no renderer manager in an isolated Game harness", () => {
-        setOriginalMonsterMode(true);
         const game = Object.create(Game.prototype) as any;
         game.player = {x: 4, y: 4, isParalyzed: false};
         game.playerActionClock = new PlayerActionClock();
@@ -40,7 +38,7 @@ describe("M2.39.43a prototype-only movement harness compatibility", () => {
     test("a partial renderer manager records and clears in-flight monster occupancy", () => {
         const manager = Object.create(MonsterRendererManager.prototype) as any;
         const monster: any = {
-            x: 2, y: 1, isDead: false, originalMode: true, type: MonsterType.Kobold
+            x: 2, y: 1, isDead: false, type: MonsterType.Kobold
         };
         const renderer: any = {
             setDirection: jest.fn(), tweenToEntity: jest.fn(),

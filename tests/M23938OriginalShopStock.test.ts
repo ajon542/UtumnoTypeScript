@@ -1,4 +1,3 @@
-import { setOriginalMonsterMode } from '../src/data/OriginalMonsterMode';
 import { ORIGINAL_ARMOR_KINDS, ORIGINAL_WEAPON_KINDS } from '../src/data/OriginalEquipment';
 import { TownShopType } from '../src/dungeon/TownGenerator';
 import { Item, ItemType, ConsumableEffect } from '../src/items/Item';
@@ -8,10 +7,9 @@ import { shopListings } from '../src/shops/ShopListings';
 const inventory = (type: TownShopType) =>
     generateShopInventory(SHOP_DEFINITIONS.find(d => d.type === type)!);
 
-afterEach(() => setOriginalMonsterMode(false));
 
 describe('M2.39.38 original-mode shop stock', () => {
-    beforeEach(() => setOriginalMonsterMode(true));
+
 
     test('weaponsmith supplies distinct, source-faithful starter weapons', () => {
         for (let n = 0; n < 100; n++) {

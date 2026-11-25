@@ -1,11 +1,9 @@
 import { Monster, MonsterType } from "../src/entities/Monster";
 import { MONSTER_DEFINITIONS } from "../src/data/MonsterConfig";
 import { rollMonsterType } from "../src/data/MonsterSpawnSelection";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 describe("M2.36 source-grounded monster generation", () => {
-  beforeEach(() => setOriginalMonsterMode(true));
-  afterEach(() => setOriginalMonsterMode(false));
+
   test("original source rarity, AC and random movement are present", () => {
     expect(MONSTER_DEFINITIONS[MonsterType.GreyMold].originalRarity).toBe(1);
     expect(MONSTER_DEFINITIONS[MonsterType.GreyMold].originalArmorClass).toBe(1);
@@ -26,10 +24,5 @@ describe("M2.36 source-grounded monster generation", () => {
     expect(a).toBe(11);
     expect(b).toBe(22);
   });
-  test("legacy monster scheduling remains unchanged", () => {
-    setOriginalMonsterMode(false);
-    const rat = new Monster(0, 0, MonsterType.Rat, 1);
-    expect(rat.originalMode).toBe(false);
-    expect(rat.canAct()).toBe(true);
-  });
+
 });

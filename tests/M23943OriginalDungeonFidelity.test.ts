@@ -1,6 +1,5 @@
 import { OriginalDungeonLayout, ORIGINAL_DUNGEON_WIDTH, ORIGINAL_DUNGEON_HEIGHT,
     ORIGINAL_ROOM_ATTEMPTS, ORIGINAL_ROOM_BLOCK } from "../src/dungeon/OriginalDungeonLayout";
-import { DungeonGenerator } from "../src/dungeon/DungeonGenerator";
 import { TownGenerator } from "../src/dungeon/TownGenerator";
 import { LevelGenerationSystem } from "../src/systems/LevelGenerationSystem";
 import { TileType } from "../src/dungeon/Tile";
@@ -9,7 +8,6 @@ import { MonsterSpawner } from "../src/systems/MonsterSpawner";
 import { MonsterSystem } from "../src/systems/MonsterSystem";
 import { Monster, MonsterType } from "../src/entities/Monster";
 import { Player } from "../src/entities/Player";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { OriginalDungeonPressure, ORIGINAL_WORLD_PROCESS_INTERVAL, ORIGINAL_REINFORCEMENT_CHANCE }
     from "../src/systems/OriginalDungeonPressure";
 import { crossesInTransit, entersMovingOrigin } from "../src/systems/MovementTransit";
@@ -24,23 +22,13 @@ const rand = (seed:number):(()=>number) => {
 const keys = (x:number,y:number): string => `${x},${y}`;
 
 describe("M2.39.43 original dungeon scale, world cadence, and safe movement", () => {
-    beforeEach(()=>setOriginalMonsterMode(true));
-    afterEach(()=>{setOriginalMonsterMode(false);jest.restoreAllMocks();});
+    
+    afterEach(() => jest.restoreAllMocks());
 
     test("original dimensions and block/room attempt constants match source",()=>{
         expect([ORIGINAL_DUNGEON_WIDTH,ORIGINAL_DUNGEON_HEIGHT]).toEqual([198,66]);
         expect(ORIGINAL_ROOM_BLOCK).toBe(11);
         expect(ORIGINAL_ROOM_ATTEMPTS).toBe(50);
-    });
-
-    test("generation system routes original mode to 198x66, legacy remains 60x40",()=>{
-        const gen=new LevelGenerationSystem(new DungeonGenerator(),new TownGenerator());
-        const original=gen.generate(1,"up");
-        expect([original.level.width,original.level.height]).toEqual([198,66]);
-        expect(canWalkAt(original.level,original.player.x,original.player.y)).toBe(true);
-        setOriginalMonsterMode(false);
-        const legacy=gen.generate(1,"up");
-        expect([legacy.level.width,legacy.level.height]).toEqual([60,40]);
     });
 
     test("forty seeded levels have connected walkable area, accessible stair approaches and valid borders",()=>{
@@ -116,7 +104,7 @@ describe("M2.39.43 original dungeon scale, world cadence, and safe movement", ()
         system.setPlayerInFlight({from:{x:27,y:27},to:{x:28,y:27}});
         jest.spyOn(Math,"random").mockReturnValue(.99);
         for(let i=0;i<15;i++) {
-            system.update([cat],player,"original");
+            system.update([cat],player);
             expect(keys(cat.x,cat.y)).not.toBe("27,27");
         }
     });

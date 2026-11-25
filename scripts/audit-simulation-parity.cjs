@@ -6,9 +6,9 @@ const root=path.resolve(__dirname,'..'),src=p=>fs.readFileSync(path.join(root,'s
 const game=src('core/Game.ts'),sim=fs.readFileSync(path.join(root,'scripts/simulate-dungeon.cjs'),'utf8');
 const checks=[];function check(id,pass,detail,critical=true){checks.push({id,status:pass?'PASS':'FAIL',critical,detail});}
 const includes=(s,re)=>re.test(s);
-check('game.monster-clock-500ms',includes(game,/monsterUpdateTimer\s*\+\=\s*deltaMs/) && includes(game,/monsterUpdateTimer\s*>=\s*500/),'Playable game uses accumulated frame delta and 500ms monster ticks');
+check('game.original-energy-clock',includes(game,/originalMonsterUpdateTimer\s*\+\=\s*deltaMs/) && includes(game,/originalMonsterUpdateTimer\s*>=\s*ORIGINAL_ENERGY_STEP_MS/),'Playable game uses source-derived fixed-step monster energy');
 check('game.regen-frame-clamp',includes(game,/updateRegeneration\(Math\.min\(deltaMs,\s*100\)\)/),'Playable game clamps regeneration update to 100ms per rendered frame');
-check('game.player-attack-cooldown',includes(src('systems/PlayerCombatSystem.ts'),/attackInterval\s*=\s*500/) && includes(game,/playerCombatSystem\.attack/),'Playable game uses PlayerCombatSystem with a 500ms attack cooldown');
+check('game.source-warrior-attack-cooldown',includes(src('systems/PlayerCombatSystem.ts'),/warriorAttackIntervalMs\(/) && includes(game,/playerCombatSystem\.attack/),'Playable game uses source-derived Warrior weapon attack interval');
 check('sim.uses-game-player-combat',includes(sim,/PlayerCombatSystem/) && includes(sim,/\.attack\(player,\s*target,\s*depth\)/),'Simulator must use PlayerCombatSystem, not bypass it with CombatSystem');
 check('sim.uses-game-movement',includes(sim,/MovementSystem/) && includes(sim,/\.move\(player,/),'Simulator must move through MovementSystem rather than direct coordinate writes (except spawn)');
 check('sim.uses-ground-item-flow',includes(sim,/GroundItemSystem/) && includes(sim,/\.pickup\(player,/),'Simulator must model ground drops and pickups rather than auto-equipping kill loot');
@@ -21,12 +21,12 @@ const simFrameTime =
   includes(sim, /inputTimer\s*=\s*Math\.max\(0,\s*inputTimer-firstDt\)/) &&
   includes(sim, /player\.updateRegeneration\(Math\.min\(firstDt,\s*100\)\)/) &&
   includes(sim, /player\.updateRegeneration\(Math\.min\(dt,\s*100\)\)/) &&
-  includes(sim, /monsterClock\s*\+=\s*firstDt/) &&
-  includes(sim, /monsterClock\s*\+=\s*dt/) &&
-  includes(sim, /if\s*\(monsterClock\s*>=\s*500\)\s*\{\s*monsterClock\s*%=\s*500/) &&
+  includes(sim, /originalMonsterClock\s*\+=\s*firstDt/) &&
+  includes(sim, /originalMonsterClock\s*\+=\s*dt/) &&
+  includes(sim, /while\s*\(originalMonsterClock\s*>=\s*ORIGINAL_ENERGY_STEP_MS/) &&
   !includes(sim, /updateRegeneration\(500\)/);
 check('sim.models-frame-time', simFrameTime,
-  'Simulator advances production combat, regeneration and AI using frame deltas and a 500ms AI accumulator; static wiring only');
+  'Simulator advances production combat, regeneration and AI using frame deltas and the original energy clock; static wiring only');
 check('sim.models-interactions',includes(sim,/TreasureChestSystem/) && includes(sim,/Stair/),'Simulator must model chest and stair interaction rules');
 const out=path.resolve(process.argv.includes('--out')?process.argv[process.argv.indexOf('--out')+1]:path.join(root,'simulation-results','parity-audit'));
 fs.mkdirSync(out,{recursive:true});

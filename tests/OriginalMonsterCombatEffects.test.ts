@@ -1,18 +1,11 @@
 import { Player } from "../src/entities/Player";
 import { Monster, MonsterType } from "../src/entities/Monster";
 import { applyOriginalMonsterBlows } from "../src/systems/OriginalMonsterCombat";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { MONSTER_DEFINITIONS } from "../src/data/MonsterConfig";
 
 describe("Original monster combat effects", () => {
-    beforeEach(() => {
-        setOriginalMonsterMode(true);
-    });
-
-    afterEach(() => {
-        setOriginalMonsterMode(false);
-        jest.restoreAllMocks();
-    });
+    
+    afterEach(() => jest.restoreAllMocks());
 
     test("floating eye paralyzes without dealing direct damage", () => {
         // Generate the player's HP before mocking combat randomness.

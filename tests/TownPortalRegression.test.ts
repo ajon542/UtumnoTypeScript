@@ -24,6 +24,7 @@ type PortalHarness = {
     player: { x: number; y: number };
     level: { getTile: (x: number, y: number) => { type: TileType; isWalkable: boolean } };
     hud: { hideInventory: jest.Mock };
+    playerActionClock: { tryStairs: jest.Mock };
     loadLevel: jest.Mock;
     teleportToTown: () => boolean;
     checkReturnPortal: () => boolean;
@@ -37,6 +38,8 @@ function makeHarness(depth = 4): PortalHarness {
     game.player = { x: 10, y: 10 };
     game.level = { getTile: () => ({ type: TileType.Floor, isWalkable: true }) };
     game.hud = { hideInventory: jest.fn() };
+    // The original action clock now gates stair use in the real Game.
+    game.playerActionClock = { tryStairs: jest.fn(() => true) };
     game.loadLevel = jest.fn();
     return game;
 }

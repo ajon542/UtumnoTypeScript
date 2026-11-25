@@ -4,11 +4,9 @@ import { chooseOriginalKind, ORIGINAL_WEAPON_KINDS } from '../src/data/OriginalE
 import { MonsterSpawner } from '../src/systems/MonsterSpawner';
 import { DungeonLevel } from '../src/dungeon/DungeonLevel';
 import { TileType } from '../src/dungeon/Tile';
-import { setOriginalMonsterMode } from '../src/data/OriginalMonsterMode';
 import { LootSystem } from '../src/systems/LootSystem';
 import { MonsterType } from '../src/data/MonsterConfig';
 
-afterEach(() => setOriginalMonsterMode(false));
 test('original monster attempt bounds follow generate.cpp', () => {
  expect(originalMonsterAttempts(1,()=>0)).toBe(17);
  expect(originalMonsterAttempts(1,()=>0.999)).toBe(24);
@@ -27,7 +25,6 @@ test('original item selection respects depth allocation entries',()=>{
  expect(ORIGINAL_ITEM_ALLOCATIONS[weapon.sourceId].some(([depth])=>depth<=1)).toBe(true);
 });
 test('original spawning is dungeon-wide, unique and avoids arrival',()=>{
- setOriginalMonsterMode(true);
  const level=new DungeonLevel(30,20,1);
  for(let y=1;y<19;y++)for(let x=1;x<29;x++)level.setTileType(x,y,TileType.Floor);
  const monsters=new MonsterSpawner().spawn(level,2,2);
@@ -36,7 +33,6 @@ test('original spawning is dungeon-wide, unique and avoids arrival',()=>{
  expect(monsters.every(m => !(m.x === 2 && m.y === 2))).toBe(true);
 });
 test('original floating eye has no fabricated equipment drops',()=>{
- setOriginalMonsterMode(true);
  const loot=new LootSystem().generateLoot(1,MonsterType.FloatingEye);
  expect(loot.items).toHaveLength(0);
  expect(loot.gold).toBe(0);

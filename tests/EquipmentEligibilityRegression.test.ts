@@ -36,19 +36,4 @@ describe("M2.30 ordered equipment eligibility", () => {
         );
     });
 
-    test("loot still consumes exactly three weapon RNG calls and two armour calls", () => {
-        const random = jest.spyOn(Math, "random");
-        try {
-            random.mockReturnValue(0);
-            expect(new LootSystem().generateItem(1).name).toBe("Rusty Sword");
-            expect(random).toHaveBeenCalledTimes(3);
-            random.mockClear();
-            random.mockReturnValue(0.75);
-            expect(wearableArmorAtDepth(1)).toContainEqual(expect.objectContaining({ name: "Cloth Trousers" }));
-            expect(new LootSystem().generateItem(1).type).toBe(1);
-            expect(random).toHaveBeenCalledTimes(2);
-        } finally {
-            random.mockRestore();
-        }
-    });
 });

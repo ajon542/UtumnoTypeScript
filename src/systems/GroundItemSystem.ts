@@ -1,7 +1,6 @@
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType } from "../dungeon/Tile";
 import { canWalkAt } from "./StairCollision";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { originalObjectAttempts } from "../data/OriginalPopulationRules";
 
 import { GroundItem } from "../entities/GroundItem";
@@ -23,6 +22,10 @@ export class GroundItemSystem {
         return this.groundItems.map(item => ({x: item.x, y: item.y}));
     }
 
+    public listItems(): readonly GroundItem[] {
+        return this.groundItems;
+    }
+
     public updateVisibility(level: DungeonLevel): void { this.renderers.updateVisibility(level); }
 
     public clear(): void {
@@ -33,7 +36,7 @@ export class GroundItemSystem {
     /** Original generate.cpp uses room objects (mean 9), general objects (3), gold (3). */
     public populateFloor(level: DungeonLevel, player: Player, monsters: readonly Monster[]): void {
         this.renderers.setLevel(level);
-        if (!isOriginalMonsterMode() || level.depth === 0) return;
+        if (level.depth === 0) return;
         const occupied = new Set<string>([`${player.x},${player.y}`, ...monsters.map(m=>`${m.x},${m.y}`)]);
         const rooms = new Set<string>();
         for (const room of level.rooms) {

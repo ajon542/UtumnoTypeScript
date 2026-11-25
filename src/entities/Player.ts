@@ -2,15 +2,11 @@ import { EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/Equip
 import { Entity } from "./Entity";
 import { Item, ItemType } from "../items/Item";
 import {
-    ARMOR_DAMAGE_REDUCTION_SCALE,
-    PLAYER_BASE_ATTACK,
     PLAYER_BASE_HEALTH,
     PLAYER_BASE_XP_REQUIREMENT,
-    PLAYER_REGENERATION_INTERVAL_MS
 } from "../core/GameConfig";
 import { rollWarriorHitPoints } from "../systems/WarriorHitPoints";
 import { DiceSystem } from "../systems/DiceSystem";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { originalXpThreshold, ORIGINAL_XP_FRACTION_SCALE, ORIGINAL_PLAYER_EXP_THRESHOLDS } from "../data/OriginalExperience";
 import { weaponScore, armorScore } from "../systems/EquipmentEvaluation";
 import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
@@ -44,7 +40,7 @@ export class Player extends Entity {
     public strengthIndex = WARRIOR_STARTING_STR_INDEX;
     public dexterityIndex = WARRIOR_STARTING_DEX_INDEX;
 
-    /** Real-time status durations in milliseconds; only applied by original-mode attacks. */
+    /** Real-time status durations in milliseconds; applied by original AngbandPlus attacks. */
     public poisonRemainingMs = 0;
     public paralysisRemainingMs = 0;
     /** Brief recovery protection so a stationary gazer cannot permanently lock controls. */
@@ -167,7 +163,7 @@ export class Player extends Entity {
         let damage = Math.max(0, Math.floor(incoming));
         if (defenses[`${prefix}Resistance`]) damage = Math.floor((damage + 2) / 3);
         if (defenses[`${prefix}Opposition`]) damage = Math.floor((damage + 2) / 3);
-        this.takeDamage(damage, true);
+        this.takeDamage(damage);
         return damage;
     }
 
@@ -361,14 +357,13 @@ export class Player extends Entity {
         this.health = this.maxHealth;
     }
 
-    public takeDamage(amount: number, alreadyReduced = false): void {
+    public takeDamage(amount: number): void {
         const healthBefore = this.health;
-        const damageReduction = ARMOR_DAMAGE_REDUCTION_SCALE / (ARMOR_DAMAGE_REDUCTION_SCALE + this.defensePower);
-        const damage = alreadyReduced ? Math.max(0, Math.floor(amount)) : Math.max(1, Math.round(amount * damageReduction));
+        // AngbandPlus AC affects the to-hit roll, not raw damage after a hit.
+        const damage = Math.max(0, Math.floor(amount));
 
         this.health = Math.max(0, this.health - damage);
-        if (!isOriginalMonsterMode()) this.regenerationTimer = 0;
-
+        
         console.log(
             `[UTUMNO][BALANCE][PLAYER][DAMAGE] Incoming ${amount} | Defense ${this.defensePower} | Damage ${damage} | HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
         );
@@ -435,7 +430,7 @@ export class Player extends Entity {
 
         this.regenerationTimer += deltaMs;
 
-        if (isOriginalMonsterMode()) {
+        {
             // AngbandPlus player.cpp: ProcessWorld every 10 game turns, then
             // RegenHP(PY_REGEN_NORMAL=197). Use the established 50 ms/turn
             // runtime adapter; retain the original 16-bit fractional HP.
@@ -455,16 +450,6 @@ export class Player extends Entity {
             return;
         }
 
-        if (this.regenerationTimer >= PLAYER_REGENERATION_INTERVAL_MS) {
-            const healthBefore = this.health;
-
-            this.health = Math.min(this.maxHealth, this.health + 1);
-            this.regenerationTimer = 0;
-
-            console.log(
-                `[UTUMNO][BALANCE][PLAYER][REGEN] HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
-            );
-        }
     }
 
     public addItem(item: Item): void {
@@ -555,7 +540,7 @@ export class Player extends Entity {
 
     public equipIfBetter(item: Item): void {
         if (item.type === ItemType.Weapon) {
-            if (!this.equippedWeapon || weaponScore(item, isOriginalMonsterMode(), this.weaponEvaluationContext()) > weaponScore(this.equippedWeapon, isOriginalMonsterMode(), this.weaponEvaluationContext())) this.equipItem(item);
+            if (!this.equippedWeapon || weaponScore(item, this.weaponEvaluationContext()) > weaponScore(this.equippedWeapon, this.weaponEvaluationContext())) this.equipItem(item);
         } else if (item.type === ItemType.Armor) {
             const slot = item.equipmentSlot;
             if (!slot || !EQUIPPABLE_ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
@@ -569,14 +554,13 @@ export class Player extends Entity {
      * No non-weapon to-damage items are represented in the current item model.
      */
     public get attackPower(): number {
-        return isOriginalMonsterMode() ? warriorStrengthDamageBonus(this.strengthIndex) : PLAYER_BASE_ATTACK;
+        return warriorStrengthDamageBonus(this.strengthIndex);
     }
 
     public get defensePower(): number {
         const equipmentAC = EQUIPPABLE_ARMOR_SLOTS.reduce((total, slot) => total + (this.equippedArmorSlots[slot]?.defense ?? 0), 0);
         // Original source xtra1.cpp adds DEX to_a to all equipped armour AC.
-        // Legacy mode retains its existing equipment-only defence calculation.
-        return equipmentAC + (isOriginalMonsterMode() ? warriorDexterityArmorBonus(this.dexterityIndex) : 0);
+        return equipmentAC + warriorDexterityArmorBonus(this.dexterityIndex);
     }
 
     /** Pre-rolled Human Warrior maximum HP at a given level. */

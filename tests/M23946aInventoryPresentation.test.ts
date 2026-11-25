@@ -33,7 +33,6 @@ import { Container, Graphics, Text } from "pixi.js";
 import { HudRenderer } from "../src/rendering/HudRenderer";
 import { Item, ItemType } from "../src/items/Item";
 import { EquipmentSlot } from "../src/items/EquipmentSlot";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { INVENTORY_LAYOUT } from "../src/rendering/InventoryLayout";
 
 function getHud():any {
@@ -55,9 +54,8 @@ function getHud():any {
 }
 
 describe("M2.39.46a inventory presentation",()=>{
-    afterEach(()=>setOriginalMonsterMode(false));
+    
     test("backpack weapon shows its dice AND a signed per-hit damage comparison",()=>{
-        setOriginalMonsterMode(true);
         const hud=getHud();
         const equipped=new Item("Basic Blade",ItemType.Weapon,{damage:{count:1,sides:4,bonus:0}});
         const alternative=new Item("Heavy Blade",ItemType.Weapon,{damage:{count:2,sides:5,bonus:0}});

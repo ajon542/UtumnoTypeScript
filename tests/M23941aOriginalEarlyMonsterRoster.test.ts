@@ -1,13 +1,11 @@
 import { MONSTER_DEFINITIONS, MonsterType } from "../src/data/MonsterConfig";
 import { ORIGINAL_EARLY_RACES } from "../src/data/OriginalEarlyMonsterCatalog";
 import { originalGroupTarget } from "../src/data/OriginalMonsterGroups";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { rollMonsterType } from "../src/data/MonsterSpawnSelection";
 import { Monster } from "../src/entities/Monster";
 
 describe("M2.39.41a grounded native-depth 1–5 monster restoration", () => {
-    beforeEach(() => setOriginalMonsterMode(true));
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test("the complete source catalog preserves native-depth counts, including inactive races", () => {
         const races = Object.values(ORIGINAL_EARLY_RACES);
@@ -54,7 +52,7 @@ describe("M2.39.41a grounded native-depth 1–5 monster restoration", () => {
 
     test("new source monsters use original dice and are accessible through depth selection", () => {
         const large = new Monster(2, 2, MonsterType.LargeKobold, 5);
-        expect(large.originalMode).toBe(true);
+        expect(large.originalArmorClass).toBeDefined();
         expect(large.maxHealth).toBeGreaterThanOrEqual(13);
         expect(large.maxHealth).toBeLessThanOrEqual(117);
         expect(large.originalArmorClass).toBe(32);

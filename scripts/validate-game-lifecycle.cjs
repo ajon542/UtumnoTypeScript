@@ -6,7 +6,6 @@ const root=path.resolve(__dirname,'..'),ts=require('typescript');
 require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
 const load=p=>require(path.join(root,'src',p));
 const {LevelGenerationSystem}=load('systems/LevelGenerationSystem.ts');
-const {DungeonGenerator}=load('dungeon/DungeonGenerator.ts');
 const {TownGenerator}=load('dungeon/TownGenerator.ts');
 const {MonsterSpawner}=load('systems/MonsterSpawner.ts');
 const {TreasureChestSystem}=load('systems/TreasureChestSystem.ts');
@@ -26,7 +25,7 @@ function rand(initial){let s=initial>>>0;return ()=>{s=(s+0x6D2B79F5)>>>0;let t=
 const original=Math.random,originalLog=console.log;
 function sequence(){
  const all=[],renderer={clear(){},add(){},remove(){}};
- const generation=new LevelGenerationSystem(new DungeonGenerator(),new TownGenerator());
+ const generation=new LevelGenerationSystem(new TownGenerator());
  const spawner=new MonsterSpawner();
  const chests=new TreasureChestSystem(renderer),ground=new GroundItemSystem(renderer);
  let rendererClears=0; const tracking={clear(){rendererClears++},add(){},remove(){},updateVisibility(){}};

@@ -1,7 +1,5 @@
 import { canWalkAt } from "./StairCollision";
-import { DungeonGenerator } from "../dungeon/DungeonGenerator";
 import { OriginalDungeonLayout, ORIGINAL_DUNGEON_WIDTH, ORIGINAL_DUNGEON_HEIGHT } from "../dungeon/OriginalDungeonLayout";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Player } from "../entities/Player";
@@ -10,18 +8,16 @@ import { createStartingPlayer } from "./PlayerCreationSystem";
 
 export class LevelGenerationSystem {
     constructor(
-        private readonly dungeonGenerator: DungeonGenerator,
         private readonly townGenerator: TownGenerator
     ) {}
 
-    private readonly originalLayout = new OriginalDungeonLayout();
+    // Resolve the current RNG on each draw so seeded validation and real gameplay share the same path.
+    private readonly originalLayout = new OriginalDungeonLayout(() => Math.random());
 
     generate(depth: number, enteringFrom: "up" | "down", existingPlayer?: Player): { level: DungeonLevel; player: Player } {
         const level = depth === 0
             ? this.townGenerator.generate()
-            : isOriginalMonsterMode()
-                ? this.originalLayout.generate(ORIGINAL_DUNGEON_WIDTH, ORIGINAL_DUNGEON_HEIGHT, depth)
-                : this.dungeonGenerator.generate(60, 40, depth);
+            : this.originalLayout.generate(ORIGINAL_DUNGEON_WIDTH, ORIGINAL_DUNGEON_HEIGHT, depth);
         const spawnRoom = enteringFrom === "up"
             ? level.rooms[0]
             : level.rooms[level.rooms.length - 1];

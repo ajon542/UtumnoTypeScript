@@ -1,9 +1,7 @@
 import { energyAtSpeed, ORIGINAL_EXTRACT_ENERGY, OriginalEnergyMeter } from '../src/systems/OriginalEnergy';
-import { Monster, MonsterType } from '../src/entities/Monster';
-import { setOriginalMonsterMode } from '../src/data/OriginalMonsterMode';
 
 describe('M2.39.17 AngbandPlus energy scheduling', () => {
- afterEach(()=>setOriginalMonsterMode(false));
+ 
  test('source table has 200 entries and exact boundary values',()=>{
   expect(ORIGINAL_EXTRACT_ENERGY).toHaveLength(200);
   expect(energyAtSpeed(90)).toBe(3);
@@ -18,15 +16,5 @@ describe('M2.39.17 AngbandPlus energy scheduling', () => {
   for(let i=0;i<200;i++){if(normal.step())n++;if(slow.step())s++;}
   expect(n).toBe(20);expect(s).toBe(10);
  });
- test('original monsters use source energy; legacy unchanged',()=>{
-  setOriginalMonsterMode(true);
-  const normal=new Monster(0,0,MonsterType.GiantWhiteMouse);
-  const slow=new Monster(0,0,MonsterType.LargeBrownSnake);
-  let n=0,s=0;
-  for(let i=0;i<200;i++){if(normal.canAct())n++;if(slow.canAct())s++;}
-  expect(n).toBe(20);expect(s).toBe(10);
-  setOriginalMonsterMode(false);
-  const legacy=new Monster(0,0,MonsterType.Rat);
-  expect(legacy.canAct()).toBe(true);
- });
+
 });

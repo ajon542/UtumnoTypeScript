@@ -2,7 +2,6 @@ import { Application, Container } from "pixi.js";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { VisibilityState } from "../dungeon/Tile";
 import { TILE_SIZE } from "../core/GameConfig";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 
 export type MovementFacing = "up" | "down" | "left" | "right";
 export type MovementVector = readonly [number, number];
@@ -66,8 +65,6 @@ export function movementFacingForKey(key: string): MovementFacing | undefined {
 export class InputSystem {
     private readonly heldMovementKeys = new Set<string>();
     private pendingMovementKey: string | null = null;
-    private movementTimer = 0;
-    private readonly movementInterval = 150;
     public mouseDestination: { x: number; y: number } | null = null;
     public hasCombatTarget: () => boolean = () => false;
     constructor(
@@ -89,7 +86,7 @@ export class InputSystem {
                     this.pendingMovementKey = key;
                 }
                 this.heldMovementKeys.add(key);
-                if (isOriginalMonsterMode()) {
+                {
                     const vector = movementVectorForHeldKeys(this.heldMovementKeys);
                     // A retargeted in-progress step has already used this input.
                     // Do not replay a released quick tap as another tile action.
@@ -102,7 +99,7 @@ export class InputSystem {
         window.addEventListener("keyup", (event: KeyboardEvent) => {
             const key = movementKey(event);
             if (!this.heldMovementKeys.delete(key)) return;
-            if (isOriginalMonsterMode()) {
+            {
                 const vector = movementVectorForHeldKeys(this.heldMovementKeys);
                 if (vector && onMovementIntent?.(vector)) this.pendingMovementKey = null;
             }
@@ -128,26 +125,14 @@ export class InputSystem {
         });
     }
     public update(deltaMs: number, canMove: boolean, onMoveKey: (key: string) => void, onMouseMove: () => void): void {
-        // In original mode Game owns a single movement/melee/stair action clock.
-        // Keep the 150ms repeat gate only for legacy mode.
-        this.movementTimer = isOriginalMonsterMode() ? 0 : Math.max(0, this.movementTimer - deltaMs);
-        if (!canMove || this.movementTimer > 0) return;
-        const heldKeys = Array.from(this.heldMovementKeys);
-        const key = isOriginalMonsterMode()
-            ? (() => {
-                const vector = movementVectorForHeldKeys(this.heldMovementKeys)
-                    ?? (this.pendingMovementKey ? movementVectorForKey(this.pendingMovementKey) : undefined);
-                return vector ? movementKeyForVector(vector) : undefined;
-            })()
-            : this.pendingMovementKey ?? heldKeys[heldKeys.length - 1];
+        // Game owns the movement/melee/stairs action clock.
+        if (!canMove) return;
+        const vector = movementVectorForHeldKeys(this.heldMovementKeys)
+            ?? (this.pendingMovementKey ? movementVectorForKey(this.pendingMovementKey) : undefined);
+        const key = vector ? movementKeyForVector(vector) : undefined;
         this.pendingMovementKey = null;
-        if (key) {
-            onMoveKey(key);
-            this.movementTimer = isOriginalMonsterMode() ? 0 : this.movementInterval;
-        } else if (this.mouseDestination || this.hasCombatTarget()) {
-            onMouseMove();
-            this.movementTimer = isOriginalMonsterMode() ? 0 : this.movementInterval;
-        }
+        if (key) onMoveKey(key);
+        else if (this.mouseDestination || this.hasCombatTarget()) onMouseMove();
     }
     public clear(): void {
         this.mouseDestination = null;
@@ -158,8 +143,6 @@ export class InputSystem {
         this.pendingMovementKey = null;
     }
     private isMovementKey(key: string): boolean {
-        // Do not alter the legacy game's existing four-direction controls.
-        return movementVectorForKey(key) !== undefined &&
-            (isOriginalMonsterMode() || !key.startsWith("numpad"));
+        return movementVectorForKey(key) !== undefined;
     }
 }

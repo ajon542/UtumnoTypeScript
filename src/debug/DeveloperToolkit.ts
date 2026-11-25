@@ -4,6 +4,10 @@ export class DeveloperToolkit {
     private readonly goldLabel: HTMLSpanElement;
     private readonly depthLabel: HTMLSpanElement;
     private readonly upButton: HTMLButtonElement;
+    private readonly seedLabel: HTMLSpanElement;
+    private readonly seedDepthInput: HTMLInputElement;
+    private readonly seedNotice: HTMLDivElement;
+    private readonly reloadSeedButton: HTMLButtonElement;
     private readonly itemPicker: HTMLSelectElement;
     private readonly itemPreview: HTMLDivElement;
     private readonly itemNotice: HTMLDivElement;
@@ -22,7 +26,9 @@ export class DeveloperToolkit {
         private readonly getTestableItems: () => readonly {id: number; name: string; category: "potion" | "scroll"}[],
         private readonly getItemTestingState: (kindId: number) => {displayName: string; state: "unknown" | "tried" | "identified"; quantity: number} | null,
         private readonly giveTestItem: (kindId: number) => boolean,
-        private readonly resetItemKnowledge: () => void) {
+        private readonly resetItemKnowledge: () => void,
+        private readonly getLevelSeed: () => number | null = () => null,
+        private readonly loadSeededLevel: (depth: number, seed?: number) => void = () => undefined) {
         this.root = document.createElement("div");
         this.root.id = "utumno-dev-toolkit";
         this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
@@ -56,6 +62,68 @@ export class DeveloperToolkit {
         this.upButton = makeDepthButton("Go Up One Level", -1);
         makeDepthButton("Go Down One Level", 1);
         panel.append(depthButtons);
+        const seedSection = document.createElement("section");
+        seedSection.style.cssText = "border:1px solid #59606b;border-radius:4px;padding:10px;margin-bottom:16px";
+        this.seedLabel = document.createElement("span");
+        this.seedLabel.style.cssText = "display:block;margin-bottom:8px";
+        this.seedLabel.setAttribute("data-testid", "level-seed");
+        seedSection.append(this.seedLabel);
+        const seedForm = document.createElement("form");
+        seedForm.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px";
+        this.seedDepthInput = document.createElement("input");
+        this.seedDepthInput.type = "number";
+        this.seedDepthInput.min = "1";
+        this.seedDepthInput.placeholder = "Depth";
+        this.seedDepthInput.setAttribute("aria-label", "Dungeon depth to load");
+        this.seedDepthInput.style.cssText = "width:90px;background:#0c131c;color:white;border:1px solid #8a754f;padding:9px;font:inherit";
+        const seedInput = document.createElement("input");
+        seedInput.type = "text";
+        seedInput.inputMode = "numeric";
+        seedInput.pattern = "[0-9]*";
+        seedInput.placeholder = "Seed (blank = random)";
+        seedInput.setAttribute("aria-label", "Level seed");
+        seedInput.style.cssText = "flex:1;min-width:0;background:#0c131c;color:white;border:1px solid #8a754f;padding:9px;font:inherit";
+        const seedSubmit = document.createElement("button");
+        seedSubmit.type = "submit";
+        seedSubmit.textContent = "Load level";
+        seedSubmit.style.cssText = "background:#6b5633;color:white;border:1px solid #b89657;padding:9px;cursor:pointer;font:inherit";
+        seedForm.append(this.seedDepthInput, seedInput, seedSubmit);
+        this.seedNotice = document.createElement("div");
+        this.seedNotice.style.cssText = "color:#c4e6ae;font-size:12px;margin-top:7px";
+        this.seedNotice.setAttribute("aria-live", "polite");
+        seedForm.addEventListener("submit", event => {
+            event.preventDefault();
+            const depthText = this.seedDepthInput.value.trim();
+            const depth = depthText === "" ? Math.max(1, this.getDepth()) : Number(depthText);
+            if (!Number.isSafeInteger(depth) || depth < 1) {
+                this.seedNotice.textContent = "Depth must be a whole number of 1 or more.";
+                return;
+            }
+            const seedText = seedInput.value.trim();
+            const seed = seedText === "" ? undefined : Number(seedText);
+            if (seed !== undefined && (!/^[0-9]+$/.test(seedText) || !Number.isSafeInteger(seed) || seed > 0xFFFFFFFF)) {
+                this.seedNotice.textContent = "Seed must be a whole number from 0 to 4294967295.";
+                return;
+            }
+            this.loadSeededLevel(depth, seed);
+            this.seedNotice.textContent = `Loaded depth ${depth} with seed ${this.getLevelSeed() ?? "none"}.`;
+            seedInput.value = "";
+            this.refresh();
+        });
+        seedSection.append(seedForm);
+        this.reloadSeedButton = document.createElement("button");
+        this.reloadSeedButton.type = "button";
+        this.reloadSeedButton.textContent = "Regenerate current level from seed";
+        this.reloadSeedButton.style.cssText = "background:#334052;color:#fff0ce;border:1px solid #8a754f;padding:9px 12px;cursor:pointer;border-radius:4px;font:inherit";
+        this.reloadSeedButton.addEventListener("click", () => {
+            const seed = this.getLevelSeed();
+            if (seed === null) return;
+            this.loadSeededLevel(this.getDepth(), seed);
+            this.seedNotice.textContent = `Regenerated depth ${this.getDepth()} with seed ${seed}.`;
+            this.refresh();
+        });
+        seedSection.append(this.reloadSeedButton, this.seedNotice);
+        panel.append(seedSection);
         const buttons = document.createElement("div");
         buttons.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px";
         const makeButton = (label: string, action: () => void) => {
@@ -194,6 +262,13 @@ export class DeveloperToolkit {
         this.depthLabel.textContent = `Current dungeon depth: ${this.getDepth()} | Character level: ${this.getPlayerLevel()}`;
         this.upButton.disabled = this.getDepth() <= 1;
         this.upButton.style.opacity = this.upButton.disabled ? "0.45" : "1";
+        const seed = this.getLevelSeed();
+        this.seedLabel.textContent = seed === null
+            ? "Current level seed: none (town)"
+            : `Current level seed: ${seed}  (depth ${this.getDepth()})`;
+        this.seedDepthInput.placeholder = `Depth (${Math.max(1, this.getDepth())})`;
+        this.reloadSeedButton.disabled = seed === null;
+        this.reloadSeedButton.style.opacity = this.reloadSeedButton.disabled ? "0.45" : "1";
         // Keep the entire selector in sync with discoveries made during play.
         for (const option of Array.from(this.itemPicker.options)) {
             const state = this.getItemTestingState(Number(option.value));

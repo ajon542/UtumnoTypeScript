@@ -1,0 +1,381 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "levels"
+  ],
+  "properties": {
+    "levels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/level"
+      }
+    }
+  },
+  "$defs": {
+    "position": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "level": {
+      "type": "object",
+      "required": [
+        "seed",
+        "depth",
+        "mode",
+        "width",
+        "height",
+        "tiles",
+        "rooms",
+        "playerSpawn",
+        "stairs",
+        "monsters",
+        "chests",
+        "groundItems",
+        "traps"
+      ],
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "mode": {
+          "enum": [
+            "original"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tiles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[#.<>]+$"
+          }
+        },
+        "rooms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/room"
+          }
+        },
+        "playerSpawn": {
+          "$ref": "#/$defs/position"
+        },
+        "stairs": {
+          "$ref": "#/$defs/stairs"
+        },
+        "monsters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/monster"
+          }
+        },
+        "chests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/position"
+          }
+        },
+        "groundItems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/groundItem"
+          }
+        },
+        "traps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trap"
+          }
+        }
+      }
+    },
+    "room": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "centerX",
+        "centerY",
+        "type"
+      ],
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "centerX": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "centerY": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "enum": [
+            "ordinary",
+            "monster-den",
+            "guardroom",
+            "treasure-chamber"
+          ]
+        }
+      }
+    },
+    "stairs": {
+      "type": "object",
+      "required": [
+        "up",
+        "down"
+      ],
+      "properties": {
+        "up": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/position"
+          }
+        },
+        "down": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/position"
+          }
+        }
+      }
+    },
+    "monster": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "type",
+        "name",
+        "originalId",
+        "nativeDepth",
+        "hp",
+        "maxHp",
+        "sleep",
+        "isUnique"
+      ],
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "originalId": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "nativeDepth": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "hp": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxHp": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sleep": {
+          "type": "number",
+          "minimum": 0
+        },
+        "isUnique": {
+          "type": "boolean"
+        }
+      }
+    },
+    "groundItem": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "gold",
+        "items"
+      ],
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gold": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "name",
+        "type",
+        "originalKindId",
+        "baseValue",
+        "damage",
+        "defense",
+        "toHit",
+        "equipmentSlot",
+        "effect",
+        "strength"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "integer"
+        },
+        "originalKindId": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "baseValue": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "damage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/damage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "defense": {
+          "type": "number"
+        },
+        "toHit": {
+          "type": "number"
+        },
+        "equipmentSlot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effect": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "strength": {
+          "type": "number"
+        }
+      }
+    },
+    "damage": {
+      "type": "object",
+      "required": [
+        "count",
+        "sides",
+        "bonus"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sides": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bonus": {
+          "type": "integer"
+        }
+      }
+    },
+    "trap": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "known"
+      ],
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "known": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

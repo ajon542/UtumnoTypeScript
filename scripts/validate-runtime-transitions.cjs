@@ -16,11 +16,10 @@ Module._load=function(request,parent,isMain){
  if(mockClasses.has(name)&&parent?.filename?.includes(path.sep+'src'+path.sep))return {[name]:Dummy};
  return originalLoad.apply(this,arguments);
 };
-let Game,LevelGenerationSystem,DungeonGenerator,TownGenerator,MonsterSpawner,GroundItemSystem,TreasureChestSystem,VisibilityState,canWalkAt,Player;
+let Game,LevelGenerationSystem,TownGenerator,MonsterSpawner,GroundItemSystem,TreasureChestSystem,VisibilityState,canWalkAt,Player;
 try{
  ({Game}=load('core/Game.ts'));
  ({LevelGenerationSystem}=load('systems/LevelGenerationSystem.ts'));
- ({DungeonGenerator}=load('dungeon/DungeonGenerator.ts'));
  ({TownGenerator}=load('dungeon/TownGenerator.ts'));
  ({MonsterSpawner}=load('systems/MonsterSpawner.ts'));
  ({GroundItemSystem}=load('systems/GroundItemSystem.ts'));
@@ -40,7 +39,7 @@ function createGame(){
  const g=Object.create(Game.prototype),counters={worldClear:0,groundClear:0,chestClear:0,shopClose:0,hud:0,prompt:0,camera:0,monsterInit:0};
  const world=new Node();world.removeChildren=function(){counters.worldClear++;return Node.prototype.removeChildren.call(this)};
  const fakeRenderer=()=>({clear(){},add(){},remove(){},updateVisibility(){}});
- g.world=world;g.app={screen:{width:1024,height:768}};g.levelGeneration=new LevelGenerationSystem(new DungeonGenerator(),new TownGenerator());g.monsterSpawner=new MonsterSpawner();
+ g.world=world;g.app={screen:{width:1024,height:768}};g.levelGeneration=new LevelGenerationSystem(new TownGenerator());g.monsterSpawner=new MonsterSpawner();
  g.groundItemSystem=new GroundItemSystem(fakeRenderer());g.treasureChestSystem=new TreasureChestSystem(fakeRenderer());
 
  wireDungeonLifecycle(g,load);

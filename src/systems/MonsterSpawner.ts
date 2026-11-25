@@ -2,7 +2,6 @@ import { OriginalUniqueRegistry } from "../data/OriginalUniqueRegistry";
 import { ORIGINAL_DROP_FLAGS } from "../data/OriginalPopulationData";
 import { originalGroupTarget } from "../data/OriginalMonsterGroups";
 import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { originalMonsterAttempts } from "../data/OriginalPopulationRules";
 import { TileType } from "../dungeon/Tile";
 import { canWalkAt } from "./StairCollision";
@@ -10,15 +9,14 @@ import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { Monster } from "../entities/Monster";
 import { originalMonsterDistance } from "./OriginalMonsterAwareness";
 import { rollMonsterType } from "../data/MonsterSpawnSelection";
-import { rollRoomMonsterCount } from "../data/RoomContentConfig";
-import { findMonsterSpawnPosition } from "./DungeonContentPlacement";
 export class MonsterSpawner {
     /** Survives floor regeneration, but a new spawner starts an independent run. */
     public readonly uniqueRegistry = new OriginalUniqueRegistry();
-    public spawn(level: DungeonLevel, playerX: number, playerY: number): Monster[] {
+    public spawn(level: DungeonLevel, playerX: number, playerY: number,
+        options: { ignoreUniqueHistory?: boolean } = {}): Monster[] {
         const monsters: Monster[] = [];
+        const ignoreSlain = options.ignoreUniqueHistory === true;
 
-        if (isOriginalMonsterMode()) {
             this.uniqueRegistry.beginLevel();
             const available: {x:number;y:number}[] = [];
             for (let y = 1; y < level.height - 1; y++) {
@@ -34,9 +32,9 @@ export class MonsterSpawner {
             for (let i = 0; i < attempts && available.length; i++) {
                 const index = Math.floor(Math.random() * available.length);
                 const [position] = available.splice(index, 1);
-                const type = rollMonsterType(level.depth, Math.random, t => this.uniqueRegistry.canSpawn(t));
+                const type = rollMonsterType(level.depth, Math.random, t => this.uniqueRegistry.canSpawn(t, ignoreSlain));
                 const spawned = new Monster(position.x, position.y, type, level.depth);
-                this.uniqueRegistry.track(spawned);
+                this.uniqueRegistry.track(spawned, ignoreSlain);
                 spawned.initializeOriginalSleep();
                 monsters.push(spawned);
                 const sourceId = MONSTER_DEFINITIONS[type]?.originalId;
@@ -66,37 +64,6 @@ export class MonsterSpawner {
                 }
             }
             return monsters;
-        }
-
-        // Skip the first room because the player normally
-        // enters the dungeon here.
-        for (let i = 1; i < level.rooms.length; i++) {
-            const room = level.rooms[i];
-
-            const monsterCount = rollRoomMonsterCount(room.type);
-            if (monsterCount === null) continue;
-
-            for (let j = 0; j < monsterCount; j++) {
-                const position = findMonsterSpawnPosition(level, room, monsters, playerX, playerY);
-
-                if (!position) {
-                    continue;
-                }
-
-                const monsterType = rollMonsterType(level.depth);
-
-                monsters.push(
-                    new Monster(
-                        position.x,
-                        position.y,
-                        monsterType,
-                        level.depth
-                    )
-                );
-            }
-        }
-
-        return monsters;
     }
 
     /** Source alloc_monster(MAX_SIGHT+5,FALSE,depth), one allocation attempt

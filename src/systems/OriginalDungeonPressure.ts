@@ -105,7 +105,7 @@ export class OriginalDungeonPressure {
         const hpBefore = this.player.health;
         let moved = false, descend = false;
         let addedMonsters: Monster[] = [];
-        const harm = (amount: number): void => this.player.takeDamage(amount, true);
+        const harm = (amount: number): void => this.player.takeDamage(amount);
         switch (kind) {
             case "TRAP_DOOR":
                 if (!this.player.statusDefenses.featherFall) harm(dice(2, 8, this.random));

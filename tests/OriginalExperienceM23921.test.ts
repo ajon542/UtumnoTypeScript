@@ -1,11 +1,9 @@
 import { Monster, MonsterType } from '../src/entities/Monster';
 import { Player } from '../src/entities/Player';
-import { setOriginalMonsterMode } from '../src/data/OriginalMonsterMode';
 import { originalXpThreshold } from '../src/data/OriginalExperience';
 
 describe('M2.39.21 original experience progression', () => {
-    beforeEach(() => setOriginalMonsterMode(true));
-    afterEach(() => setOriginalMonsterMode(false));
+
     test.each([
         [MonsterType.GreyMold,3], [MonsterType.GiantWhiteMouse,1],
         [MonsterType.GiantYellowCentipede,2], [MonsterType.SmallKobold,5],

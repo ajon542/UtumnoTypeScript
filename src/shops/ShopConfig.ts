@@ -1,4 +1,3 @@
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { createOriginalConsumable, originalConsumableKind } from "../data/OriginalConsumables";
 import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS } from "../data/OriginalEquipment";
 import { EquipmentSlot } from "../items/EquipmentSlot";
@@ -98,8 +97,7 @@ function sampleDistinct<T>(pool: readonly T[], count: number): T[] {
 /** Early town stocks original, affordable kinds; these ranges are shop adaptations,
  * not a claim to reproduce AngbandPlus's complete store generation algorithm. */
 export function generateShopInventory(definition: ShopDefinition): Item[] {
-    if (isOriginalMonsterMode()) {
-        switch (definition.type) {
+    switch (definition.type) {
             case TownShopType.Alchemist: {
                 const staple = definition.inventory.map(cloneStockItem);
                 // Actual original item types, sold identified by the shopkeeper.
@@ -139,13 +137,7 @@ export function generateShopInventory(definition: ShopDefinition): Item[] {
                     createConsumableItem(findConsumableDefinition("Town Portal Scroll"))
                 ];
             }
-        }
     }
-    const pool = definition.inventory;
-    if (pool.length === 0) return [];
-    return Array.from({ length: pool.length }, () =>
-        cloneItem(pool[Math.floor(Math.random() * pool.length)])
-    );
 }
 
 export function createTownShops(): Map<TownShopType, Shop> {

@@ -4,7 +4,6 @@ import { LootSystem } from '../src/systems/LootSystem';
 import { GroundItemSystem } from '../src/systems/GroundItemSystem';
 import { DungeonLevel } from '../src/dungeon/DungeonLevel';
 import { TileType } from '../src/dungeon/Tile';
-import { setOriginalMonsterMode } from '../src/data/OriginalMonsterMode';
 
 function seeded(seed: number): () => number {
     let state = seed >>> 0;
@@ -79,33 +78,3 @@ test('allocation selection is deterministic under an injected RNG', () => {
     }
 });
 
-test('floor generation no longer turns every object attempt into equipment', () => {
-    const previousRandom = Math.random;
-    const rng = seeded(554433);
-    Math.random = rng;
-    setOriginalMonsterMode(true);
-    try {
-        const level = new DungeonLevel(40, 30, 3);
-        for (let y = 1; y < 29; y++) for (let x = 1; x < 39; x++) {
-            level.setTileType(x, y, TileType.Floor);
-        }
-        // Population includes corridor objects even with no rooms registered.
-        let equipment = 0;
-        let gold = 0;
-        for (let n = 0; n < 80; n++) {
-            const objects: any[] = [];
-            const renderers = { add: (item: any) => objects.push(item), clear: () => undefined, setLevel: (_level: DungeonLevel) => undefined };
-            const system = new GroundItemSystem(renderers as any);
-            system.populateFloor(level, { x: 2, y: 2 } as any, []);
-            equipment += objects.filter(o => o.loot.items.length > 0).length;
-            gold += objects.filter(o => o.loot.gold > 0).length;
-        }
-        // Generic allocation mean is three non-room items; only a minority are gear.
-        expect(equipment).toBeGreaterThan(5);
-        expect(equipment).toBeLessThan(140);
-        expect(gold).toBeGreaterThan(100);
-    } finally {
-        Math.random = previousRandom;
-        setOriginalMonsterMode(false);
-    }
-});

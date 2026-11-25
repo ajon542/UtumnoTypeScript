@@ -1,14 +1,12 @@
 import { CHEST_REWARD_RULES, rollChestGold, rollChestEquipment } from "../src/data/ChestRewardConfig";
-import { MONSTER_PLACEMENT_RULES } from "../src/data/MonsterPlacementConfig";
 import { CHEST_MIN_GOLD, CHEST_MAX_GOLD, CHEST_GOLD_PER_DEPTH, CHEST_EQUIPMENT_CHANCE } from "../src/core/GameConfig";
 
-describe("chest rewards and monster placement rules", () => {
+describe("chest rewards", () => {
     it("retains the legacy reward constants", () => {
         expect(CHEST_REWARD_RULES).toEqual({
             minGold: CHEST_MIN_GOLD, maxGold: CHEST_MAX_GOLD,
             goldPerDepth: CHEST_GOLD_PER_DEPTH, equipmentChance: CHEST_EQUIPMENT_CHANCE
         });
-        expect(MONSTER_PLACEMENT_RULES.maxAttempts).toBe(20);
     });
     it.each([0, 1, 10, 30])("rolls gold bounds at depth %i using exactly one draw", depth => {
         const low = jest.fn(() => 0);

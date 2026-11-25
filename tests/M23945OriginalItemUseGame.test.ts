@@ -11,7 +11,6 @@ import { createOriginalConsumable, originalConsumableKind } from "../src/data/Or
 import { ItemIdentification } from "../src/systems/ItemIdentification";
 import { ConsumableSystem } from "../src/systems/ConsumableSystem";
 import { PlayerActionClock } from "../src/systems/PlayerActionClock";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 const make = () => {
     const game = Object.create(Game.prototype) as any;
@@ -34,8 +33,8 @@ const make = () => {
 const item = (id: number) => createOriginalConsumable(originalConsumableKind(id)!)!;
 
 describe("M2.39.45 original Game item-action and Identify selection", () => {
-    beforeEach(() => { setOriginalMonsterMode(true); jest.spyOn(console,"log").mockImplementation(() => {}); });
-    afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
+    beforeEach(() => { jest.spyOn(console,"log").mockImplementation(() => {}); });
+    afterEach(() => jest.restoreAllMocks());
 
     test("an Identify scroll can be cancelled without costing time or the scroll", () => {
         const game = make(), scroll = item(176), potion = item(248);

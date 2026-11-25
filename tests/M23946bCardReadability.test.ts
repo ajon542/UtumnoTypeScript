@@ -23,7 +23,6 @@ import {Container, Graphics, Text} from "pixi.js";
 import {HudRenderer} from "../src/rendering/HudRenderer";
 import {Item, ItemType} from "../src/items/Item";
 import {EquipmentSlot} from "../src/items/EquipmentSlot";
-import {setOriginalMonsterMode} from "../src/data/OriginalMonsterMode";
 
 function hud():any {
     const instance=Object.create(HudRenderer.prototype) as any;
@@ -37,9 +36,8 @@ function hud():any {
 }
 
 describe("M2.39.46b readable item cards",()=>{
-    afterEach(()=>setOriginalMonsterMode(false));
+    
     test("weapon dice and comparison are separated and padded from card edges",()=>{
-        setOriginalMonsterMode(true);
         const view=hud();
         const equipped=new Item("Long Sword",ItemType.Weapon,{damage:{count:2,sides:5,bonus:0}});
         const weak=new Item("Dagger",ItemType.Weapon,{damage:{count:1,sides:4,bonus:0}});

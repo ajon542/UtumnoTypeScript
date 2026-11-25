@@ -1,6 +1,5 @@
 import { PlayerActionClock } from "../src/systems/PlayerActionClock";
 import { Monster, MonsterType } from "../src/entities/Monster";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { energyAtSpeed, ORIGINAL_ENERGY_STEP_MS } from "../src/systems/OriginalEnergy";
 import { warriorAttackIntervalMs } from "../src/systems/OriginalWarriorMelee";
 import { ORIGINAL_WEAPON_KINDS } from "../src/data/OriginalEquipment";
@@ -9,7 +8,7 @@ import { Item, ItemType } from "../src/items/Item";
 const normalActionMs = ORIGINAL_ENERGY_STEP_MS * 100 / energyAtSpeed(110);
 
 describe("M2.39.40e2 faster shared realtime pacing", () => {
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test("one normal-speed action takes 300ms, while speed-to-energy ratios stay original", () => {
         expect(normalActionMs).toBe(300);
@@ -26,7 +25,6 @@ describe("M2.39.40e2 faster shared realtime pacing", () => {
     });
 
     test("normal-speed monster gets one action per normal player movement, not more", () => {
-        setOriginalMonsterMode(true);
         const monster = new Monster(0, 0, MonsterType.Kobold);
         const player = new PlayerActionClock();
         expect(player.tryMove()).toBe(true);
@@ -41,7 +39,6 @@ describe("M2.39.40e2 faster shared realtime pacing", () => {
     });
 
     test("slow monster has half the normal action rate; two-blow weapon attacks twice per move", () => {
-        setOriginalMonsterMode(true);
         const snake = new Monster(0, 0, MonsterType.LargeBrownSnake);
         let moves = 0;
         for (let i = 0; i < 20; i++) if (snake.canAct()) moves++;

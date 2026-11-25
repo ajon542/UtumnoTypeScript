@@ -56,7 +56,7 @@ export function tryOriginalMonsterSpell(
     monster: Monster, player: Player, level: DungeonLevel, monsters: readonly Monster[],
     random: Random = Math.random
 ): boolean {
-    if (!monster.originalMode || monster.isDead || player.isDead) return false;
+    if (monster.isDead || player.isDead) return false;
     const race = MONSTER_DEFINITIONS[monster.type];
     const frequency = race.originalSpellFrequency ?? 0;
     const spells = race.originalSpells ?? [];
@@ -71,10 +71,10 @@ export function tryOriginalMonsterSpell(
     }
     const levelNumber = Math.max(1, race.originalDepth ?? 1);
     switch (spell as EarlySpell) {
-        case "ARROW_2": player.takeDamage(damroll(3, 6, random), true); break;
-        case "MISSILE": player.takeDamage(damroll(2, 6, random) + Math.floor(levelNumber / 3), true); break;
+        case "ARROW_2": player.takeDamage(damroll(3, 6, random)); break;
+        case "MISSILE": player.takeDamage(damroll(2, 6, random) + Math.floor(levelNumber / 3)); break;
         case "CAUSE_1":
-            if (!player.resistOriginalSpell("CAUSE_1")) player.takeDamage(damroll(3, 8, random), true);
+            if (!player.resistOriginalSpell("CAUSE_1")) player.takeDamage(damroll(3, 8, random));
             break;
         case "SCARE":
             if (!player.resistOriginalSpell("SCARE")) player.applyOriginalSpellStatus("SCARE", 4 + randint0(4, random));
@@ -94,7 +94,7 @@ export function tryOriginalMonsterSpell(
             for (const other of monsters) {
                 if (other === monster || other.isDead) continue;
                 if (originalMonsterDistance(other.x, other.y, player.x, player.y) < 20) other.originalSleep = 0;
-                if (other.originalMode && sight.hasLineOfSight(player.x, player.y, other.x, other.y)) {
+                if (sight.hasLineOfSight(player.x, player.y, other.x, other.y)) {
                     other.applyOriginalHaste(10);
                 }
             }

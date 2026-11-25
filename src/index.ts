@@ -1,4 +1,3 @@
-import { setOriginalMonsterMode } from "./data/OriginalMonsterMode";
 import { 
     Application,
     Assets
@@ -8,7 +7,6 @@ import { TOWN_PATH_WEAR_TEXTURES } from "./rendering/TownTextureManifest";
 declare const __UTUMNO_DEV__: boolean;
 
 async function main(): Promise<void> {
-    setOriginalMonsterMode(true);
     const app = new Application();
 
     await app.init({

@@ -15,31 +15,34 @@ const potion = () => new Item('Health Potion', ItemType.Consumable, {
 describe('equipment and comparison regressions', () => {
     test.each(ARMOR_SLOTS)('%s equips independently and contributes to total defence', slot => {
         const player = new Player(0, 0);
+        const baseDefence = player.defensePower;
         const item = armour(slot, 3);
         player.addItem(item);
         player.equipItem(item);
         expect(player.getEquippedArmor(slot)).toBe(item);
-        expect(player.defensePower).toBe(3);
+        expect(player.defensePower).toBe(baseDefence + 3);
         expect(player.inventory).not.toContain(item);
         player.unequipItem(item);
         expect(player.getEquippedArmor(slot)).toBeUndefined();
-        expect(player.defensePower).toBe(0);
+        expect(player.defensePower).toBe(baseDefence);
         expect(player.inventory[0]).toBe(item);
     });
 
     test('five armour slots sum without replacing each other', () => {
         const player = new Player(0, 0);
+        const baseDefence = player.defensePower;
         ARMOR_SLOTS.forEach((slot, index) => {
             const item = armour(slot, index + 1);
             player.addItem(item);
             player.equipItem(item);
         });
-        expect(player.defensePower).toBe(15);
+        expect(player.defensePower).toBe(baseDefence + 15);
         expect(ARMOR_SLOTS.every(slot => player.getEquippedArmor(slot) !== undefined)).toBe(true);
     });
 
     test('swapping gloves does not disturb chest armour or other slots', () => {
         const player = new Player(0, 0);
+        const baseDefence = player.defensePower;
         const chest = armour(EquipmentSlot.Chest, 5);
         const oldGloves = armour(EquipmentSlot.Hands, 3, 'Old gloves');
         const newGloves = armour(EquipmentSlot.Hands, 1, 'Cloth gloves');
@@ -49,7 +52,7 @@ describe('equipment and comparison regressions', () => {
         player.equipItem(newGloves);
         expect(player.getEquippedArmor(EquipmentSlot.Hands)).toBe(newGloves);
         expect(player.getEquippedArmor(EquipmentSlot.Chest)).toBe(chest);
-        expect(player.defensePower).toBe(6);
+        expect(player.defensePower).toBe(baseDefence + 6);
         expect(player.inventory).toContain(oldGloves);
     });
 

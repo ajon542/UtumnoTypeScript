@@ -37,7 +37,7 @@ export class MonsterRendererManager {
         for (const monster of monsters) {
             const definition = MONSTER_DEFINITIONS[monster.type];
             const renderer = new EntityRenderer(monster, definition.color, definition.spritePath, definition.spriteSize, definition.spriteSize);
-            if (monster.originalMode && definition.name) {
+            if (definition.name) {
                 // Keep the HUD-like crisp glyphs while reducing world-space labels to 8px.
                 // High-resolution glyph rasterization matters at small sizes: the old
                 // 8px font with a 1px stroke blurred the glyphs at game zoom levels.
@@ -71,7 +71,7 @@ export class MonsterRendererManager {
             if (this.renderers.has(monster)) continue;
             const race = MONSTER_DEFINITIONS[monster.type];
             const renderer = new EntityRenderer(monster, race.color, race.spritePath, race.spriteSize, race.spriteSize);
-            if (monster.originalMode && race.name) {
+            if (race.name) {
                 const label = new Text({text: race.name, resolution: 4,
                     style: {fontFamily: "Arial, sans-serif", fontSize: 8, fill: 0xffffff, align: "center"}});
                 label.anchor.set(0.5, 1); label.position.set(16, -17); label.eventMode = "none";
@@ -111,9 +111,7 @@ export class MonsterRendererManager {
                     // The previous 150ms tween could end before the normal-speed
                     // energy interval, causing robotic pauses.
                     const speed = MONSTER_DEFINITIONS[monster.type].originalSpeed ?? 110;
-                    const travelMs = monster.originalMode
-                        ? ORIGINAL_ENERGY_STEP_MS * ORIGINAL_ENERGY_PER_ACTION / energyAtSpeed(speed)
-                        : 500 * monster.actionInterval;
+                    const travelMs = ORIGINAL_ENERGY_STEP_MS * ORIGINAL_ENERGY_PER_ACTION / energyAtSpeed(speed);
                     // A movement is reported on a discrete energy tick, while
                     // frames may arrive slightly before/after that tick. Ending
                     // interpolation exactly at the expected next tick produces
@@ -121,9 +119,7 @@ export class MonsterRendererManager {
                     // overlap the next tick by up to ~one frame + one tick;
                     // tweenToEntity retargets from the current *rendered*
                     // position, without changing logical tile occupancy.
-                    const continuityMs = monster.originalMode
-                        ? Math.min(ORIGINAL_ENERGY_STEP_MS + 16, travelMs * 0.15)
-                        : 0;
+                    const continuityMs = Math.min(ORIGINAL_ENERGY_STEP_MS + 16, travelMs * 0.15);
                     this.transits.set(monster, {from: previous, to: {x:monster.x,y:monster.y}});
                     renderer.tweenToEntity(travelMs + continuityMs);
                 } else {
@@ -182,7 +178,7 @@ export class MonsterRendererManager {
             renderer.setTargeted(monster === target);
             // Original-monster playtest: always show HP with the compact name label.
             renderer.setHealthBar(monster.health, monster.maxHealth,
-                monster.originalMode || monster === target || monster.health < monster.maxHealth);
+                true);
             renderer.updateCombatEffects(deltaMs);
         }
     }

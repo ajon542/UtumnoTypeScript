@@ -4,7 +4,6 @@ import { Monster } from "../src/entities/Monster";
 import { MonsterType } from "../src/data/MonsterConfig";
 import { Player } from "../src/entities/Player";
 import { MonsterSpawner } from "../src/systems/MonsterSpawner";
-import { isOriginalMonsterMode, setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { originalMonsterDistance } from "../src/systems/OriginalMonsterAwareness";
 import { OriginalDungeonPressure, ORIGINAL_REINFORCEMENT_CHANCE, ORIGINAL_WORLD_PROCESS_INTERVAL, ORIGINAL_TRAP_KINDS } from "../src/systems/OriginalDungeonPressure";
 import { PlayerActionClock } from "../src/systems/PlayerActionClock";
@@ -25,8 +24,8 @@ const putTrap = (p: OriginalDungeonPressure, x: number, y: number, kind?: typeof
     p.traps.set(`${x},${y}`,{x,y,known:false,kind});
 
 describe("M2.39.42 original dungeon encounter pressure",()=>{
-    beforeEach(()=>{setOriginalMonsterMode(true); jest.spyOn(console,'log').mockImplementation(()=>{});});
-    afterEach(()=>{setOriginalMonsterMode(false);jest.restoreAllMocks();});
+    beforeEach(()=>{jest.spyOn(console,'log').mockImplementation(()=>{});});
+    afterEach(() => jest.restoreAllMocks());
 
     test("source periodic chance is 1 in 160 every ten world ticks",()=>{
         expect(ORIGINAL_REINFORCEMENT_CHANCE).toBe(160);

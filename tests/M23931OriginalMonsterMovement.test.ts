@@ -38,27 +38,27 @@ describe('original MonsterSystem integration', () => {
         return level;
     };
     const makeMonster = () => ({
-        x: 3, y: 3, type: MonsterType.SmallKobold, originalMode: true,
+        x: 3, y: 3, type: MonsterType.SmallKobold, 
         originalRandomMovement: 0, health: 10, maxHealth: 10,
         isDead: false, immobile: false, isFleeing: false,
-        canAct: () => true
+        canAct: () => true, processOriginalSleep: () => false
     });
     test('pursues diagonally rather than using legacy cardinal BFS', () => {
         const monster = makeMonster();
-        new MonsterSystem(makeLevel()).update([monster as any], { x: 8, y: 8 } as any, 'original');
+        new MonsterSystem(makeLevel()).update([monster as any], { x: 8, y: 8 } as any);
         expect([monster.x, monster.y]).toEqual([4,4]);
     });
     test('tries original secondary direction if preferred tile is blocked', () => {
         const level = makeLevel();
         level.setTileType(4, 4, TileType.Wall);
         const monster = makeMonster();
-        new MonsterSystem(level).update([monster as any], { x: 8, y: 8 } as any, 'original');
+        new MonsterSystem(level).update([monster as any], { x: 8, y: 8 } as any);
         expect([monster.x, monster.y]).toEqual([4,3]);
     });
     test('does not move through a tile occupied by another monster', () => {
         const monster = makeMonster();
         const blocker = { ...makeMonster(), x: 4, y: 4, canAct: () => false };
-        new MonsterSystem(makeLevel()).update([monster as any, blocker as any], { x: 8, y: 8 } as any, 'original');
+        new MonsterSystem(makeLevel()).update([monster as any, blocker as any], { x: 8, y: 8 } as any);
         expect([monster.x, monster.y]).toEqual([4,3]);
     });
 });

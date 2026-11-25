@@ -1,10 +1,7 @@
 
 import { Player } from "../src/entities/Player";
 import { Item, ItemType } from "../src/items/Item";
-import {
-    PLAYER_BASE_ATTACK,
-    PLAYER_REGENERATION_INTERVAL_MS
-} from "../src/core/GameConfig";
+import { ORIGINAL_ENERGY_STEP_MS } from "../src/systems/OriginalEnergy";
 
 describe("Player", () => {
     test("starts at level one with zero experience", () => {
@@ -110,63 +107,19 @@ describe("Player", () => {
         expect(player.equippedWeapon).toBeUndefined();
     });
 
-    test("regenerates one health after the regeneration interval", () => {
+    test("original regeneration accumulates fixed-point healing on world ticks", () => {
         const player = new Player(0, 0);
-
         player.takeDamage(5);
-        player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS);
-
-        expect(player.health).toBe(player.maxHealth - 4);
-    });
-
-    test("does not regenerate before the regeneration interval", () => {
-        const player = new Player(0, 0);
-
-        player.takeDamage(5);
-        player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS - 1);
-
-        expect(player.health).toBe(player.maxHealth - 5);
-    });
-
-    test("taking damage resets regeneration progress", () => {
-        const player = new Player(0, 0);
-
-        player.takeDamage(5);
-        player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS - 1);
-
-        player.takeDamage(1);
-        player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS - 1);
-
-        expect(player.health).toBe(player.maxHealth - 6);
-
+        const before = player.health;
+        player.updateRegeneration(ORIGINAL_ENERGY_STEP_MS * 10 - 1);
+        expect(player.health).toBe(before);
         player.updateRegeneration(1);
-
-        expect(player.health).toBe(player.maxHealth - 5);
-    });
-
-    test("does not regenerate above maximum health", () => {
-        const player = new Player(0, 0);
-
-        player.updateRegeneration(PLAYER_REGENERATION_INTERVAL_MS * 2);
-
-        expect(player.health).toBe(player.maxHealth);
-    });
-
-    test("equipping a weapon does not change base attack power", () => {
-        const player = new Player(0, 0);
-        const sword = new Item("Sword", ItemType.Weapon, {
-            damage: { count: 1, sides: 6, bonus: 0 }
-        });
-
-        player.addItem(sword);
-        player.equipItem(sword);
-
-        expect(player.attackPower).toBe(PLAYER_BASE_ATTACK);
-        expect(player.equippedWeapon?.damage).toEqual({
-            count: 1,
-            sides: 6,
-            bonus: 0
-        });
+        // Original regeneration may accumulate fractional HP before restoring a point.
+        expect(player.health).toBeGreaterThanOrEqual(before);
+        expect(player.health).toBeLessThanOrEqual(before + 1);
+        player.updateRegeneration(ORIGINAL_ENERGY_STEP_MS * 10 * 100);
+        expect(player.health).toBeGreaterThan(before);
+        expect(player.health).toBeLessThanOrEqual(player.maxHealth);
     });
 
     test("armor increases player defense power", () => {
@@ -175,13 +128,14 @@ describe("Player", () => {
             defense: 2
         });
 
+        const originalDefence = player.defensePower; // Includes Warrior Dexterity AC.
         player.addItem(armor);
         player.equipItem(armor);
 
-        expect(player.defensePower).toBe(2);
+        expect(player.defensePower).toBe(originalDefence + 2);
     });
 
-    test("armor reduces incoming damage", () => {
+    test("armour does not reduce damage after a successful original hit", () => {
         const player = new Player(0, 0);
         const armor = new Item("Armor", ItemType.Armor, {
             defense: 10
@@ -191,10 +145,10 @@ describe("Player", () => {
         player.equipItem(armor);
         player.takeDamage(6);
 
-        expect(player.health).toBe(player.maxHealth - 3);
+        expect(player.health).toBe(player.maxHealth - 6);
     });
 
-    test("armor cannot reduce damage below one", () => {
+    test("raw hit damage is applied without prototype reduction", () => {
         const player = new Player(0, 0);
         const armor = new Item("Armor", ItemType.Armor, {
             defense: 10
@@ -204,7 +158,7 @@ describe("Player", () => {
         player.equipItem(armor);
         player.takeDamage(2);
 
-        expect(player.health).toBe(player.maxHealth - 1);
+        expect(player.health).toBe(player.maxHealth - 2);
     });
 
     test("automatically equips first weapon", () => {

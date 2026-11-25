@@ -9,7 +9,6 @@ import { Game } from "../src/core/Game";
 import { TileType } from "../src/dungeon/Tile";
 import { PlayerActionClock } from "../src/systems/PlayerActionClock";
 import { ORIGINAL_ENERGY_STEP_MS } from "../src/systems/OriginalEnergy";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 const normalActionMs = ORIGINAL_ENERGY_STEP_MS * 10;
 
@@ -25,9 +24,8 @@ type StairHarness = {
 };
 
 describe("M2.39.40e source-cost stairs through Game", () => {
-    afterEach(() => setOriginalMonsterMode(false));
+
     test("two immediate E transitions cannot bypass action debt; rendering still happens immediately", () => {
-        setOriginalMonsterMode(true);
         const game = Object.create(Game.prototype) as StairHarness;
         game.depth = 2;
         game.returnPortalDepth = null;
@@ -55,10 +53,9 @@ describe("M2.39.40e source-cost stairs through Game", () => {
 });
 
 describe("M2.39.40e actual Game movement spend", () => {
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test("successful movement spends energy but a blocked repeat does not move", () => {
-        setOriginalMonsterMode(true);
         const game = Object.create(Game.prototype) as any;
         game.player = { x: 4, y: 5, isParalyzed: false };
         game.playerActionClock = new PlayerActionClock();

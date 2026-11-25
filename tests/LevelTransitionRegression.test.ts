@@ -1,4 +1,3 @@
-import { DungeonGenerator } from "../src/dungeon/DungeonGenerator";
 import { TownGenerator } from "../src/dungeon/TownGenerator";
 import { TileType } from "../src/dungeon/Tile";
 import { Player } from "../src/entities/Player";
@@ -7,7 +6,7 @@ import { getStairTransition } from "../src/systems/StairInteractionSystem";
 import { stairAtEntrance } from "../src/systems/StairFootprint";
 
 describe("level transition regression", () => {
-    const createSystem = () => new LevelGenerationSystem(new DungeonGenerator(), new TownGenerator());
+    const createSystem = () => new LevelGenerationSystem(new TownGenerator());
 
     test("descending into a dungeon places the player beside usable upward stairs", () => {
         const system = createSystem();

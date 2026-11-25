@@ -70,7 +70,9 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         () => adapter.getTestableItems(),
         kindId => adapter.getItemTestingState(kindId),
         kindId => adapter.giveTestItem(kindId),
-        () => adapter.resetItemKnowledge()
+        () => adapter.resetItemKnowledge(),
+        () => adapter.getLevelSeed(),
+        (depth, seed) => adapter.loadSeededLevel(depth, seed)
     );
     app.ticker.add(updateLabels);
     let wasRunning = false;

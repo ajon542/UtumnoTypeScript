@@ -1,4 +1,3 @@
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { Player } from "../src/entities/Player";
 import { Monster, MonsterType } from "../src/entities/Monster";
 import { Item, ItemType } from "../src/items/Item";
@@ -8,7 +7,7 @@ import { warriorAttackIntervalMs, warriorBlowsPerRound } from "../src/systems/Or
 import { ORIGINAL_WEAPON_KINDS } from "../src/data/OriginalEquipment";
 
 describe("M2.39.40b original melee criticals and timing", () => {
-    afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
+    afterEach(() => jest.restoreAllMocks());
 
     test("critical chance uses original weight, to-hit and level", () => {
         expect(originalMeleeCritical(6, 150, 4, 1, () => 0.99)).toEqual({damage: 6, tier: "none"});
@@ -38,7 +37,6 @@ describe("M2.39.40b original melee criticals and timing", () => {
     });
 
     test("weapon bonuses and Strength are applied AFTER critical amplification", () => {
-        setOriginalMonsterMode(true);
         const player = new Player(0, 0);
         player.equippedWeapon = new Item("Broadsword", ItemType.Weapon, { originalKindId: 34, damage: {count: 2, sides: 5, bonus: 2} });
         const monster = new Monster(1, 0, MonsterType.Kobold, 1);
@@ -51,7 +49,6 @@ describe("M2.39.40b original melee criticals and timing", () => {
     });
 
     test("noncritical weapon damage is unchanged and unarmed remains uncritical", () => {
-        setOriginalMonsterMode(true);
         const player = new Player(0, 0);
         player.equippedWeapon = new Item("Broadsword", ItemType.Weapon, { originalKindId: 34, damage: {count: 2, sides: 5, bonus: 2} });
         const monster = new Monster(1, 0, MonsterType.Kobold, 1);

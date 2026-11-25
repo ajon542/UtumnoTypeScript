@@ -33,7 +33,7 @@ export function applyOriginalMonsterBlows(monster: Monster, player: Player, rand
         if (["ACID", "ELEC", "FIRE", "COLD"].includes(blow.effect)) {
             player.takeOriginalElementalDamage(blow.effect as "ACID"|"ELEC"|"FIRE"|"COLD", damage);
         } else if (damage > 0) {
-            player.takeDamage(damage, true);
+            player.takeDamage(damage);
         }
         if (player.isDead) break;
         switch (blow.effect) {

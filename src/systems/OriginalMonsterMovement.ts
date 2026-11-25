@@ -1,6 +1,6 @@
 /** AngbandPlus melee2.cpp CMonster::get_moves().
  * Keypad direction priorities, where y increases downward.
- * Original mode uses local preference rather than the legacy global BFS path.
+ * Monsters use source-ordered local preference rather than global BFS.
  * Terrain-specific source actions (doors, wall passing, glyphs) remain unsupported.
  * Original diagonal traversal checks the destination grid only, so it can
  * visually cut between two touching wall corners (melee2.cpp).

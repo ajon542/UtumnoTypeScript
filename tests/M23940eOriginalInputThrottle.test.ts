@@ -1,5 +1,4 @@
 import { InputSystem } from "../src/systems/InputSystem";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 type InputHarness = {
     movementTimer: number;
@@ -23,10 +22,9 @@ function makeInputHarness(): InputHarness {
 }
 
 describe("M2.39.40e input gate follows shared player action budget", () => {
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test("original mode has no second 150ms input lock; Game owns the action budget", () => {
-        setOriginalMonsterMode(true);
         const input = makeInputHarness();
         const move = jest.fn();
         input.update(16, true, move, jest.fn());
@@ -37,14 +35,4 @@ describe("M2.39.40e input gate follows shared player action budget", () => {
         expect(input.movementTimer).toBe(0);
     });
 
-    test("legacy mode keeps the existing 150ms repeat timer", () => {
-        setOriginalMonsterMode(false);
-        const input = makeInputHarness();
-        const move = jest.fn();
-        input.update(16, true, move, jest.fn());
-        input.update(16, true, move, jest.fn());
-        expect(move).toHaveBeenCalledTimes(1);
-        input.update(134, true, move, jest.fn());
-        expect(move).toHaveBeenCalledTimes(2);
-    });
 });

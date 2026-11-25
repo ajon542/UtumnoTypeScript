@@ -1,14 +1,11 @@
 import { createOriginalConsumable } from "../data/OriginalConsumables";
 import { ORIGINAL_DROP_FLAGS } from "../data/OriginalPopulationData";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 import { generateOriginalWeapon, generateOriginalArmor, ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createOriginalWeaponKind, createOriginalArmorKind } from "../data/OriginalEquipment";
 import { selectOriginalObjectKind } from "../data/OriginalObjectAllocation";
 
 import { Item, ItemType } from "../items/Item";
 import { MonsterType, MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { LootDrop } from "../items/LootDrop";
-import { weaponsAtDepth, wearableArmorAtDepth } from "../data/EquipmentEligibility";
-import { createWeaponItem, createWearableArmorItem } from "../items/ItemFactory";
 
 export class LootSystem {
     public generateItem(depth: number): Item {
@@ -44,7 +41,7 @@ export class LootSystem {
         };
 
         const definition = MONSTER_DEFINITIONS[monsterType];
-        if (isOriginalMonsterMode() && definition?.originalId !== undefined) {
+        if (definition?.originalId !== undefined) {
             const flags = ORIGINAL_DROP_FLAGS[definition.originalId] ?? [];
             let count = 0;
             if (flags.includes("DROP_60") && Math.random() < .60) count++;
@@ -62,50 +59,14 @@ export class LootSystem {
             }
             return loot;
         }
-        const drop = definition?.loot;
-        // Unknown monster IDs retain the legacy zero-gold fallback.
-        const goldChance = drop?.goldChance ?? 0;
-        const minGold = drop?.minGold ?? 0;
-        const maxGold = drop?.maxGold ?? 0;
-
-        // Gold is rolled independently.
-        if (Math.random() < goldChance) {
-            loot.gold = minGold +
-                Math.floor(Math.random() * (maxGold - minGold + 1));
-        }
-
-        // Equipment is rolled independently.
-        if (Math.random() < (drop?.equipmentChance ?? 0.15)) {
-            loot.items.push(this.generateItem(depth));
-        }
-
         return loot;
     }
 
     private generateWeapon(depth: number): Item {
-        if (isOriginalMonsterMode()) return generateOriginalWeapon(depth);
-        const eligibleWeapons = weaponsAtDepth(depth);
-
-        if (eligibleWeapons.length === 0) {
-            throw new Error(`No weapons available at depth ${depth}`);
-        }
-
-        const definition = eligibleWeapons[
-            Math.floor(Math.random() * eligibleWeapons.length)
-        ];
-
-        const damage = definition.damageOptions[
-            Math.floor(Math.random() * definition.damageOptions.length)
-        ];
-
-        return createWeaponItem(definition, damage);
+        return generateOriginalWeapon(depth);
     }
 
     private generateArmor(depth: number): Item {
-        if (isOriginalMonsterMode()) return generateOriginalArmor(depth);
-        const eligible = wearableArmorAtDepth(depth);
-        if (!eligible.length) throw new Error(`No wearable armor available at depth ${depth}`);
-        const definition = eligible[Math.floor(Math.random() * eligible.length)];
-        return createWearableArmorItem(definition);
+        return generateOriginalArmor(depth);
     }
 }

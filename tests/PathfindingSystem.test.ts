@@ -48,10 +48,13 @@ describe("PathfindingSystem", () => {
     test("returns undefined when no path exists", () => {
         const level = createFloorLevel(5, 5);
 
-        level.setTileType(2, 1, TileType.Wall);
-        level.setTileType(1, 2, TileType.Wall);
-        level.setTileType(3, 2, TileType.Wall);
-        level.setTileType(2, 3, TileType.Wall);
+        // Original movement is eight-directional; cardinal walls alone do
+        // not trap a creature because diagonal destinations are legal.
+        for (const [x, y] of [
+            [1, 1], [2, 1], [3, 1],
+            [1, 2],         [3, 2],
+            [1, 3], [2, 3], [3, 3]
+        ]) level.setTileType(x, y, TileType.Wall);
 
         const pathfinding =
             new PathfindingSystem(level);

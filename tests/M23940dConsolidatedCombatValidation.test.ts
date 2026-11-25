@@ -1,4 +1,3 @@
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { ORIGINAL_WEAPON_KINDS } from "../src/data/OriginalEquipment";
 import { Monster, MonsterType } from "../src/entities/Monster";
 import { Player } from "../src/entities/Player";
@@ -61,8 +60,7 @@ function auditWeapon(sourceId: number, seed: number, attacks = 4000): Audit {
 }
 
 describe("M2.39.40d consolidated original combat validation", () => {
-    beforeEach(() => setOriginalMonsterMode(true));
-    afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
+    afterEach(() => jest.restoreAllMocks());
 
     test("Dagger, Smallsword and Broadsword use the live combat path, with reproducible measurements", () => {
         const ids = [43, 46, 34];
@@ -128,7 +126,7 @@ describe("M2.39.40d consolidated original combat validation", () => {
         const mitigated = originalHurtDamage(25, player.defensePower);
         expect(mitigated).toBe(23);
         const before = player.health;
-        player.takeDamage(mitigated, true); // already reduced by original HURT combat
+        player.takeDamage(mitigated); // already reduced by original HURT combat
         expect(before - player.health).toBe(Math.min(before, mitigated));
         console.log(`[M2.39.40d][ARMOUR] AC=${player.defensePower} rawHURT=25 reducedHURT=${mitigated}`);
     });

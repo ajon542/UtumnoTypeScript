@@ -17,7 +17,6 @@ import { ItemIdentification } from "../src/systems/ItemIdentification";
 import { createOriginalConsumable, originalConsumableKind } from "../src/data/OriginalConsumables";
 import { INVENTORY_LAYOUT } from "../src/rendering/InventoryLayout";
 import { sweptDistanceSquared, visuallyCrosses } from "../src/systems/MovementTransit";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 import { TILE_SIZE } from "../src/core/GameConfig";
 
 const moving = (fx:number,fy:number,tx:number,ty:number) => ({
@@ -44,8 +43,8 @@ function harness() {
 }
 
 describe("M2.39.46a survival-playtest regressions",()=>{
-    beforeEach(()=>setOriginalMonsterMode(true));
-    afterEach(()=>setOriginalMonsterMode(false));
+    
+    
 
     test("diagonal sweep grazing a stationary adjacent monster is unsafe, cardinal adjacency remains allowed",()=>{
         expect(sweptDistanceSquared(moving(3,3,4,4),moving(4,3,4,3))).toBeCloseTo(.5);

@@ -14,7 +14,6 @@ import { TILE_SIZE } from "../src/core/GameConfig";
 import { EntityRenderer } from "../src/rendering/EntityRenderer";
 import { PlayerActionClock } from "../src/systems/PlayerActionClock";
 import { ORIGINAL_ENERGY_STEP_MS } from "../src/systems/OriginalEnergy";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 function gameHarness(): any {
     const game = Object.create(Game.prototype) as any;
@@ -40,10 +39,9 @@ function gameHarness(): any {
 const normalActionMs = ORIGINAL_ENERGY_STEP_MS * 10;
 
 describe("M2.39.40e1 continuous movement interpolation", () => {
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test("original movement tween fills its entire shared action cooldown", () => {
-        setOriginalMonsterMode(true);
         const game = gameHarness();
         game.movePlayer(1, 0);
         expect(game.player.x).toBe(5);
@@ -56,16 +54,6 @@ describe("M2.39.40e1 continuous movement interpolation", () => {
         game.movePlayer(1, 0);
         expect(game.player.x).toBe(6);
         expect(game.playerRenderer.tweenToEntity).toHaveBeenLastCalledWith(normalActionMs);
-    });
-
-    test("legacy movement keeps its responsive 140ms animation", () => {
-        setOriginalMonsterMode(false);
-        const game = gameHarness();
-        // Object.create(Game.prototype) bypasses Game's field initializers.
-        // Reproduce its legacy 140 ms duration in this prototype-only harness.
-        game.playerMoveDurationMs = 140;
-        game.movePlayer(1, 0);
-        expect(game.playerRenderer.tweenToEntity).toHaveBeenCalledWith(140);
     });
 
     test("EntityRenderer interpolation moves smoothly at intermediate frames", () => {

@@ -2,11 +2,9 @@ import { originalHurtDamage, originalMonsterAttackQuality, rollOriginalHit } fro
 import { Player } from "../src/entities/Player";
 import { Monster, MonsterType } from "../src/entities/Monster";
 import { applyOriginalMonsterBlows } from "../src/systems/OriginalMonsterCombat";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 describe("M2.39.25 original monster fidelity guardrails", () => {
-    beforeEach(() => setOriginalMonsterMode(true));
-    afterEach(() => { setOriginalMonsterMode(false); jest.restoreAllMocks(); });
+    afterEach(() => jest.restoreAllMocks());
 
     test("low-power gaze and high-power physical blows have different accuracy", () => {
         expect(originalMonsterAttackQuality("PARALYZE", 1)).toBe(5);

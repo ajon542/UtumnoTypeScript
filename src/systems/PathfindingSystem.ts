@@ -1,6 +1,5 @@
 import { canWalkAt } from "./StairCollision";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { isOriginalMonsterMode } from "../data/OriginalMonsterMode";
 
 export interface Position {
     x: number;
@@ -25,10 +24,10 @@ export class PathfindingSystem {
 
         const directions: Position[] = [
             { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 1, y: 0 },
-            ...(isOriginalMonsterMode() ? [
+            ...[
                 { x: -1, y: -1 }, { x: 1, y: -1 },
                 { x: -1, y: 1 }, { x: 1, y: 1 }
-            ] : [])
+            ]
         ];
 
         while (queue.length > 0) {
@@ -86,10 +85,10 @@ export class PathfindingSystem {
         const visited = new Set<string>([this.getKey(start.x, start.y)]);
         const directions = [
             { x: 0, y: -1 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 1, y: 0 },
-            ...(isOriginalMonsterMode() ? [
+            ...[
                 { x: -1, y: -1 }, { x: 1, y: -1 },
                 { x: -1, y: 1 }, { x: 1, y: 1 }
-            ] : [])
+            ]
         ];
         while (head < queue.length) {
             const current = queue[head++];
@@ -116,10 +115,10 @@ export class PathfindingSystem {
         return undefined;
     }
 
-    /** Bounded eight-way shortest route for the optional hybrid monster AI.
+    /** Bounded eight-way shortest route for the original monster AI.
      * Diagonal destination-only collision matches existing original movement.
      * The limit is used for *hearing* so walls obstruct awareness by route length.
-     * Does not alter the legacy four-way pathfinder.
+     * 
      */
     public findPathWithin(
         start: Position, target: Position, maxSteps?: number,

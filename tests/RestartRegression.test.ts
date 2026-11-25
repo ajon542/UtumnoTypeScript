@@ -1,7 +1,6 @@
 import { PLAYER_STARTING_GOLD, PLAYER_BASE_HEALTH } from "../src/core/GameConfig";
 import { Player } from "../src/entities/Player";
 import { Item, ItemType } from "../src/items/Item";
-import { DungeonGenerator } from "../src/dungeon/DungeonGenerator";
 import { TownGenerator } from "../src/dungeon/TownGenerator";
 import { LevelGenerationSystem } from "../src/systems/LevelGenerationSystem";
 import { createStartingPlayer } from "../src/systems/PlayerCreationSystem";
@@ -31,13 +30,13 @@ describe("new character and restart state", () => {
         expect(restarted.experience).toBe(0);
         expect(restarted.health).toBe(PLAYER_BASE_HEALTH);
         expect(restarted.maxHealth).toBe(PLAYER_BASE_HEALTH);
-        expect(restarted.inventory).toEqual([]);
+        expect(restarted.inventory.map(item=>item.name)).toEqual(expect.arrayContaining(["Broadsword","Chain Mail","Small Metal Shield","Ration of Food","Torch"]));
         expect(restarted.equippedWeapon).toBeUndefined();
         expect(restarted.equippedArmor).toBeUndefined();
     });
 
     test("initial level generation grants starting gold only once", () => {
-        const system = new LevelGenerationSystem(new DungeonGenerator(), new TownGenerator());
+        const system = new LevelGenerationSystem(new TownGenerator());
         const initial = system.generate(1, "up");
         expect(initial.player.gold).toBe(100);
 
@@ -47,7 +46,7 @@ describe("new character and restart state", () => {
     });
 
     test("generating a level with a restarted player does not add extra gold", () => {
-        const system = new LevelGenerationSystem(new DungeonGenerator(), new TownGenerator());
+        const system = new LevelGenerationSystem(new TownGenerator());
         const restarted = createStartingPlayer(0, 0);
         const result = system.generate(1, "up", restarted);
         expect(result.player).toBe(restarted);

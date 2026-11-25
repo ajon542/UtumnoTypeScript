@@ -1,10 +1,8 @@
 import { MONSTER_DEFINITIONS, MonsterType } from "../src/data/MonsterConfig";
 import { rollMonsterType } from "../src/data/MonsterSpawnSelection";
-import { setOriginalMonsterMode } from "../src/data/OriginalMonsterMode";
 
 describe("M2.39.37 source-derived monster selection", () => {
-    beforeEach(() => setOriginalMonsterMode(true));
-    afterEach(() => setOriginalMonsterMode(false));
+
 
     test("depth-1 roster shares the original native-depth and rarity (including snakes)", () => {
         const levelOne = Object.values(MONSTER_DEFINITIONS).filter(def => def.originalDepth === 1);
@@ -44,8 +42,4 @@ describe("M2.39.37 source-derived monster selection", () => {
         expect(MONSTER_DEFINITIONS[selected].originalDepth).toBeLessThanOrEqual(3);
     });
 
-    test("default monster mode still uses the unchanged shallow Rat rule", () => {
-        setOriginalMonsterMode(false);
-        expect(rollMonsterType(1, () => { throw new Error('Should not draw RNG'); })).toBe(MonsterType.Rat);
-    });
 });

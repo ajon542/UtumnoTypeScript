@@ -463,7 +463,7 @@ export class DungeonRenderer extends Container {
                     // retaining wall occlusion, radius, colour and falloff.
                     // Full 198x66 dungeons contain several times more illuminated
                     // tiles; use a smaller linearly filtered light mask there.
-                    // Town and legacy 60x40 maps retain the original quality.
+                    // Town and compact maps retain the original quality.
                     const resolution = this.level.width >= 150 ? 10 : 16;
                     const canvas = document.createElement("canvas");
                     canvas.width = resolution;

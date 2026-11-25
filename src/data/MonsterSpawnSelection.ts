@@ -1,4 +1,3 @@
-import { isOriginalMonsterMode } from "./OriginalMonsterMode";
 import { MonsterType } from "../entities/Monster";
 import { MONSTER_DEFINITIONS } from "./MonsterConfig";
 
@@ -45,14 +44,7 @@ function originalMonsterSelection(depth: number, random: () => number, available
     return eligible[0];
 }
 
-/** Preserve shallow-floor zero-draw path and the default-mode legacy thresholds. */
+/** AngbandPlus weighted depth-aware race allocation. */
 export function rollMonsterType(depth: number, random: () => number = Math.random, available: (type: MonsterType) => boolean = () => true): MonsterType {
-    if (isOriginalMonsterMode()) return originalMonsterSelection(depth, random, available);
-    if (depth < MONSTER_DEFINITIONS[MonsterType.Goblin].spawn.minDepth) return MonsterType.Rat;
-    const roll = random();
-    const orc = MONSTER_DEFINITIONS[MonsterType.Orc].spawn;
-    const goblin = MONSTER_DEFINITIONS[MonsterType.Goblin].spawn;
-    if (depth >= orc.minDepth && roll < orc.chance) return MonsterType.Orc;
-    if (roll < orc.chance + goblin.chance) return MonsterType.Goblin;
-    return MonsterType.Rat;
+    return originalMonsterSelection(depth, random, available);
 }
