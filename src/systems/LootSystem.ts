@@ -1,3 +1,4 @@
+import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
 import { ORIGINAL_MONSTER_BY_ID } from "../data/OriginalMonsterCatalog";
 import { createOriginalConsumable } from "../data/OriginalConsumables";
 import { ORIGINAL_GOOD_KIND_IDS, OriginalLootQuality } from "../data/OriginalLootQuality";
@@ -28,6 +29,8 @@ export class LootSystem {
         if(weapon)return createMysteryOriginalWeapon(weapon,depth,rng,quality);
         const armor=ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===kind.id);
         if(armor)return createMysteryOriginalArmor(armor,depth,rng,quality);
+        const jewellery=ORIGINAL_JEWELLERY_KINDS.find(k=>k.id===kind.id);
+        if(jewellery)return createOriginalJewellery(jewellery,depth,rng,false,quality);
         return createOriginalConsumable(kind);
     }
 

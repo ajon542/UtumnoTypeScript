@@ -11,7 +11,7 @@ function listingKey(item: Item): string {
     return JSON.stringify([
         item.name, item.type, item.effect ?? null, item.baseValue ?? null,
         damage ? [damage.count, damage.sides, damage.bonus] : null,
-        item.defense, item.strength, item.equipmentSlot ?? null,
+        item.defense, item.additionalDamage, item.strength, item.equipmentSlot ?? null,
         item.visualId ?? null, item.toHit, item.attackIntervalMs ?? null,
         item.originalKindId ?? null, item.originalBaseDefense, item.originalBaseToHit, item.originalBaseToDamage, item.originalArtifact, item.equipmentKnown, item.equipmentSensed, item.cursed, item.originalMagicBaseValue, item.equipmentProperties, item.value, item.sellValue
     ]);

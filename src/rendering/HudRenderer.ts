@@ -1,5 +1,5 @@
 import { equipmentPropertyLabels } from "../items/EquipmentProperties";
-import { ARMOR_SLOTS, EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
+import { ARMOR_SLOTS, EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot, isJewellerySlot, isRingSlot } from "../items/EquipmentSlot";
 import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
@@ -76,6 +76,7 @@ export class HudRenderer extends Container {
     /** Read live level, STR/DEX and worn armour so comparisons track actual attacks. */
     public setEquipmentComparisonPlayer(player: Player): void { this.comparisonPlayer = player; }
     private compareItem(item: Item, worn?: Item): string | null {
+        if(isJewellerySlot(item.equipmentSlot)) return null; // AC alone is misleading for jewellery
         const player = this.comparisonPlayer;
         const context = player ? {
             level: player.level, strengthIndex: player.strengthIndex, dexterityIndex: player.dexterityIndex,
@@ -117,6 +118,7 @@ export class HudRenderer extends Container {
     }
 
     private iconTextureFor(item: Item): Texture | undefined {
+        if(isJewellerySlot(item.equipmentSlot))return undefined;
         const key = this.itemIconKey(item);
         return this.itemIconCache.get(key) ?? (item.type === ItemType.Armor ? this.itemIconCache.get("armor") : undefined);
     }
@@ -354,6 +356,7 @@ export class HudRenderer extends Container {
     }
 
     private invIcon(item: Item, x: number, y: number, size: number): void {
+        if(isJewellerySlot(item.equipmentSlot)){this.invText(isRingSlot(item.equipmentSlot)?"◉":"◇",x,y-size/2,size*.75,0xe3bb73,true);return;}
         const kind = item.type === ItemType.Weapon ? "weapon" : item.type === ItemType.Armor ? "armor"
             : originalConsumableKind(item.originalKindId)?.category === "potion" || item.effect === ConsumableEffect.Heal ? "heal" : "scroll";
         const texture = this.iconTextureFor(item);
@@ -420,7 +423,7 @@ export class HudRenderer extends Container {
             hero.position.set(183, INVENTORY_LAYOUT.portrait.heroCenterY);
             this.inventoryWindow.addChild(hero);
         } else this.invText("ADVENTURER", 183, 218, 15, 0xc5a87e, true);
-        const equipment: { item?: Item; x: number; y: number; symbol: string; label: string; slot: "weapon" | ArmorSlot }[] = [
+        const equipment: { item?: Item; x: number; y: number; symbol: string; label: string; slot: "weapon" | ArmorSlot; compact?: boolean }[] = [
             { item: armorSlots[EquipmentSlot.Head], x: 37, y: 136, symbol: "H", label: "HEAD", slot: EquipmentSlot.Head },
             { item: armorSlots[EquipmentSlot.Chest] ?? equippedArmor, x: 37, y: 221, symbol: "C", label: "CHEST", slot: EquipmentSlot.Chest },
             { item: armorSlots[EquipmentSlot.Hands], x: 37, y: 306, symbol: "G", label: "HANDS", slot: EquipmentSlot.Hands },
@@ -428,11 +431,15 @@ export class HudRenderer extends Container {
             { item: armorSlots[EquipmentSlot.Feet], x: 273, y: 306, symbol: "B", label: "BOOTS", slot: EquipmentSlot.Feet },
             { item: equippedWeapon, x: 273, y: 136, symbol: "⚔", label: "WEAPON", slot: "weapon" },
             { item: armorSlots[EquipmentSlot.OffHand], x: INVENTORY_LAYOUT.shield.x, y: INVENTORY_LAYOUT.shield.y, symbol: "S", label: "SHIELD", slot: EquipmentSlot.OffHand },
-            { item: armorSlots[EquipmentSlot.Cloak], x: INVENTORY_LAYOUT.cloak.x, y: INVENTORY_LAYOUT.cloak.y, symbol: "C", label: "CLOAK", slot: EquipmentSlot.Cloak }
+            { item: armorSlots[EquipmentSlot.Cloak], x: INVENTORY_LAYOUT.cloak.x, y: INVENTORY_LAYOUT.cloak.y, symbol: "C", label: "CLOAK", slot: EquipmentSlot.Cloak },
+            {item:armorSlots[EquipmentSlot.RingLeft],x:112,y:253,symbol:"◉",label:"RING L",slot:EquipmentSlot.RingLeft,compact:true},
+            {item:armorSlots[EquipmentSlot.Amulet],x:162,y:253,symbol:"◇",label:"AMULET",slot:EquipmentSlot.Amulet,compact:true},
+            {item:armorSlots[EquipmentSlot.RingRight],x:212,y:253,symbol:"◉",label:"RING R",slot:EquipmentSlot.RingRight,compact:true}
         ];
         for (const e of equipment) {
-            const g = new Graphics().roundRect(e.x, e.y, 64, 66, 4).fill(0x172025)
-                .roundRect(e.x, e.y, 64, 66, 4).stroke({ color: 0x926b3d, width: 2 });
+            const w=e.compact?44:64,h=e.compact?44:66;
+            const g = new Graphics().roundRect(e.x, e.y, w, h, 4).fill(0x172025)
+                .roundRect(e.x, e.y, w, h, 4).stroke({ color: 0x926b3d, width: 2 });
             g.eventMode = "static"; g.cursor = "pointer";
             g.on("pointertap", () => {
                 if (!e.item) return;
@@ -441,12 +448,12 @@ export class HudRenderer extends Container {
             });
             this.inventoryWindow.addChild(g);
             if (e.item) {
-                this.invIcon(e.item, e.x + 32, e.y + 33, 46);
-                const indicator = new Graphics().roundRect(e.x + 3, e.y + 3, 58, 60, 3)
+                this.invIcon(e.item, e.x + w/2, e.y + h/2, e.compact?30:46);
+                const indicator = new Graphics().roundRect(e.x + 3, e.y + 3, w-6, h-6, 3)
                     .stroke({ color: 0xffd36b, width: this.selectedEquipment === e.slot ? 3 : 1 });
                 this.inventoryWindow.addChild(indicator);
-            } else this.invText(e.symbol, e.x + 32, e.y + 17, 26, 0x806c55, true);
-            this.invText(e.label, e.x + 32, e.y + 69, 10, 0xc6a579, true);
+            } else this.invText(e.symbol, e.x + w/2, e.y + (e.compact?8:17), e.compact?20:26, 0x806c55, true);
+            this.invText(e.label, e.x + w/2, e.y + h+3, e.compact?9:10, 0xc6a579, true);
         }
         const totalPages = Math.max(1, Math.ceil(items.length / 9));
         this.inventoryPage = Math.max(0, Math.min(totalPages - 1, this.inventoryPage));
@@ -496,6 +503,7 @@ export class HudRenderer extends Container {
         if (item) {
             this.invText(this.displayItemName(item).slice(0, 37), 36, INVENTORY_LAYOUT.footerName.y, INVENTORY_LAYOUT.footerName.size, 0xffe2ad);
             const detail = item.type !== ItemType.Consumable && !item.equipmentKnown ? "Unknown enchantments" : item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`
+                : isJewellerySlot(item.equipmentSlot) ? `AC ${item.defense} | Hit ${item.toHit} | Damage ${item.additionalDamage}`
                 : item.type === ItemType.Armor ? `Defense: ${item.defense}`
                 : this.consumableDescription(item);
             const known = !this.itemKnowledge || this.itemKnowledge.isKnown(item);
@@ -533,7 +541,7 @@ export class HudRenderer extends Container {
                 this.invText(`Attack speed: ${blows} ${blows === 1 ? "blow" : "blows"}/round (${Math.round(interval)} ms)`,
                     36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
             }
-            if (item.type === ItemType.Armor && item.originalKindId !== undefined && item.equipmentKnown) {
+            if (item.type === ItemType.Armor && !isJewellerySlot(item.equipmentSlot) && item.originalKindId !== undefined && item.equipmentKnown) {
                 const bonus = item.defense - item.originalBaseDefense;
                 this.invText(`Base AC: ${item.originalBaseDefense} | Enchantment: ${bonus >= 0 ? "+" : ""}${bonus}`,
                     36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
@@ -768,7 +776,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 iconSprite.eventMode = "none";
                 this.shopWindow.addChild(iconSprite);
             } else {
-                const fallback = item.type === ItemType.Weapon ? "⚔" : item.type === ItemType.Armor ? "▣"
+                const fallback = isJewellerySlot(item.equipmentSlot)?(isRingSlot(item.equipmentSlot)?"◉":"◇"):item.type === ItemType.Weapon ? "⚔" : item.type === ItemType.Armor ? "▣"
                     : item.effect === ConsumableEffect.Heal ? "♥" : "✦";
                 this.drawLabel(fallback, x + tileW / 2, y + 42, 48, 0xf5c776, true);
             }
@@ -788,7 +796,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 : nameLines;
             this.drawLabel(visibleName.join("\n"), x + tileW / 2, y + 125, 15, 0xffe6bf, true);
             const stat = mode === "sell" && this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "UNKNOWN"
-                : item.type === ItemType.Armor ? `DEF ${item.defense}`
+                : isJewellerySlot(item.equipmentSlot) ? "JEWELLERY" : item.type === ItemType.Armor ? `DEF ${item.defense}`
                 : item.type === ItemType.Weapon && item.damage
                     ? `DMG ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`
                     : item.effect === ConsumableEffect.Heal ? `HEAL ${item.strength}` : "CONSUMABLE";

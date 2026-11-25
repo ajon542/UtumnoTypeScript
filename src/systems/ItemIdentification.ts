@@ -1,3 +1,5 @@
+import { ORIGINAL_JEWELLERY_KINDS } from "../data/OriginalJewellery";
+import { isJewellerySlot } from "../items/EquipmentSlot";
 import { Item, ItemType } from "../items/Item";
 import { ORIGINAL_CONSUMABLE_KINDS, originalConsumableKind } from "../data/OriginalConsumables";
 
@@ -41,6 +43,15 @@ export class ItemIdentification {
     constructor(rng: () => number = Math.random) {
         const potions = shuffle(POTION_COLORS, rng);
         const scrolls = shuffle(SCROLL_TITLES, rng);
+        // Derive a separate flavour stream from the existing randomized potion
+        // permutation; preserve the game's existing random draw sequence.
+        let seed = 2166136261;
+        for(const ch of potions.join("|")) seed = Math.imul(seed ^ ch.charCodeAt(0),16777619)>>>0;
+        const flavourRandom=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+        const rings=shuffle(["Alexandrite","Amethyst","Aquamarine","Azurite","Beryl","Bloodstone","Calcite","Carnelian","Corundum","Diamond","Emerald","Fluorite","Garnet","Granite","Jade","Jasper","Lapis Lazuli","Malachite","Marble","Moonstone","Onyx","Opal","Pearl","Quartz","Quartzite","Rhodonite","Ruby","Sapphire","Tiger Eye","Topaz","Turquoise","Zircon","Platinum","Bronze","Gold","Obsidian","Silver","Tortoise Shell","Mithril","Jet","Engagement","Adamantite"],flavourRandom);
+        const amulets=shuffle(["Amber","Driftwood","Coral","Agate","Ivory","Obsidian","Bone","Brass","Bronze","Pewter","Tortoise Shell","Golden","Azure","Crystal","Silver","Copper"],flavourRandom);
+        let ri=0,ai=0;
+        for(const k of ORIGINAL_JEWELLERY_KINDS) this.appearances.set(k.id,k.slot==="amulet"?`${amulets[ai++]} Amulet`:`${rings[ri++]} Ring`);
         let potionIndex = 0, scrollIndex = 0;
         for (const kind of ORIGINAL_CONSUMABLE_KINDS) {
             this.appearances.set(kind.id, kind.category === "potion"
@@ -59,7 +70,10 @@ export class ItemIdentification {
         return this.isMystery(item) && this.tried.has(item.originalKindId!);
     }
     public displayName(item: Item): string {
-        if (item.type !== ItemType.Consumable) return item.equipmentLabel;
+        if (item.type !== ItemType.Consumable) {
+            if(isJewellerySlot(item.equipmentSlot)&&!item.equipmentKnown) return (this.appearances.get(item.originalKindId!)??item.equipmentLabel.split(" {")[0])+(item.equipmentSensed?` {${item.equipmentFeeling}}`:" {?}");
+            return item.equipmentLabel;
+        }
         if (this.isKnown(item)) return item.name;
         return `${this.appearances.get(item.originalKindId!) ?? "Unknown Consumable"}${this.wasTried(item) ? " {tried}" : ""}`;
     }
@@ -92,7 +106,7 @@ export class ItemIdentification {
     }
     /** Warrior heavy sensing, adapted from player.cpp SenseInventory. Called once per world turn. */
     public senseEquipment(pack: readonly Item[], worn: readonly Item[], level:number, confused:boolean, rng:()=>number=Math.random): Item[] {
-        const eligible=(item:Item)=>item.type!==ItemType.Consumable&&!item.equipmentKnown&&!item.equipmentSensed;
+        const eligible=(item:Item)=>item.type!==ItemType.Consumable&&!isJewellerySlot(item.equipmentSlot)&&!item.equipmentKnown&&!item.equipmentSensed;
         if(confused || ![...pack,...worn].some(eligible)) return [];
         if(rng()>=1/Math.max(1,Math.floor(9000/(level*level+40)))) return [];
         const sensed:Item[]=[];

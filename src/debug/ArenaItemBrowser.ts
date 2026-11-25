@@ -1,13 +1,13 @@
 import { EQUIPMENT_FLAGS, EQUIPMENT_STATS, isWeaponDamageFlag, WEAPON_DAMAGE_FLAGS, equipmentPropertyLabels, type EquipmentFlag } from "../items/EquipmentProperties";
 import { ARENA_ITEMS, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
-import { EquipmentSlot } from "../items/EquipmentSlot";
+import { EquipmentSlot, isJewellerySlot } from "../items/EquipmentSlot";
 import { ItemType, type Item } from "../items/Item";
 
-const CATEGORIES = ["All", "Weapons", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Potions", "Scrolls", "Supplies"] as const;
+const CATEGORIES = ["All", "Weapons", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Rings", "Amulets", "Potions", "Scrolls", "Supplies"] as const;
 type Category = typeof CATEGORIES[number];
 const SLOT_CATEGORY: Partial<Record<EquipmentSlot, Category>> = {
     [EquipmentSlot.Head]: "Head", [EquipmentSlot.Chest]: "Body", [EquipmentSlot.Hands]: "Hands",
-    [EquipmentSlot.Legs]: "Legs", [EquipmentSlot.Feet]: "Feet", [EquipmentSlot.OffHand]: "Shields", [EquipmentSlot.Cloak]: "Cloaks"
+    [EquipmentSlot.Legs]: "Legs", [EquipmentSlot.Feet]: "Feet", [EquipmentSlot.OffHand]: "Shields", [EquipmentSlot.Cloak]: "Cloaks", [EquipmentSlot.RingLeft]: "Rings", [EquipmentSlot.RingRight]: "Rings", [EquipmentSlot.Amulet]: "Amulets"
 };
 const PAGE_SIZE = 8;
 const BUTTON_STYLE = "background:#334052;color:#fff0ce;border:1px solid #8a754f;padding:7px 10px;cursor:pointer;border-radius:4px;font:inherit";
@@ -36,6 +36,7 @@ function describeItem(item: Item): string {
         const { count, sides, bonus } = item.damage;
         return `${count}d${sides}${bonus ? (bonus > 0 ? `+${bonus}` : bonus) : ""} damage · ${item.toHit >= 0 ? "+" : ""}${item.toHit} hit`;
     }
+    if(isJewellerySlot(item.equipmentSlot))return [item.defense?`${item.defense} DEF`:"",item.toHit?`${item.toHit} hit`:"",item.additionalDamage?`${item.additionalDamage} damage`:""].filter(Boolean).join(" · ");
     if (item.type === ItemType.Armor) return `${item.defense} DEF` + (item.originalKindId !== undefined && item.defense !== item.originalBaseDefense ? ` (${item.originalBaseDefense} base, ${item.defense-item.originalBaseDefense>=0?"+":""}${item.defense-item.originalBaseDefense} bonus)` : "");
     return "";
 }
@@ -101,7 +102,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
     let editing:{slot:EquipmentSlot;signature:string;item:Worn}|undefined;
     const getWorn=(profile:ArenaProfile,slot:EquipmentSlot)=>slot===EquipmentSlot.MainHand?profile.weapon:profile.armour.find(i=>i.equipmentSlot===slot);
     const setFields=(item?:Worn)=>{
-        hit.value=String(item?.toHit??0);damage.value=String(item?.damage?.bonus??0);ac.value=String(item?.type===ItemType.Armor?(item.defense??0)-(item.originalBaseDefense??item.defense??0):0);
+        hit.value=String(item?.toHit??0);damage.value=String(item?.damage?.bonus??item?.additionalDamage??0);ac.value=String(item?.type===ItemType.Armor?(item.defense??0)-(item.originalBaseDefense??item.defense??0):0);
         unknown.checked=item?.knowledge!==undefined&&item.knowledge!=="known";curse.checked=item?.cursed??false;
         EQUIPMENT_STATS.forEach((k,i)=>statFields[i].value=String(item?.equipmentProperties?.statBonuses?.[k]??0));
         for(const [flag,c] of flagFields)c.checked=item?.equipmentProperties?.flags?.includes(flag)??false;
@@ -136,7 +137,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         if (!active) { loadout.textContent = "Enter the arena to configure equipment."; return; }
         const profile = actions.profile();
         if(editing&&JSON.stringify(getWorn(profile,editing.slot))!==editing.signature){endEdit();feedback.textContent="Equipment changed; previous edit discarded.";}
-        const slots: Array<[string,EquipmentSlot]> = [["Weapon",EquipmentSlot.MainHand],...Object.entries(SLOT_CATEGORY).map(([slot,label])=>[label!,slot as EquipmentSlot] as [string,EquipmentSlot])];
+        const slots: Array<[string,EquipmentSlot]> = [["Weapon",EquipmentSlot.MainHand],...Object.entries(SLOT_CATEGORY).map(([slot,label])=>[slot===EquipmentSlot.RingLeft?"Left ring":slot===EquipmentSlot.RingRight?"Right ring":label!,slot as EquipmentSlot] as [string,EquipmentSlot])];
         for (const [label, slot] of slots) {
             const item=getWorn(profile,slot);
             const cell=document.createElement("div");cell.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere";
@@ -163,7 +164,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         for(const [element,display] of [[categories,"flex"],[search,"block"],[options,"flex"],[results,"grid"],[navigation,"flex"]] as const)element.style.display=editing?"none":display;
         applyEdit.style.display=cancelEdit.style.display=editing?"":"none";
         applyEdit.disabled=cancelEdit.disabled=resetModifiers.disabled=!active;
-        damage.disabled=!!editing&&!editing.item.damage;ac.disabled=!!editing&&editing.item.type!==ItemType.Armor;
+        damage.disabled=!!editing&&!editing.item.damage&&!isJewellerySlot(editing.item.equipmentSlot);ac.disabled=!!editing&&editing.item.type!==ItemType.Armor;
         for(const [flag,control] of flagFields) if(isWeaponDamageFlag(flag)) control.disabled=!!editing&&editing.item.type!==ItemType.Weapon;
         search.placeholder = category === "All" ? "Search all items…" : `Search ${category.toLowerCase()}…`;
         results.replaceChildren();

@@ -1,7 +1,7 @@
 import { assertWeaponDamageProperties, normalizeEquipmentProperties, type EquipmentProperties } from "./EquipmentProperties";
 import { calculateItemValue, calculateSellValue } from "./ItemValuation";
 
-import { EquipmentSlot } from "./EquipmentSlot";
+import { EquipmentSlot, isJewellerySlot } from "./EquipmentSlot";
 import { DiceRoll } from "../core/DiceRoll";
 import { DiceSystem } from "../systems/DiceSystem";
 import { WEAPON_DEFINITIONS } from "../data/WeaponConfig";
@@ -28,6 +28,7 @@ export enum ConsumableEffect {
 
 export interface ItemOptions {
     equipmentProperties?: EquipmentProperties;
+    additionalDamage?: number;
     effect?: ConsumableEffect;
     baseValue?: number;
     damage?: DiceRoll;
@@ -63,7 +64,8 @@ export class Item {
     public damage?: DiceRoll;
     public defense: number;
     public readonly strength: number;
-    public readonly equipmentSlot?: EquipmentSlot;
+    public equipmentSlot?: EquipmentSlot;
+    public additionalDamage: number;
     public readonly visualId?: string;
     public toHit: number;
     public readonly attackIntervalMs?: number;
@@ -91,6 +93,8 @@ export class Item {
         this.strength = options.strength ?? 0;
         // Existing whole-outfit armour is treated as chest armour during migration.
         this.equipmentSlot = options.equipmentSlot ?? (type === ItemType.Armor ? EquipmentSlot.Chest : type === ItemType.Weapon ? EquipmentSlot.MainHand : undefined);
+        this.additionalDamage = options.additionalDamage ?? 0;
+        if (!Number.isSafeInteger(this.additionalDamage) || Math.abs(this.additionalDamage)>1000 || (this.additionalDamage && (type!==ItemType.Armor || !isJewellerySlot(this.equipmentSlot)))) throw new Error("Invalid jewellery damage bonus.");
         this.visualId = options.visualId;
         this.toHit = options.toHit ?? 0;
         this.attackIntervalMs = options.attackIntervalMs;
@@ -127,6 +131,7 @@ export class Item {
 
     public get equipmentFeeling(): string {
         if(this.cursed) return "cursed";
+        if(isJewellerySlot(this.equipmentSlot)) return this.equipmentProperties || this.toHit>0 || this.additionalDamage>0 || this.defense>0 ? "good" : "average";
         const bonus = this.type === ItemType.Weapon ? this.toHit + (this.damage?.bonus ?? 0) : this.defense-this.originalBaseDefense;
         return bonus > 0 ? "good" : "average";
     }
@@ -134,6 +139,11 @@ export class Item {
     public get equipmentLabel(): string {
         if (this.type === ItemType.Consumable) return this.name;
         const base = this.name.replace(/ \([+-]\d+(?:,[+-]\d+)?\)$/, "");
+        if (isJewellerySlot(this.equipmentSlot)) {
+            // Flavour names are assigned per character by ItemIdentification.
+            if (!this.equipmentKnown) return (this.equipmentSlot===EquipmentSlot.Amulet?"Unknown Amulet":"Unknown Ring") + (this.equipmentSensed ? ` {${this.equipmentFeeling}}` : " {?}");
+            return base + (this.cursed ? " {cursed}" : "");
+        }
         if (!this.equipmentKnown) return base + (this.equipmentSensed ? ` {${this.equipmentFeeling}}` : " {?}");
         const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
         const bonus = this.type === ItemType.Weapon ? ` (${signed(this.toHit)},${signed(this.damage?.bonus ?? 0)})` : ` [${this.originalBaseDefense},${signed(this.defense-this.originalBaseDefense)}]`;
@@ -142,6 +152,11 @@ export class Item {
 
     public get value(): number {
         if (this.type !== ItemType.Consumable && this.cursed) return 0;
+        if (isJewellerySlot(this.equipmentSlot)) {
+            const statValues=Object.values(this.equipmentProperties?.statBonuses??{});
+            if(!this.baseValue || this.defense<0 || this.toHit<0 || this.additionalDamage<0 || statValues.some(n=>n<0))return 0;
+            return this.baseValue + 100*(this.toHit+this.additionalDamage+this.defense) + 200*statValues.reduce((sum,n)=>sum+n,0);
+        }
         if (this.originalMagicBaseValue !== undefined) {
             // Numeric portion of object.cpp GetValueReal; no ego/artifact valuation yet.
             const bonus = this.type === ItemType.Weapon ? this.toHit + (this.damage?.bonus ?? 0) : this.defense - this.originalBaseDefense;

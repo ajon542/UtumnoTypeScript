@@ -1,3 +1,4 @@
+import { isJewellerySlot } from "../items/EquipmentSlot";
 import { Item, ItemType } from "../items/Item";
 import { calculateSellValue } from "../items/ItemValuation";
 import { ItemIdentification } from "../systems/ItemIdentification";
@@ -14,6 +15,7 @@ import { ItemIdentification } from "../systems/ItemIdentification";
 export function shopSellOffer(item: Item, knowledge?: ItemIdentification): number {
     if (item.type !== ItemType.Consumable && !item.equipmentKnown) {
         if(item.equipmentSensed && item.cursed)return 0;
+        if(isJewellerySlot(item.equipmentSlot))return calculateSellValue(45);
         // Utumno keeps its existing 50% margin; unknown gear uses the base-kind price.
         return calculateSellValue(item.originalMagicBaseValue ?? item.baseValue ?? 1);
     }

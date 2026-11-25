@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Text, type Ticker } from "pixi.js";
-import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot } from "../items/EquipmentSlot";
+import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot, isJewellerySlot, isRingSlot } from "../items/EquipmentSlot";
 import { assertWeaponDamageProperties, normalizeEquipmentProperties } from "../items/EquipmentProperties";
 import { ARENA_ITEMS, exportArenaProfile, applyArenaProfile, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
 import { CombatTelemetry } from "../systems/CombatTelemetry";
@@ -255,17 +255,19 @@ export class Game {
         if(item.type===ItemType.Consumable){item.quantity=quantity;this.player.addItem(item);}else{
             if(gear){
                 if([gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
+                if(!item.damage&&!isJewellerySlot(item.equipmentSlot)&&gear.toDamage!==0)throw new Error("To-damage does not apply to this item.");
                 const extra=normalizeEquipmentProperties(gear.equipmentProperties);
                 assertWeaponDamageProperties(extra,item.type===ItemType.Weapon&&!!item.damage);
                 item.equipmentProperties=normalizeEquipmentProperties({flags:[...(item.equipmentProperties?.flags??[]),...(extra?.flags??[])],statBonuses:{...item.equipmentProperties?.statBonuses,...extra?.statBonuses}});
                 item.toHit+=gear.toHit;
                 if(item.damage)item.damage={...item.damage,bonus:item.damage.bonus+gear.toDamage};
+                else if(isJewellerySlot(item.equipmentSlot))item.additionalDamage+=gear.toDamage;
                 if(item.type===ItemType.Armor)item.defense+=gear.toAC;
-                item.equipmentKnown=gear.known;item.cursed=gear.cursed;
+                item.equipmentKnown=gear.known;item.cursed=item.cursed||gear.cursed;
                 item.originalMagicBaseValue=item.baseValue??item.value;
             }
             this.player.addItem(item);
-            if(equip&&!this.player.equipItem(item)){this.refreshArenaInventory();throw new Error("Item added to backpack; cursed equipment cannot be replaced.");}
+            if(equip&&!this.player.equipItem(item)){this.refreshArenaInventory();throw new Error(isRingSlot(item.equipmentSlot)?"Ring added to backpack; unequip a ring to free a slot.":"Item added to backpack; cursed equipment cannot be replaced.");}
         }
         this.refreshArenaInventory();this.arenaTelemetry?.record({kind:"give-item",id,quantity:item.quantity,equip,...(gear?{gear:{...gear}}:{})});
     }
@@ -277,13 +279,14 @@ export class Game {
             EQUIPPABLE_ARMOR_SLOTS.includes(slot as typeof EQUIPPABLE_ARMOR_SLOTS[number])?this.player.getEquippedArmor(slot as typeof EQUIPPABLE_ARMOR_SLOTS[number]):undefined;
         if(!item)throw new Error("No equipment in that slot.");
         if(!gear||[gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
-        if((!item.damage&&gear.toDamage!==0)||(item.type!==ItemType.Armor&&gear.toAC!==0))throw new Error("Modifier does not apply to this item.");
+        if((!item.damage&&!isJewellerySlot(item.equipmentSlot)&&gear.toDamage!==0)||(item.type!==ItemType.Armor&&gear.toAC!==0))throw new Error("Modifier does not apply to this item.");
         const properties=normalizeEquipmentProperties(gear.equipmentProperties);
         assertWeaponDamageProperties(properties,item.type===ItemType.Weapon&&!!item.damage);
         const before=this.exportArenaPlayer();
         item.originalMagicBaseValue ??= item.baseValue??item.value;
         item.toHit=gear.toHit;
         if(item.damage)item.damage={...item.damage,bonus:gear.toDamage};
+        else if(isJewellerySlot(item.equipmentSlot))item.additionalDamage=gear.toDamage;
         if(item.type===ItemType.Armor)item.defense=item.originalBaseDefense+gear.toAC;
         item.equipmentProperties=properties;
         item.equipmentKnown=gear.known;item.cursed=gear.cursed;item.equipmentSensed=false;
@@ -344,7 +347,7 @@ export class Game {
             this.equipmentSenseElapsedMs -= 10*ORIGINAL_ENERGY_STEP_MS;
             const worn = [this.player.equippedWeapon,...Object.values(this.player.equippedArmorSlots)].filter((i):i is Item=>!!i);
             const sensed=this.itemIdentification.senseEquipment(this.player.inventory,worn,this.player.level,this.player.isConfused);
-            if(sensed.length) this.hud.showItemNotice(`You sense: ${sensed.map(i=>i.equipmentLabel).join(", ")}`);
+            if(sensed.length) this.hud.showItemNotice(`You sense: ${sensed.map(i=>this.itemIdentification.displayName(i)).join(", ")}`);
         }
         this.playerCombatSystem.update(deltaMs);
         this.playerActionClock.setSpeed(WARRIOR_BASE_SPEED + (this.player.isHasted ? 10 : 0) - (this.player.isSlowed ? 10 : 0));
@@ -783,7 +786,7 @@ export class Game {
                 ) {
                     if (!this.player.unequipItem(item)) this.hud.showItemNotice("The item is cursed and cannot be removed.");
                 } else {
-                    if (!this.player.equipItem(item)) this.hud.showItemNotice("The equipped item cannot be replaced.");
+                    if (!this.player.equipItem(item)) this.hud.showItemNotice(isRingSlot(item.equipmentSlot)?"Both ring slots are occupied. Unequip a ring first.":"The equipped item cannot be replaced.");
                     else if(item.cursed) this.hud.showItemNotice("The item is cursed! It binds to you.");
                 }
                 this.updateHud();

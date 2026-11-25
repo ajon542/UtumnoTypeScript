@@ -1,3 +1,4 @@
+import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
 import type { EquipmentProperties } from "../items/EquipmentProperties";
 import { Item, ItemType, ConsumableEffect, type ItemOptions } from "../items/Item";
 import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot } from "../items/EquipmentSlot";
@@ -18,6 +19,7 @@ export const ARENA_ITEMS = [
     ...WEAPON_DEFINITIONS.map((k,i)=>({id:`weapon:${i}`,label:`Weapon — ${k.name} (adapter)`,create:()=>createWeaponItem(k,k.damageOptions[0])})),
     {id:"starting:shield",label:"Armour — Small Metal Shield (legacy alias)",create:()=>createBaseOriginalArmor(ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===130)!)},
     ...WEARABLE_ARMOR_DEFINITIONS.map((k,i)=>({id:`wearable:${i}`,label:`Armour — ${k.name} (adapter)`,create:()=>createWearableArmorItem(k)})),
+    ...ORIGINAL_JEWELLERY_KINDS.map(k=>({id:`original:${k.id}`,label:`Jewellery — ${k.name}`,create:()=>createOriginalJewellery(k,k.depth,()=>0.5,true)})),
     ...ORIGINAL_CONSUMABLE_KINDS.map(k=>({id:`original:${k.id}`,label:`Consumable — ${k.name}`,create:()=>createOriginalConsumable(k)})),
     ...CONSUMABLE_DEFINITIONS.map((k,i)=>({id:`consumable:${i}`,label:`Consumable — ${k.name}`,create:()=>createConsumableItem(k)})),
     {id:"starting:food",label:"Supply — Ration of Food",create:()=>new Item("Ration of Food",ItemType.Consumable,{baseValue:5})},
@@ -30,7 +32,7 @@ interface ItemSnapshot extends ItemOptions { name:string; type:ItemType; quantit
 const itemSnapshot=(item:Item, knowledge:ItemIdentification):ItemSnapshot=>({
     name:item.name,type:item.type,quantity:item.quantity,knowledge:knowledge.isKnown(item)?"known":knowledge.wasTried(item)?"tried":"unknown",
     effect:item.effect,baseValue:item.baseValue,damage:item.damage?{...item.damage}:undefined,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot,
-    visualId:item.visualId,toHit:item.toHit,attackIntervalMs:item.attackIntervalMs,originalKindId:item.originalKindId,originalBaseToHit:item.originalBaseToHit,
+    ...(item.additionalDamage?{additionalDamage:item.additionalDamage}:{}),visualId:item.visualId,toHit:item.toHit,attackIntervalMs:item.attackIntervalMs,originalKindId:item.originalKindId,originalBaseToHit:item.originalBaseToHit,
     originalBaseToDamage:item.originalBaseToDamage,originalBaseDefense:item.originalBaseDefense,originalArtifact:item.originalArtifact,
     ...(item.type===ItemType.Consumable?{}:{equipmentKnown:item.equipmentKnown,cursed:item.cursed,equipmentSensed:item.equipmentSensed,originalMagicBaseValue:item.originalMagicBaseValue,equipmentProperties:item.equipmentProperties})
 });
@@ -54,6 +56,7 @@ function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowled
     if(raw.type===ItemType.Armor&&!EQUIPPABLE_ARMOR_SLOTS.includes(raw.equipmentSlot as typeof EQUIPPABLE_ARMOR_SLOTS[number]))throw new Error("Unsupported armour slot.");
     if(raw.type===ItemType.Consumable&&raw.effect!==undefined&&(typeof raw.effect!=="number"||typeof ConsumableEffect[raw.effect]!=="string"))throw new Error("Unsupported consumable effect.");
     for(const field of ["baseValue","defense","strength","toHit","attackIntervalMs","originalKindId","originalBaseToHit","originalBaseToDamage","originalBaseDefense"] as const)if(raw[field]!==undefined)checkInt(raw[field],-1000,1000000,field);
+    if(raw.additionalDamage!==undefined)checkInt(raw.additionalDamage,-1000,1000,"additional damage");
     if(raw.visualId!==undefined&&typeof raw.visualId!=="string")throw new Error("Invalid visual ID.");
     if(raw.originalArtifact!==undefined&&typeof raw.originalArtifact!=="boolean")throw new Error("Invalid artifact flag.");
     for(const field of ["equipmentKnown","cursed","equipmentSensed"] as const)if(raw[field]!==undefined&&typeof raw[field]!=="boolean")throw new Error(`Invalid ${field}.`);

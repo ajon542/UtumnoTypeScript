@@ -1,6 +1,6 @@
 import { EQUIPMENT_DEFENSE_FLAGS, equipmentAdjustedStat, type EquipmentFlag, type EquipmentStat } from "../items/EquipmentProperties";
 import type { CombatObserver } from "../systems/CombatTelemetry";
-import { EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
+import { EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot, isRingSlot } from "../items/EquipmentSlot";
 import { Entity } from "./Entity";
 import { Item, ItemType } from "../items/Item";
 import {
@@ -625,11 +625,16 @@ export class Player extends Entity {
         } else if (item.type === ItemType.Armor) {
             const slot = item.equipmentSlot;
             if (!slot || !EQUIPPABLE_ARMOR_SLOTS.includes(slot as ArmorSlot)) return false;
-            const armorSlot = slot as ArmorSlot;
+            // Rings are interchangeable. Fill left then right; when full,
+            // require the player to explicitly remove the ring they want to replace.
+            const armorSlot = isRingSlot(slot) ? (!this.equippedArmorSlots[EquipmentSlot.RingLeft] ? EquipmentSlot.RingLeft :
+                !this.equippedArmorSlots[EquipmentSlot.RingRight] ? EquipmentSlot.RingRight : undefined) : slot as ArmorSlot;
+            if (!armorSlot) return false;
             const previous = this.equippedArmorSlots[armorSlot];
             if (previous?.cursed) return false;
             this.inventory.splice(index, 1);
             if (previous) this.inventory.unshift(previous);
+            item.equipmentSlot = armorSlot;
             this.equippedArmorSlots[armorSlot] = item;
         } else return false;
         if (item.cursed) item.equipmentSensed = true;
@@ -674,6 +679,7 @@ export class Player extends Entity {
         } else if (item.type === ItemType.Armor) {
             const slot = item.equipmentSlot;
             if (!slot || !EQUIPPABLE_ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
+            if (isRingSlot(slot)) { this.equipItem(item); return; }
             const current = this.equippedArmorSlots[slot as ArmorSlot];
             if (!current || armorScore(item) > armorScore(current)) this.equipItem(item);
         }
@@ -681,10 +687,10 @@ export class Player extends Entity {
 
     /** Original mode returns the character's Strength to-damage modifier.
      * Weapon dice and the weapon's to-damage bonus are added separately.
-     * No non-weapon to-damage items are represented in the current item model.
+     * Non-weapon jewellery damage bonuses are added here, after weapon multipliers.
      */
     public get attackPower(): number {
-        return warriorStrengthDamageBonus(this.strengthIndex);
+        return warriorStrengthDamageBonus(this.strengthIndex) + Object.values(this.equippedArmorSlots).reduce((n,i)=>n+(i?.additionalDamage??0),0);
     }
 
     public get defensePower(): number {

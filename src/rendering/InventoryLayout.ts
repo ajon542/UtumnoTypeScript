@@ -3,7 +3,7 @@
 export const INVENTORY_LAYOUT = {
     equipment: {top: 82, bottom: 417},
     footer: {top: 428, bottom: 510},
-    portrait: {x: 106, y: 131, width: 162, height: 188, heroCenterY: 223, heroMaxHeight: 164},
+    portrait: {x: 106, y: 131, width: 162, height: 188, heroCenterY: 192, heroMaxHeight: 116},
     shield: {x: 110, y: 330, width: 64, height: 66, labelY: 399},
     cloak: {x: 198, y: 330, width: 64, height: 66, labelY: 399},
     footerName: {y: 436, size: 18},
