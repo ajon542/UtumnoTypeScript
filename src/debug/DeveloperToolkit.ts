@@ -1,3 +1,5 @@
+import { TEST_STATUS_EFFECTS, type StatusTestingControls } from "./StatusTesting";
+
 /** Development-only DOM overlay. Never constructed in production builds. */
 export class DeveloperToolkit {
     private readonly root: HTMLDivElement;
@@ -12,6 +14,10 @@ export class DeveloperToolkit {
     private readonly itemPicker: HTMLSelectElement;
     private readonly itemPreview: HTMLDivElement;
     private readonly itemNotice: HTMLDivElement;
+    private readonly statusPreview: HTMLDivElement;
+    private readonly tabButtons: HTMLButtonElement[] = [];
+    private readonly tabPanels: HTMLElement[] = [];
+    private selectedTab = 0;
     public isOpen = false;
 
     constructor(private readonly getGold: () => number, private readonly addGold: (amount: number) => void,
@@ -30,7 +36,8 @@ export class DeveloperToolkit {
         private readonly resetItemKnowledge: () => void,
         private readonly getLevelSeed: () => number | null = () => null,
         private readonly loadSeededLevel: (depth: number, seed?: number) => void = () => undefined,
-        private readonly getPlayerPosition: () => {x: number; y: number} | null = () => null) {
+        private readonly getPlayerPosition: () => {x: number; y: number} | null = () => null,
+        private readonly statusTesting?: StatusTestingControls) {
         this.root = document.createElement("div");
         this.root.id = "utumno-dev-toolkit";
         this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
@@ -59,21 +66,45 @@ export class DeveloperToolkit {
             button.classList.add("dev-click-feedback");
         }, true);
         const panel = document.createElement("div");
-        panel.style.cssText = "width:min(520px,90vw);max-height:85vh;overflow-y:auto;background:#18202b;border:2px solid #9d7948;padding:22px;box-shadow:0 12px 45px #000;border-radius:8px";
+        panel.style.cssText = "width:min(620px,90vw);box-sizing:border-box;max-height:85vh;overflow-y:auto;background:#18202b;border:2px solid #9d7948;padding:22px;box-shadow:0 12px 45px #000;border-radius:8px";
         const title = document.createElement("h2");
         title.textContent = "UTUMNO  /  DEVELOPER TOOLKIT";
         title.style.cssText = "font-size:18px;color:#f2c879;margin:0 0 6px";
         panel.append(title);
         const subtitle = document.createElement("p");
-        subtitle.textContent = "v0.1  â€¢  Player / Gold     [F9 to close]";
+        subtitle.textContent = "Development tools  /  F9 or Esc to close";
         subtitle.style.cssText = "font-size:12px;color:#9da8b8;margin:0 0 20px";
         panel.append(subtitle);
         this.goldLabel = document.createElement("span");
         this.goldLabel.style.cssText = "display:block;margin-bottom:15px";
-        panel.append(this.goldLabel);
+
         this.depthLabel = document.createElement("span");
         this.depthLabel.style.cssText = "display:block;margin-bottom:10px";
         panel.append(this.depthLabel);
+        const tabs = document.createElement("div");
+        tabs.setAttribute("role", "tablist");
+        tabs.setAttribute("aria-label", "Developer toolkit sections");
+        tabs.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px";
+        panel.append(tabs);
+        for (const [index, label] of ["Dungeon", "Player", "Items", "Status Effects"].entries()) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.id = `dev-tab-${index}`;
+            button.textContent = label;
+            button.setAttribute("role", "tab");
+            button.setAttribute("aria-controls", `dev-panel-${index}`);
+            button.addEventListener("click", () => this.selectTab(index));
+            const section = document.createElement("section");
+            section.id = `dev-panel-${index}`;
+            section.setAttribute("role", "tabpanel");
+            section.setAttribute("aria-labelledby", button.id);
+            this.tabButtons.push(button);
+            this.tabPanels.push(section);
+            tabs.append(button);
+            panel.append(section);
+        }
+        const [dungeonTab, playerTab, itemsTab, statusTab] = this.tabPanels;
+        playerTab.append(this.goldLabel);
         const depthButtons = document.createElement("div");
         depthButtons.style.cssText = "display:flex;gap:8px;margin-bottom:16px";
         const makeDepthButton = (label: string, change: number): HTMLButtonElement => {
@@ -87,7 +118,7 @@ export class DeveloperToolkit {
         };
         this.upButton = makeDepthButton("Go Up One Level", -1);
         makeDepthButton("Go Down One Level", 1);
-        panel.append(depthButtons);
+        dungeonTab.append(depthButtons);
         const seedSection = document.createElement("section");
         seedSection.style.cssText = "border:1px solid #59606b;border-radius:4px;padding:10px;margin-bottom:16px";
         this.seedLabel = document.createElement("span");
@@ -96,7 +127,9 @@ export class DeveloperToolkit {
         this.positionLabel = document.createElement("span");
         this.positionLabel.style.cssText = "display:block;margin-bottom:8px";
         this.positionLabel.setAttribute("data-testid", "player-position");
-        seedSection.append(this.seedLabel, this.positionLabel);
+        // Keep coordinates and seed visible regardless of the selected tab.
+        panel.insertBefore(this.seedLabel, tabs);
+        panel.insertBefore(this.positionLabel, tabs);
         const seedForm = document.createElement("form");
         seedForm.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px";
         this.seedDepthInput = document.createElement("input");
@@ -156,7 +189,7 @@ export class DeveloperToolkit {
             this.refresh();
         });
         seedSection.append(this.reloadSeedButton, this.seedNotice);
-        panel.append(seedSection);
+        dungeonTab.append(seedSection);
         const buttons = document.createElement("div");
         buttons.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px";
         const makeButton = (label: string, action: () => void) => {
@@ -172,7 +205,7 @@ export class DeveloperToolkit {
         makeButton("Reset to 100", () => this.setGold(100));
         makeButton("Restore full HP", () => this.restoreHealth());
         makeButton("Restock All Shops", () => this.restockShops());
-        panel.append(buttons);
+        playerTab.append(buttons);
         const levelForm = document.createElement("form");
         levelForm.style.cssText = "display:flex;gap:8px;margin:10px 0";
         const levelInput = document.createElement("input");
@@ -190,7 +223,7 @@ export class DeveloperToolkit {
                 this.setPlayerLevel(level); this.refresh(); levelInput.value = "";
             }
         });
-        panel.append(levelForm);
+        playerTab.append(levelForm);
         const roomRow = document.createElement("label");
         roomRow.style.cssText = "display:flex;gap:10px;align-items:center;margin:12px 0 18px;cursor:pointer";
         const roomToggle = document.createElement("input");
@@ -198,7 +231,7 @@ export class DeveloperToolkit {
         roomToggle.checked = this.getRoomLabelsEnabled();
         roomToggle.addEventListener("change", () => this.setRoomLabelsEnabled(roomToggle.checked));
         roomRow.append(roomToggle, document.createTextNode("Show room type labels (close F9 to inspect)"));
-        panel.append(roomRow);
+        dungeonTab.append(roomRow);
         const form = document.createElement("form");
         form.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
         const input = document.createElement("input");
@@ -222,7 +255,7 @@ export class DeveloperToolkit {
                 input.value = "";
             }
         });
-        panel.append(form);
+        playerTab.append(form);
         // Item testing is intentionally on the existing F9 menu: real items,
         // real per-character knowledge, no simulated consumable state.
         const itemSection = document.createElement("section");
@@ -276,7 +309,53 @@ export class DeveloperToolkit {
             this.itemNotice.textContent = "All consumable identities forgotten; appearances remain unchanged.";
         });
         itemSection.append(itemButtons, this.itemNotice);
-        panel.append(itemSection);
+        itemsTab.append(itemSection);
+        const statusHelp = document.createElement("p");
+        statusHelp.textContent = "Apply real gameplay conditions. Durations stack on repeated clicks. Timers are paused while F9 is open. Poison can kill; clear effects or restore HP before it is too late.";
+        statusHelp.style.cssText = "font-size:12px;color:#aab2c0;line-height:1.5;margin:0 0 12px";
+        statusTab.append(statusHelp);
+        const durationRow = document.createElement("label");
+        durationRow.textContent = "Duration (seconds): ";
+        durationRow.style.cssText = "display:flex;align-items:center;gap:8px;margin:0 0 12px";
+        const duration = document.createElement("input");
+        duration.type = "number";
+        duration.min = "1";
+        duration.max = "60";
+        duration.step = "1";
+        duration.value = "30";
+        duration.style.cssText = "width:80px;background:#0c131c;color:white;border:1px solid #8a754f;padding:9px;font:inherit";
+        durationRow.append(duration);
+        statusTab.append(durationRow);
+        const statusButtons = document.createElement("div");
+        statusButtons.style.cssText = "display:flex;flex-wrap:wrap;gap:8px";
+        const statusNotice = document.createElement("div");
+        statusNotice.setAttribute("aria-live", "polite");
+        statusNotice.style.cssText = "color:#c4e6ae;font-size:12px;margin-top:10px";
+        const statusButton = (label: string, action: () => void): void => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = label;
+            button.style.cssText = "background:#334052;color:#fff0ce;border:1px solid #8a754f;padding:9px 12px;cursor:pointer;border-radius:4px;font:inherit";
+            button.disabled = !this.statusTesting;
+            button.addEventListener("click", () => { action(); this.refresh(); });
+            statusButtons.append(button);
+        };
+        for (const effect of TEST_STATUS_EFFECTS) {
+            statusButton(`Apply ${effect.label}`, () => {
+                const seconds = Number(duration.value);
+                statusNotice.textContent = this.statusTesting?.apply(effect.id, seconds) ?? "Status testing unavailable.";
+            });
+        }
+        statusButton("Clear all status effects", () => {
+            this.statusTesting?.clear();
+            statusNotice.textContent = "Cleared active conditions (HP and drained attributes unchanged).";
+        });
+        statusButton("Restore full HP", () => { this.restoreHealth(); statusNotice.textContent = "Restored HP."; });
+        this.statusPreview = document.createElement("div");
+        this.statusPreview.style.cssText = "background:#0c131c;border:1px solid #576170;border-radius:4px;margin:12px 0;padding:10px;line-height:1.5";
+        this.statusPreview.setAttribute("aria-live", "polite");
+        statusTab.append(statusButtons, this.statusPreview, statusNotice);
+        this.selectTab(this.selectedTab);
         const note = document.createElement("p");
         note.textContent = "Development build only. More tools will be added as needed.";
         note.style.cssText = "color:#9da8b8;font-size:11px;margin:20px 0 0";
@@ -284,13 +363,27 @@ export class DeveloperToolkit {
         this.root.append(panel);
         document.body.append(this.root);
     }
+    private selectTab(index: number): void {
+        this.selectedTab = index;
+        this.tabButtons.forEach((button, i) => {
+            const active = i === index;
+            button.setAttribute("aria-selected", String(active));
+            button.tabIndex = active ? 0 : -1;
+            button.style.cssText = `flex:1 1 auto;background:${active ? "#78562e" : "#334052"};color:#fff0ce;border:1px solid ${active ? "#f2c879" : "#8a754f"};padding:9px 10px;cursor:pointer;border-radius:4px;font:inherit`;
+            this.tabPanels[i].hidden = !active;
+        });
+    }
     public destroy(): void { this.root.remove(); }
     public toggle(): void {
         this.isOpen = !this.isOpen;
         this.root.style.display = this.isOpen ? "flex" : "none";
-        if (this.isOpen) this.refresh();
+        if (this.isOpen) {
+            this.refresh();
+            this.tabButtons[this.selectedTab].focus();
+        }
     }
     private refresh(): void {
+        this.statusPreview.textContent = this.statusTesting?.describe() ?? "Status testing unavailable.";
         this.goldLabel.textContent = `Current gold: ${this.getGold().toLocaleString()}`;
         this.depthLabel.textContent = `Current dungeon depth: ${this.getDepth()} | Character level: ${this.getPlayerLevel()}`;
         this.upButton.disabled = this.getDepth() <= 1;

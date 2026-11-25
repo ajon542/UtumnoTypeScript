@@ -77,6 +77,15 @@ export class Player extends Entity {
         this.paralysisRemainingMs += Math.max(0, turns) * 10 * ORIGINAL_ENERGY_STEP_MS;
     }
 
+    /** Clear active timed conditions and their pending damage ticks, without healing or restoring attributes. */
+    public clearTimedStatusEffects(): void {
+        this.poisonRemainingMs = this.paralysisRemainingMs = this.paralysisRecoveryMs = 0;
+        this.blindnessRemainingMs = this.confusionRemainingMs = this.fearRemainingMs = 0;
+        this.slowRemainingMs = this.hasteRemainingMs = 0;
+        this.fireOppositionRemainingMs = this.coldOppositionRemainingMs = 0;
+        this.cutSeverity = this.poisonTickMs = this.cutTickMs = 0;
+    }
+
     public get isBlind(): boolean { return this.blindnessRemainingMs > 0; }
     public get isConfused(): boolean { return this.confusionRemainingMs > 0; }
     public get isAfraid(): boolean { return this.fearRemainingMs > 0; }

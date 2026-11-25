@@ -73,7 +73,12 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         () => adapter.resetItemKnowledge(),
         () => adapter.getLevelSeed(),
         (depth, seed) => adapter.loadSeededLevel(depth, seed),
-        () => adapter.getPlayerPosition()
+        () => adapter.getPlayerPosition(),
+        {
+            apply: (effect, seconds) => adapter.applyTestStatus(effect, seconds),
+            clear: () => adapter.clearTestStatuses(),
+            describe: () => adapter.getStatusTestingState()
+        }
     );
     app.ticker.add(updateLabels);
     let wasRunning = false;
@@ -99,7 +104,16 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
                 target instanceof HTMLSelectElement ||
                 (target instanceof HTMLElement && target.isContentEditable);
 
-            if (!isEditable) {
+            const isButton = target instanceof HTMLButtonElement;
+            if (isButton && target.getAttribute("role") === "tab" && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+                const tabs = Array.from(target.parentElement?.querySelectorAll<HTMLButtonElement>('button[role="tab"]') ?? []);
+                const index = tabs.indexOf(target);
+                if (index >= 0) {
+                    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+                    tabs[next].click(); tabs[next].focus();
+                }
+                event.preventDefault();
+            } else if (!isEditable && event.key !== "Tab" && !(isButton && (event.key === "Enter" || event.key === " "))) {
                 event.preventDefault();
             }
 
@@ -108,7 +122,7 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
     };
     const onKeyUp = (event: KeyboardEvent): void => {
         if (!toolkit.isOpen) return;
-        event.preventDefault();
+        if (!(event.target instanceof HTMLButtonElement && event.key === " ")) event.preventDefault();
         event.stopImmediatePropagation();
     };
     const onBlur = (): void => { adapter.clearInput(); };
