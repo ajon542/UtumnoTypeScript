@@ -135,7 +135,7 @@ export class DungeonRenderer extends Container {
     /** Select visible architectural ruins on room edges, without blocking the centre. */
     private dungeonRuins(): Map<string, string> {
         const placements = new Map<string, string>();
-        if (this.level.depth === 0) return placements;
+        if (this.level.depth === 0 || this.level.terrainStyle === "courtyard") return placements;
         const floor = (x: number, y: number): boolean =>
             this.level.getTile(x, y)?.type === TileType.Floor;
         const wall = (x: number, y: number): boolean =>
@@ -243,6 +243,8 @@ export class DungeonRenderer extends Container {
 
         // Town-only welcoming shop lighting and signposted routes. Dungeon visuals stay untouched.
         const town = this.level.depth === 0;
+        const courtyard = this.level.terrainStyle === "courtyard";
+        const outdoor = town || courtyard;
         // The outdoor town is lit by the same warm lamps, with naturally darker
         // unlit earth; no changes to dungeon lighting or gameplay.
 
@@ -253,7 +255,7 @@ export class DungeonRenderer extends Container {
             { x: 30, y: 22, kind: "alchemy" },
         ] : [];
         const pathTiles = new Set<string>();
-        const townTerrain = town ? {
+        const townTerrain = outdoor ? {
             grass: Array.from({length: 64}, (_, i) => Assets.get(`assets/town/organic-${i}.png`)),
             dirt: Array.from({length: 12}, (_, i) => Assets.get(`assets/town/dirt-${i}.png`)),
             cobble: Array.from({length: 12}, (_, i) => Assets.get(`assets/town/cobble-${i}.png`)),
@@ -294,6 +296,14 @@ export class DungeonRenderer extends Container {
             }
         }
 
+        if (courtyard) {
+            // A broad cobbled oval, weathered edges and a grass perimeter. No
+            // buildings or props alter the collision grid or the combat arena.
+            const cx = (this.level.width - 1) / 2, cy = (this.level.height - 1) / 2;
+            for (let y = 1; y < this.level.height - 1; y++) for (let x = 1; x < this.level.width - 1; x++) {
+                if (((x-cx)/11)**2 + ((y-cy)/9)**2 <= 1) pathTiles.add(`${x},${y}`);
+            }
+        }
         const ruins = this.dungeonRuins();
         // Room membership is immutable for a generated floor. Build it once rather
         // than scanning every room for every rendered tile on every transition.
@@ -354,7 +364,7 @@ export class DungeonRenderer extends Container {
                 // Outside, the town uses living ground instead of dungeon flagstones.
                 // Keep the route readable: cobbles on paths, soft dirt shoulders,
                 // grass and earth elsewhere. All variants are deterministic.
-                const townGround = town && townTerrain && (
+                const townGround = outdoor && townTerrain && (
                     tile.type === TileType.Floor || tile.type === TileType.StairsUp || tile.type === TileType.StairsDown);
                 if (townGround) {
                     const h = (Math.imul(x + 71, 73856093) ^ Math.imul(y + 17, 19349663)) >>> 0;
@@ -409,7 +419,7 @@ export class DungeonRenderer extends Container {
                     const onWalkway = pathTiles.has(`${x},${y}`);
                     const byEntrance = shops.some(shop =>
                         Math.abs(x - shop.x) <= 2 && Math.abs(y - (shop.y + 1)) <= 2);
-                    const nearStairs = Math.abs(x - 20) <= 2 && Math.abs(y - 20) <= 2;
+                    const nearStairs = town && Math.abs(x - 20) <= 2 && Math.abs(y - 20) <= 2;
                     if (!byEntrance && !nearStairs) {
                         if (!onWalkway && seed % 5 === 1) {
                             const detail = new Sprite(Assets.get(`assets/town/illustrated-grass-${seed % 12}.png`));
@@ -443,7 +453,7 @@ export class DungeonRenderer extends Container {
                     const overlay = new Sprite(weather[group][part]);
                     overlay.width = TILE_SIZE;
                     overlay.height = TILE_SIZE;
-                    if (!town) container.addChild(overlay);
+                    if (!outdoor) container.addChild(overlay);
                 }
 
 
@@ -624,7 +634,7 @@ export class DungeonRenderer extends Container {
 
                 // The illustration is anchored to the floor tile so the existing
                 // tile visibility/fog fades apply without a new visibility system.
-                if (!town && tile.type === TileType.Floor) {
+                if (!outdoor && tile.type === TileType.Floor) {
                     const ruin = ruins.get(`${x},${y}`);
                     if (ruin) {
                         const prop = new Sprite(Assets.get(`assets/dungeon/${ruin}.png`));

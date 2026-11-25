@@ -1,0 +1,56 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {createRuntime,modules}=require('./survival/headless-runtime.cjs');
+const {ArenaSession,MonsterType,MONSTER_DEFINITIONS,TileType,GameAdapter}=modules;
+const r=createRuntime(1234,{dungeonSeed:12345,depth:1});
+const normal=r.game, adapter=new GameAdapter(normal);
+const player=normal.player, level=normal.level, registry=normal.monsterSpawner.uniqueRegistry, pressure=normal.originalPressure;
+const arena=new ArenaSession(normal,r.app);
+const log=console.log,info=console.info,debug=console.debug;
+const snapshot=()=>{const {frames,timeMs,...ob}=r.observe(true);return JSON.stringify({ob,map:r.snapshotLevel(),recall:player.recallRemainingMs,cooldown:normal.playerActionClock.waitMs,monsterClock:normal.originalMonsterUpdateTimer});};
+const countListeners=target=>Array.from(target.listeners.values()).reduce((a,b)=>a+b.length,0);
+const originalWindowCount=countListeners(r.window), originalCanvasCount=countListeners(r.app.canvas), originalStageCount=r.app.stage.children.length;
+try {
+    console.log=console.info=console.debug=()=>{};
+    player.recallRemainingMs=10000;
+    const saved=snapshot();
+    assert.throws(()=>arena.enter(0),/depth/);
+    r.run(()=>arena.enter(10));
+    const test=arena.currentGame;
+    assert(test!==normal&&test.isArena&&test.player!==player&&test.level!==level&&test.monsterSpawner.uniqueRegistry!==registry);
+    assert.equal(test.level.terrainStyle,'courtyard');assert.equal(test.depth,10);
+    assert.equal(test.level.tiles.flat().filter(t=>t.type===TileType.Floor).length,30*26);
+    assert(test.level.tiles.flat().every(t=>[TileType.Floor,TileType.Wall].includes(t.type)));
+    assert.equal(test.monsters.length,0);assert.equal(test.groundItemSystem.listItems().length,0);assert.equal(test.treasureChestSystem.listChests().length,0);assert.equal(test.originalPressure.traps.size,0);
+    r.tick(1200);assert.equal(test.monsters.length,0);assert.equal(test.originalPressure.traps.size,0);
+    assert.equal(snapshot(),saved);
+    log('PASS empty outdoor arena, no ambient pressure, original run frozen');
+    // Real inventory and movement still work only for the test character.
+    r.tap('i');assert(test.hud.isInventoryOpen);assert(!normal.hud.isInventoryOpen);r.tap('Escape');
+    const x=test.player.x; r.tap('d');r.tick(40);assert(test.player.x>x);assert.equal(snapshot(),saved);
+    const n=r.run(()=>arena.spawn(MonsterType.BabyRedDragon,2,4,false,false));
+    assert.equal(n,2);assert.equal(test.monsters.length,2);assert(test.monsters.every(m=>m.type===MonsterType.BabyRedDragon&&m.originalSleep===0&&m.health===110));
+    assert.equal(new Set(test.monsters.map(m=>`${m.x},${m.y}`)).size,2);
+    assert.equal(test.monsters.every(m=>m.x!==test.player.x||m.y!==test.player.y),true);
+    r.tick(300);assert(test.player.health<test.player.maxHealth||test.isGameOver);
+    assert.equal(snapshot(),saved);
+    log('PASS selected monsters, real keyboard and production combat, no normal input or damage');
+    r.run(()=>arena.reset());assert(!test.isGameOver);assert.equal(test.monsters.length,0);assert.equal(test.depth,10);
+    const unique=MonsterType.Mughash;
+    assert.equal(r.run(()=>arena.spawn(unique,1,4,false,false)),1);
+    assert.equal(r.run(()=>arena.spawn(unique,1,4,false,false)),0);
+    test.monsters[0].takeDamage(test.monsters[0].health);
+    assert(test.monsterSpawner.uniqueRegistry.isSlain(MONSTER_DEFINITIONS[unique].originalId));
+    assert(!registry.isSlain(MONSTER_DEFINITIONS[unique].originalId));
+    r.run(()=>arena.clear());assert.equal(test.monsters.length,0);assert.equal(r.run(()=>arena.spawn(unique,1,4,false,true))>1,true);
+    assert(test.monsters.some(m=>m.type!==unique));
+    log('PASS unique rules, reset, exact or grouped spawn, escorts and isolated death history');
+    r.run(()=>arena.reset());test.player.recallRemainingMs=1;r.tick(2);assert.equal(test.depth,10);assert.equal(test.level.terrainStyle,'courtyard');
+    test.player.health=0;r.tick(2);assert(test.isGameOver);assert(!normal.isGameOver);
+    arena.exit();assert.equal(arena.currentGame,normal);assert.equal(normal.player,player);assert.equal(normal.level,level);assert.equal(normal.originalPressure,pressure);assert.equal(snapshot(),saved);
+    assert.equal(countListeners(r.window),originalWindowCount);assert.equal(countListeners(r.app.canvas),originalCanvasCount);assert.equal(r.app.stage.children.length,originalStageCount);
+    for(let i=0;i<3;i++){r.run(()=>arena.enter(7));arena.exit();}
+    assert.equal(countListeners(r.window),originalWindowCount);assert.equal(countListeners(r.app.canvas),originalCanvasCount);assert.equal(r.app.stage.children.length,originalStageCount);
+    r.tick(2);assert(player.recallRemainingMs<10000);assert(!normal.isGameOver);
+    log('PASS arena death and recall isolation, exact object restoration, repeated listener cleanup and resumed normal clock');
+} finally {arena.exit();console.log=log;console.info=info;console.debug=debug;r.dispose();}

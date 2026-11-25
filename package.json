@@ -18,6 +18,7 @@
     "simulate:survival": "node scripts/simulate-survival.cjs",
     "validate:survival-runtime": "node scripts/survival/validate-runtime.cjs",
     "report:monsters": "node scripts/report-monster-capabilities.cjs",
+    "validate:arena": "node scripts/validate-arena.cjs",
     "validate:expanded-roster": "node scripts/validate-expanded-roster.cjs",
     "validate:monster-catalog": "node scripts/validate-monster-catalog.cjs",
     "validate:utility-spells": "node scripts/validate-original-utility-spells.cjs",

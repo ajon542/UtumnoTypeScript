@@ -204,7 +204,7 @@ export class HudRenderer extends Container {
         this.shopWindow.addChild(this.shopBackdrop, this.shopPanel);
         this.shopScreenWidth = window.innerWidth;
         this.shopScreenHeight = window.innerHeight;
-        window.addEventListener("resize", () => this.resizeShop(window.innerWidth, window.innerHeight));
+        window.addEventListener("resize", this.onWindowResize);
         this.stairPromptText = new Text({
             text: "",
             style: { fill: 0xffdd88, fontSize: 18 }
@@ -246,6 +246,9 @@ export class HudRenderer extends Container {
     public setStairPrompt(message: string): void {
         this.stairPromptText.text = message;
     }
+
+    private readonly onWindowResize = (): void => this.resizeShop(window.innerWidth, window.innerHeight);
+    public detachWindowListeners(): void { window.removeEventListener("resize", this.onWindowResize); }
 
     public setDepth(depth: number): void {
         this.characterDepth = depth;

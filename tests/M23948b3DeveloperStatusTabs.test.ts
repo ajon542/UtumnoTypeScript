@@ -110,9 +110,9 @@ test("tabs preserve the last selection and status controls use the real adapter"
         const find = (text: string) => body.all().find(node => node.textContent === text)!;
         const panels = body.all().filter(node => node.attributes.role === "tabpanel");
         toolkit.toggle();
-        expect(panels.map(panel => panel.hidden)).toEqual([false, true, true, true]);
+        expect(panels.map(panel => panel.hidden)).toEqual([false, true, true, true, true]);
         find("Status Effects").click();
-        expect(panels.map(panel => panel.hidden)).toEqual([true, true, true, false]);
+        expect(panels.map(panel => panel.hidden)).toEqual([true, true, true, false, true]);
         find("Apply Poison").click();
         expect(player.poisonRemainingMs).toBe(30000);
         expect(find("Poison: 30s")).toBeDefined();
@@ -124,7 +124,7 @@ test("tabs preserve the last selection and status controls use the real adapter"
         expect(player.poisonRemainingMs).toBe(0);
         expect(find("No active status effects.")).toBeDefined();
         find("Items").click();
-        expect(panels.map(panel => panel.hidden)).toEqual([true, true, false, true]);
+        expect(panels.map(panel => panel.hidden)).toEqual([true, true, false, true, true]);
         toolkit.destroy();
     } finally {
         if (oldDocument) Object.defineProperty(globalThis, "document", oldDocument);

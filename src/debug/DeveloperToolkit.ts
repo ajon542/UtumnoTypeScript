@@ -1,3 +1,4 @@
+import { buildArenaControls, type ArenaControls } from "./ArenaControls";
 import { TEST_STATUS_EFFECTS, type StatusTestingControls } from "./StatusTesting";
 
 /** Development-only DOM overlay. Never constructed in production builds. */
@@ -18,6 +19,7 @@ export class DeveloperToolkit {
     private readonly tabButtons: HTMLButtonElement[] = [];
     private readonly tabPanels: HTMLElement[] = [];
     private selectedTab = 0;
+    private readonly refreshArena: () => void;
     public isOpen = false;
 
     constructor(private readonly getGold: () => number, private readonly addGold: (amount: number) => void,
@@ -38,7 +40,8 @@ export class DeveloperToolkit {
         private readonly loadSeededLevel: (depth: number, seed?: number) => void = () => undefined,
         private readonly getPlayerPosition: () => {x: number; y: number} | null = () => null,
         private readonly statusTesting?: StatusTestingControls,
-        private readonly getMonsterCoverage: () => string = () => "") {
+        private readonly getMonsterCoverage: () => string = () => "",
+        private readonly arenaControls?: ArenaControls) {
         this.root = document.createElement("div");
         this.root.id = "utumno-dev-toolkit";
         this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
@@ -87,7 +90,7 @@ export class DeveloperToolkit {
         tabs.setAttribute("aria-label", "Developer toolkit sections");
         tabs.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px";
         panel.append(tabs);
-        for (const [index, label] of ["Dungeon", "Player", "Items", "Status Effects"].entries()) {
+        for (const [index, label] of ["Dungeon", "Player", "Items", "Status Effects", "Arena"].entries()) {
             const button = document.createElement("button");
             button.type = "button";
             button.id = `dev-tab-${index}`;
@@ -104,7 +107,7 @@ export class DeveloperToolkit {
             tabs.append(button);
             panel.append(section);
         }
-        const [dungeonTab, playerTab, itemsTab, statusTab] = this.tabPanels;
+        const [dungeonTab, playerTab, itemsTab, statusTab, arenaTab] = this.tabPanels;
         playerTab.append(this.goldLabel);
         const depthButtons = document.createElement("div");
         depthButtons.style.cssText = "display:flex;gap:8px;margin-bottom:16px";
@@ -356,6 +359,7 @@ export class DeveloperToolkit {
         this.statusPreview.style.cssText = "background:#0c131c;border:1px solid #576170;border-radius:4px;margin:12px 0;padding:10px;line-height:1.5";
         this.statusPreview.setAttribute("aria-live", "polite");
         statusTab.append(statusButtons, this.statusPreview, statusNotice);
+        this.refreshArena = buildArenaControls(arenaTab, this.arenaControls, () => this.refresh());
         this.selectTab(this.selectedTab);
         const note = document.createElement("p");
         note.textContent = "Development build only. More tools will be added as needed.";
@@ -384,6 +388,8 @@ export class DeveloperToolkit {
         }
     }
     private refresh(): void {
+        this.refreshArena();
+        if (this.arenaControls) this.tabPanels[0].inert = this.arenaControls.active();
         this.statusPreview.textContent = this.statusTesting?.describe() ?? "Status testing unavailable.";
         this.goldLabel.textContent = `Current gold: ${this.getGold().toLocaleString()}`;
         this.depthLabel.textContent = `Current dungeon depth: ${this.getDepth()} | Character level: ${this.getPlayerLevel()}${this.getMonsterCoverage() ? ` | ${this.getMonsterCoverage()}` : ""}`;

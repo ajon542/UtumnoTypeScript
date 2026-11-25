@@ -65,6 +65,8 @@ export function movementFacingForKey(key: string): MovementFacing | undefined {
 export class InputSystem {
     private readonly heldMovementKeys = new Set<string>();
     private pendingMovementKey: string | null = null;
+    private readonly cleanup: (() => void)[] = [];
+    public dispose(): void { this.clear(); for (const remove of this.cleanup.splice(0)) remove(); }
     public mouseDestination: { x: number; y: number } | null = null;
     public hasCombatTarget: () => boolean = () => false;
     constructor(
@@ -74,9 +76,11 @@ export class InputSystem {
         canMove: () => boolean,
         onKeyDown: (event: KeyboardEvent) => void,
         onWorldClick?: (x: number, y: number) => boolean,
-        onMovementIntent?: (direction: MovementVector) => boolean | void
+        onMovementIntent?: (direction: MovementVector) => boolean | void,
+        isEnabled: () => boolean = () => true
     ) {
-        window.addEventListener("keydown", (event: KeyboardEvent) => {
+        const onDown = (event: KeyboardEvent): void => {
+            if (!isEnabled()) return;
             const key = movementKey(event);
             if (canMove() && this.isMovementKey(key)) {
                 event.preventDefault();
@@ -95,18 +99,19 @@ export class InputSystem {
                 return;
             }
             onKeyDown(event);
-        });
-        window.addEventListener("keyup", (event: KeyboardEvent) => {
+        };
+        const onUp = (event: KeyboardEvent): void => {
+            if (!isEnabled()) return;
             const key = movementKey(event);
             if (!this.heldMovementKeys.delete(key)) return;
             {
                 const vector = movementVectorForHeldKeys(this.heldMovementKeys);
                 if (vector && onMovementIntent?.(vector)) this.pendingMovementKey = null;
             }
-        });
-        window.addEventListener("blur", () => this.clearHeldKeys());
-        app.canvas.addEventListener("pointerdown", (event: PointerEvent) => {
-            if (event.button !== 0 || !canMove()) return;
+        };
+        const onBlur = (): void => { if (isEnabled()) this.clearHeldKeys(); };
+        const onPointer = (event: PointerEvent): void => {
+            if (!isEnabled() || event.button !== 0 || !canMove()) return;
             const rect = app.canvas.getBoundingClientRect();
             const screenX = (event.clientX - rect.left) * app.screen.width / rect.width;
             const screenY = (event.clientY - rect.top) * app.screen.height / rect.height;
@@ -122,7 +127,15 @@ export class InputSystem {
             if (!tile?.isWalkable || tile.visibility === VisibilityState.Unexplored) return;
             this.mouseDestination = { x, y };
             this.clearHeldKeys();
-        });
+        };
+        window.addEventListener("keydown", onDown);
+        window.addEventListener("keyup", onUp);
+        window.addEventListener("blur", onBlur);
+        app.canvas.addEventListener("pointerdown", onPointer);
+        this.cleanup.push(() => window.removeEventListener("keydown", onDown),
+            () => window.removeEventListener("keyup", onUp),
+            () => window.removeEventListener("blur", onBlur),
+            () => app.canvas.removeEventListener("pointerdown", onPointer));
     }
     public update(deltaMs: number, canMove: boolean, onMoveKey: (key: string) => void, onMouseMove: () => void): void {
         // Game owns the movement/melee/stairs action clock.

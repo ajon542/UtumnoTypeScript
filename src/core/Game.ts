@@ -1,4 +1,6 @@
-import { Application, Container, Graphics, Text } from "pixi.js";
+import { Application, Container, Graphics, Text, type Ticker } from "pixi.js";
+import { generateArena } from "../dungeon/ArenaGenerator";
+import { MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { TILE_SIZE } from "./GameConfig";
 import { TownGenerator } from "../dungeon/TownGenerator";
 import { ShopSystem } from "../systems/ShopSystem";
@@ -99,9 +101,18 @@ export class Game {
     private readonly playerHealthBarDurationMs = 5000;
     private trapAlertRemainingMs = 0;
     private trapAlertText = "";
+    private suspended = false;
+    private disposed = false;
+    private readonly onTick = (ticker: Ticker): void => {
+        if (this.suspended || this.disposed) return;
+        this.updateRealtime(ticker.deltaMS);
+        this.hud.updateLootNotification(ticker.deltaMS);
+    };
     constructor(
-        private readonly app: Application
+        private readonly app: Application,
+        private readonly arenaDepth?: number
     ) {
+        if (arenaDepth !== undefined) this.depth = arenaDepth;
         this.app.stage.addChild(this.world);
         this.app.stage.addChild(this.hud);
         this.monsterStatusText.position.set(16, 226);
@@ -126,15 +137,80 @@ export class Game {
             // Redirect the in-progress step to another tile adjoining its
             // original square. Never change the sprite direction unless the
             // actual movement vector changes as well.
-            ([dx, dy]) => this.redirectPlayerStep(dx, dy)
+            ([dx, dy]) => this.redirectPlayerStep(dx, dy),
+            () => !this.suspended && !this.disposed
         );
         this.input.hasCombatTarget = () => this.combatTarget !== null;
         this.loadLevel(this.depth);
         this.hud.resizeLootNotification(this.app.screen.width);
-        this.app.ticker.add((ticker) => {
-            this.updateRealtime(ticker.deltaMS);
-            this.hud.updateLootNotification(ticker.deltaMS);
-        });
+        this.app.ticker.add(this.onTick);
+    }
+
+    /** A second instance can run on the same application while this one is parked.
+     * Do not reload the parked level: its world, objects and clocks remain intact. */
+    public setRuntimeSuspended(suspended: boolean): void {
+        this.suspended = suspended;
+        this.world.visible = this.hud.visible = this.monsterStatusText.visible = !suspended;
+    }
+
+    public dispose(): void {
+        if (this.disposed) return;
+        this.disposed = true;
+        this.app.ticker.remove(this.onTick);
+        this.input.dispose();
+        this.hud.detachWindowListeners();
+        this.groundItemSystem.clear();
+        this.treasureChestSystem.clear();
+        this.monsterRenderers.clear();
+        this.world.removeChild(this.dungeonRenderer);
+        this.dungeonRenderer.destroy({ children: true });
+        this.app.stage.removeChild(this.world, this.hud, this.monsterStatusText);
+        this.world.destroy({ children: true });
+        this.hud.destroy({ children: true });
+        this.monsterStatusText.destroy();
+    }
+
+    public get isArena(): boolean { return this.arenaDepth !== undefined; }
+
+    public spawnArenaMonsters(type: MonsterType, quantity: number, distance: number, sleeping: boolean, companions = false): number {
+        if (!this.isArena || this.isGameOver) throw new Error("Enter or reset the arena first.");
+        if (!MONSTER_DEFINITIONS[type] || !Number.isInteger(quantity) || quantity < 1 || quantity > 20 ||
+            !Number.isInteger(distance) || distance < 1 || distance > 12) throw new Error("Invalid monster, quantity (1–20) or distance (1–12).");
+        const occupied = (x: number, y: number): boolean =>
+            (this.activePlayerStep?.originX === x && this.activePlayerStep?.originY === y) || this.monsters.some(m => !m.isDead && m.x === x && m.y === y) ||
+            !!this.monsterRenderers.getMonsterLeaving(x,y) ||
+            !!this.originalPressure?.traps.get(`${x},${y}`) || this.groundItemSystem.listPositions().some(p => p.x===x && p.y===y);
+        const spots = this.level.tiles.flat().filter(t => t.type === TileType.Floor &&
+            originalMonsterDistance(t.x,t.y,this.player.x,this.player.y) === distance && !occupied(t.x,t.y))
+            .sort((a,b) => b.x-a.x || Math.abs(a.y-this.player.y)-Math.abs(b.y-this.player.y) || a.y-b.y);
+        const added: Monster[] = [];
+        let leaders = 0;
+        for (const spot of spots) {
+            if (leaders >= quantity || !this.monsterSpawner.uniqueRegistry.canSpawn(type)) break;
+            if (occupied(spot.x, spot.y)) continue;
+            const group = this.monsterSpawner.spawnSelectedArenaGroup(this.level, spot.x, spot.y, type,
+                this.player.x,this.player.y,this.monsters,sleeping,companions,occupied);
+            if (group.length) leaders++;
+            this.monsters.push(...group); added.push(...group);
+        }
+        this.monsterRenderers.add(added,this.level,this.player);
+        this.updateMonsterVisibility();
+        console.log(`[UTUMNO][ARENA][SPAWN] ${MONSTER_DEFINITIONS[type].name} | Count ${added.length} | Distance ${distance} | Sleeping ${sleeping} | Companions ${companions}`);
+        return added.length;
+    }
+
+    public clearArenaMonsters(): void {
+        if (!this.isArena) throw new Error("Enter the arena first.");
+        this.monsterRenderers.clear();
+        this.monsters.splice(0);
+        this.monsterSpawner.uniqueRegistry.reset();
+        this.combatTarget = null;
+        this.updateMonsterVisibility();
+    }
+
+    public resetArena(): void {
+        if (!this.isArena) throw new Error("Enter the arena first.");
+        this.restart();
     }
 
     private updateRealtime(deltaMs: number): void {
@@ -200,7 +276,7 @@ export class Game {
         while (this.originalMonsterUpdateTimer >= ORIGINAL_ENERGY_STEP_MS && !this.isGameOver) {
             this.originalMonsterUpdateTimer -= ORIGINAL_ENERGY_STEP_MS;
             this.updateMonsters();
-            if (this.originalPressure && !this.isGameOver) {
+            if (this.originalPressure && !this.isGameOver && !this.isArena) {
                 const added = this.originalPressure.worldStep();
                 if (added.length) {
                     this.monsterRenderers.add(added, this.level, this.player);
@@ -216,6 +292,7 @@ export class Game {
         enteringFrom: "up" | "down" = "up",
         seed?: number
     ): void {
+        if (this.isArena) depth = this.arenaDepth!;
         if (depth > this.deepestDepthReached) {
             this.deepestDepthReached = depth;
             if (depth % 3 === 0) {
@@ -259,10 +336,14 @@ export class Game {
         if (this.portalRenderer) this.portalRenderer.destroy({ children: true });
         this.world.removeChildren();
         this.portalRenderer = null;
-        const levelRandom = new LevelRandomSession(depth === 0 ? null : seed ?? randomLevelSeed(), depth);
+        const levelRandom = new LevelRandomSession(depth === 0 || this.isArena ? null : seed ?? randomLevelSeed(), depth);
         this.levelSeed = levelRandom.seed;
         const existingPlayer = this.player ?? createStartingPlayer(0, 0);
-        const generated = levelRandom.run(() => this.levelGeneration.generate(depth, enteringFrom, existingPlayer));
+        const generated = this.isArena ? (() => {
+            const level = generateArena(depth);
+            existingPlayer.x = level.rooms[0].centerX; existingPlayer.y = level.rooms[0].centerY;
+            return {level, player: existingPlayer};
+        })() : levelRandom.run(() => this.levelGeneration.generate(depth, enteringFrom, existingPlayer));
         recordStage("generation");
         this.level = generated.level;
         this.player = generated.player;
@@ -272,7 +353,7 @@ export class Game {
         console.log(
             `[UTUMNO][BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
         );
-        this.monsters = depth === 0
+        this.monsters = depth === 0 || this.isArena
             ? []
             : levelRandom.run(() => this.monsterSpawner.spawn(this.level, this.player.x, this.player.y,
                 { ignoreUniqueHistory: seed !== undefined }));
@@ -316,7 +397,10 @@ export class Game {
         }
         this.monsterRenderers.initialize(this.monsters, this.level, this.player);
         recordStage("monster-renderers");
-        this.originalPressure = levelRandom.run(() => {
+        this.originalPressure = this.isArena
+            ? new OriginalDungeonPressure(this.level, this.monsterSpawner, this.monsters, this.player,
+                () => Math.random(), () => [...this.treasureChestSystem.listPositions(), ...this.groundItemSystem.listPositions()])
+            : levelRandom.run(() => {
             this.treasureChestSystem.spawn(this.level, this.player, this.monsters);
             this.groundItemSystem.populateFloor(this.level, this.player, this.monsters);
             return createOriginalPressure(this.level, {
@@ -769,6 +853,7 @@ export class Game {
      * the prototype Town Portal, it creates no return portal. */
     private advanceWordOfRecall(deltaMs: number): boolean {
         if (!this.player.advanceRecall(deltaMs)) return false;
+        if (this.isArena) { this.hud.showItemNotice("Recall cannot leave the test arena."); return false; }
         const goingUp = this.depth > 0;
         this.returnPortalDepth = null;
         this.depth = goingUp ? 0 : Math.max(1, this.deepestDepthReached);
@@ -779,6 +864,7 @@ export class Game {
     }
 
     private teleportToTown(): boolean {
+        if (this.isArena) return false;
         if (this.depth === 0) {
             return false;
         }
@@ -869,7 +955,7 @@ export class Game {
                 this.refreshTrapMarkers();
                 if (effect.damage) this.playerHealthBarTimeMs = this.playerHealthBarDurationMs;
                 if (this.player.isDead) { this.gameOver(); return; }
-                if (effect.descend) {
+                if (effect.descend && !this.isArena) {
                     this.depth++;
                     this.loadLevel(this.depth, "up");
                     return;
@@ -1092,8 +1178,8 @@ export class Game {
 
     private restart(): void {
         this.isGameOver = false;
-        this.depth = 1;
-        this.deepestDepthReached = 1;
+        this.depth = this.arenaDepth ?? 1;
+        this.deepestDepthReached = this.depth;
         this.shopSystem.restockAll();
         this.itemIdentification = new ItemIdentification(Math.random);
         this.pendingIdentificationScroll = null;
@@ -1105,6 +1191,7 @@ export class Game {
         this.returnPortalDepth = null;
         this.originalMonsterUpdateTimer = 0;
         this.playerActionClock.reset();
+        if (this.isArena) this.playerCombatSystem.resetCooldown();
         this.monsterSpawner.uniqueRegistry.reset();
         this.hud.hideInventory();
         this.hud.hideLootNotification();
@@ -1148,6 +1235,7 @@ export class Game {
     }
 
     private debugChangeDepth(change: number): void {
+        if (this.isArena) return;
         const newDepth = this.depth + change;
         if (newDepth < 1) {
             return;
@@ -1157,6 +1245,7 @@ export class Game {
     }
 
     private debugLoadSeededLevel(depth: number, seed?: number): void {
+        if (this.isArena) return;
         if (!Number.isSafeInteger(depth) || depth < 1) throw new Error(`Invalid dungeon depth: ${depth}`);
         if (seed !== undefined && !isValidLevelSeed(seed)) throw new Error(`Invalid level seed: ${seed}`);
         this.returnPortalDepth = null;

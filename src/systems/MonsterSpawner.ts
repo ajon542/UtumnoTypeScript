@@ -51,6 +51,29 @@ export class MonsterSpawner {
             return monsters;
     }
 
+    /** Explicitly selected leader, using the same group/escort algorithm as generation. */
+    public spawnSelectedArenaGroup(level: DungeonLevel, x: number, y: number, type: MonsterType,
+        px: number, py: number, existing: readonly Monster[], sleeping: boolean, companions: boolean,
+        blocked: (x:number,y:number)=>boolean): Monster[] {
+        if (!this.uniqueRegistry.canSpawn(type)) return [];
+        const leader = new Monster(x,y,type,level.depth);
+        this.uniqueRegistry.track(leader);
+        if (sleeping) leader.initializeOriginalSleep();
+        const result = [leader];
+        if (companions) {
+            const empty = (x:number,y:number): boolean => level.getTile(x,y)?.type === TileType.Floor &&
+                (x !== px || y !== py) && !blocked(x,y) &&
+                ![...existing,...result].some(m => !m.isDead && m.x===x && m.y===y);
+            this.addCompanions(level,leader,Math.random,empty,(x,y,t) => {
+                if (!empty(x,y)) return null;
+                const member = new Monster(x,y,t,level.depth);
+                if (sleeping) member.initializeOriginalSleep();
+                result.push(member); return member;
+            });
+        }
+        return result;
+    }
+
     /** Source alloc_monster(MAX_SIGHT+5,FALSE,depth), one allocation attempt
      * with source FRIENDS groups, no forced sleep. Checks player and occupied
      * spaces; never moves existing monsters. */

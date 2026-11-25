@@ -3,12 +3,18 @@ import type { Game } from "../core/Game";
 import { RoomType } from "../dungeon/Room";
 import { TILE_SIZE } from "../core/GameConfig";
 import { DeveloperToolkit } from "./DeveloperToolkit";
+import { ArenaSession } from "./ArenaSession";
 import { GameAdapter } from "./GameAdapter";
 import { getOriginalMonsterCoverage } from "../data/OriginalMonsterCapabilities";
 
 /** Development-only overlay. The game never imports or owns this module. */
 export function attachDeveloperToolkit(game: Game, app: Application): () => void {
-    const adapter = new GameAdapter(game);
+    const arena = new ArenaSession(game, app);
+    let adapter = new GameAdapter(game);
+    const banner = document.createElement("div");
+    banner.textContent = "COMBAT ARENA  ·  TEST CHARACTER  ·  F9 to exit";
+    banner.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:8999;pointer-events:none;padding:7px 14px;background:#17241ded;color:#e3d39b;border:1px solid #ad9563;border-radius:4px;font:600 12px monospace;display:none";
+    document.body.append(banner);
     const coverage = getOriginalMonsterCoverage();
     const overlay = document.createElement("div");
     overlay.id = "utumno-debug-room-labels";
@@ -42,7 +48,7 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         const sx = rect.width / app.screen.width;
         const sy = rect.height / app.screen.height;
         level.rooms.forEach((room, i) => {
-            const point = (game as unknown as { world: import("pixi.js").Container }).world.toGlobal({
+            const point = (arena.currentGame as unknown as { world: import("pixi.js").Container }).world.toGlobal({
                 x: (room.centerX + 0.5) * TILE_SIZE,
                 y: (room.centerY + 0.5) * TILE_SIZE
             });
@@ -81,7 +87,14 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
             clear: () => adapter.clearTestStatuses(),
             describe: () => adapter.getStatusTestingState()
         },
-        () => `${coverage.activeCount}/${coverage.dungeonCount} races active; native depth ${coverage.maxActiveNativeDepth}${adapter.getDepth() > coverage.maxActiveNativeDepth ? " (beyond reviewed depth)" : ""}`
+        () => arena.active ? "ARENA — isolated test character" : `${coverage.activeCount}/${coverage.dungeonCount} races active; native depth ${coverage.maxActiveNativeDepth}${adapter.getDepth() > coverage.maxActiveNativeDepth ? " (beyond reviewed depth)" : ""}`,
+        {
+            active: () => arena.active,
+            enter: depth => { arena.enter(depth); adapter = new GameAdapter(arena.currentGame); banner.style.display = "block"; },
+            exit: () => { arena.exit(); adapter = new GameAdapter(game); banner.style.display = "none"; },
+            reset: () => arena.reset(), clear: () => arena.clear(),
+            spawn: (type, quantity, distance, sleeping, companions) => arena.spawn(type, quantity, distance, sleeping, companions)
+        }
     );
     app.ticker.add(updateLabels);
     let wasRunning = false;
@@ -138,6 +151,8 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         window.removeEventListener("blur", onBlur, true);
         if (toolkit.isOpen && wasRunning) app.ticker.start();
         app.ticker.remove(updateLabels);
+        arena.exit();
+        banner.remove();
         overlay.remove();
         toolkit.destroy();
     };

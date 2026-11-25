@@ -12,6 +12,8 @@ export class PlayerCombatSystem {
 
     constructor(private readonly groundItems: GroundItemSystem) {}
 
+    public resetCooldown(): void { this.attackCooldown = 0; }
+
     public update(deltaMs: number): void {
         this.attackCooldown = Math.max(0, this.attackCooldown - deltaMs);
     }

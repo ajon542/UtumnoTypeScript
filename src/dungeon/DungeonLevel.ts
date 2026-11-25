@@ -8,7 +8,8 @@ export class DungeonLevel {
     constructor(
         public readonly width: number,
         public readonly height: number,
-        public readonly depth: number
+        public readonly depth: number,
+        public readonly terrainStyle: "standard" | "courtyard" = "standard"
     ) {
         this.tiles = this.createTiles();
     }

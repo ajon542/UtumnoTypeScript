@@ -26,7 +26,7 @@ class DisplayObject {
     set y(value) { this.position.y = value; }
     addChild(...items) { this.children.push(...items); return items[0]; }
     addChildAt(item, index) { this.children.splice(index, 0, item); return item; }
-    removeChild(item) { const index = this.children.indexOf(item); if (index >= 0) this.children.splice(index, 1); return item; }
+    removeChild(...items) { for (const item of items) { const index = this.children.indexOf(item); if (index >= 0) this.children.splice(index, 1); } return items[0]; }
     removeChildAt(index) { return this.children.splice(index, 1)[0]; }
     removeChildren() { return this.children.splice(0); }
     destroy() { this.removeChildren(); }
@@ -55,6 +55,7 @@ class EventTargetStub {
         const list = this.listeners.get(name) ?? [];
         list.push(callback); this.listeners.set(name, list);
     }
+    removeEventListener(name, callback) { this.listeners.set(name, (this.listeners.get(name) ?? []).filter(item => item !== callback)); }
     dispatch(name, event) {
         for (const listener of this.listeners.get(name) ?? []) listener(event);
     }
@@ -79,7 +80,7 @@ function loadGameModules() {
         return { Game: src('core/Game').Game, ...src('systems/SeededLevelGeneration'),
             ...src('dungeon/Tile'), ...src('systems/OriginalMonsterVisibility'),
             ...src('data/MonsterConfig'), ...src('data/OriginalConsumables'), ...src('items/Item'),
-            ...src('debug/GameAdapter'), ...src('debug/LevelExport'),
+            ...src('debug/GameAdapter'), ...src('debug/ArenaSession'), ...src('debug/LevelExport'),
             ...src('systems/OriginalWarriorMelee'), ...src('items/EquipmentSlot') };
     } finally {
         Module._load = original;
@@ -105,7 +106,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
     activeRuntime = true;
     const ticks = [];
     const app = { stage: new DisplayObject(), canvas: new EventTargetStub(),
-        screen: { width: 1024, height: 768 }, ticker: { add: callback => ticks.push(callback) } };
+        screen: { width: 1024, height: 768 }, ticker: { add: callback => ticks.push(callback), remove: callback => { const i=ticks.indexOf(callback); if(i>=0)ticks.splice(i,1); } } };
     let game;
     function dispose() {
         if (!activeRuntime || global.window !== window) return;
@@ -224,6 +225,6 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
         };
     }
     // Test-only access for parity checks; never pass game or snapshotLevel to a bot policy.
-    return { tap, tick, observe, useInventoryItem, snapshotLevel, dispose, game, run };
+    return { tap, tick, observe, useInventoryItem, snapshotLevel, dispose, game, run, app, window };
 }
 module.exports = { createRuntime, FRAME_MS, modules };
