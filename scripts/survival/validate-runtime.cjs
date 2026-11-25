@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { createRuntime, modules } = require('./headless-runtime.cjs');
+const { createCautiousPolicy } = require('./cautious-policy.cjs');
 // Fixtures may inspect internal state; the bot itself never receives it.
 function scenario() {
     const r = createRuntime(42);
@@ -83,6 +84,46 @@ function seededScenario(depth,dungeonSeed,gameplaySeed) {
         return snapshot;
     } finally { r.dispose(); }
 }
+// Controlled fixtures test decisions independently of the benchmark (where
+// consumables may remain unidentified throughout a short run).
+function cautiousScenario() {
+    const E=modules.ConsumableEffect;
+    const state={depth:1,seed:42,frames:0,x:3,y:3,hp:5,maxHp:20,
+        tiles:['#######','#.....#','#.....#','#.....#','#.....#','#.....#','#######'],
+        monsters:[],chests:[],loot:[],inventory:[],poisonMs:0};
+    const healing={index:0,known:true,effect:E.CureLight};
+    assert.deepEqual(createCautiousPolicy()({...state,inventory:[healing]}),{kind:'use',index:0,reason:'heal'});
+    assert.equal(createCautiousPolicy()({...state,inventory:[{index:0,known:false,name:'Pink Potion'}]}).reason,'recover');
+    assert.equal(createCautiousPolicy()({...state,poisonMs:1000,inventory:[{index:0,known:true,effect:E.NeutralizePoison}]}).reason,'treat poison');
+    assert.equal(createCautiousPolicy()({...state,afraid:true,inventory:[{index:0,known:true,effect:E.Boldness}]}).reason,'treat fear');
+    const threat={x:4,y:3,hp:20};
+    assert.equal(createCautiousPolicy()({...state,monsters:[threat],inventory:[{index:0,known:true,effect:E.PhaseDoor}]}).reason,'emergency escape');
+    assert.equal(createCautiousPolicy()({...state,monsters:[threat],blind:true,inventory:[{index:0,known:true,effect:E.PhaseDoor}]}).reason,'retreat');
+    assert.equal(createCautiousPolicy()({...state,monsters:[threat]}).reason,'retreat');
+    const policy=createCautiousPolicy();
+    assert.equal(policy(state).reason,'recover');
+    assert.notEqual(policy({...state,frames:480}).reason,'recover');
+    const r=createRuntime(42);
+    try {
+        const p=r.game.player;
+        const kind=modules.ORIGINAL_CONSUMABLE_KINDS.find(k=>k.name==='Potion of Cure Light Wounds');
+        const potion=modules.createOriginalConsumable(kind);
+        p.addItem(potion);
+        r.game.itemIdentification.identify(potion);
+        // Force a second page in this fixture, without changing actual menu code.
+        for(const k of modules.ORIGINAL_CONSUMABLE_KINDS.filter(k=>k!==kind).slice(0,10))p.addItem(modules.createOriginalConsumable(k));
+        p.health=5;
+        const before=r.observe();
+        const action=createCautiousPolicy()(before);
+        assert.equal(action.kind,'use');
+        assert(action.index>=9,'Fixture must exercise inventory pagination');
+        r.useInventoryItem(action.index);
+        assert(r.observe().hp>before.hp);
+        assert(!p.inventory.includes(potion));
+        assert(!r.observe().inventoryOpen);
+        assert(!r.observe().ready,'Real potion use spends action energy');
+    } finally {r.dispose();}
+}
 const log=console.log, info=console.info, debug=console.debug;
 let result;
 try {
@@ -100,6 +141,7 @@ try {
     seededScenario(1,4294967295,42);
     assert.throws(()=>createRuntime(42,{dungeonSeed:-1}),/uint32/);
     assert.throws(()=>createRuntime(42,{depth:0}),/Depth/);
+    cautiousScenario();
     result={depth:first.depth, frames:first.frames, hp:first.hp, gold:first.gold, weapon:first.weapon};
 } finally { console.log=log; console.info=info; console.debug=debug; }
 console.log('PASS real Game constructor, starting equipment and gold');
@@ -109,4 +151,5 @@ console.log('PASS diagonal keyboard movement and actual movement tween');
 console.log('PASS deterministic replay of the complete scenario');
 console.log('PASS fixed dungeon seeds and depths match full JSON export, independent of gameplay seed');
 console.log('PASS boundary dungeon seeds and invalid scenario rejection');
+console.log('PASS cautious policy, unknown item masking and real paginated healing action');
 console.log(JSON.stringify(result));

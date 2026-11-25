@@ -153,7 +153,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
             x: p.x, y: p.y, hp: p.health, maxHp: p.maxHealth, level: p.level, xp: p.experience, gold: p.gold,
             dead: game.isGameOver, ready: game.playerActionClock.isReady && !game.activePlayerStep,
             inventoryOpen: game.hud.isInventoryOpen, shopOpen: game.shopSystem.isOpen,
-            afraid: p.isAfraid, paralyzed: p.isParalyzed, poisonMs: p.poisonRemainingMs,
+            blind: p.isBlind, afraid: p.isAfraid, paralyzed: p.isParalyzed, poisonMs: p.poisonRemainingMs,
             weapon: p.equippedWeapon?.name ?? null, armour: p.equippedArmor?.name ?? null,
             inventory, tiles: tileRows,
             monsters: game.monsters.filter(m => !m.isDead && modules.originalMonsterRendered(m, level.getTile(m.x, m.y)?.visibility, p))
@@ -161,6 +161,17 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
             loot: game.groundItemSystem.listItems().filter(i => i.isDetected || level.getTile(i.x,i.y)?.visibility === modules.VisibilityState.Visible).map(i => ({x:i.x,y:i.y})),
             chests: game.treasureChestSystem.listChests().filter(i => i.detected || level.getTile(i.x,i.y)?.visibility === modules.VisibilityState.Visible).map(i => ({x:i.x,y:i.y}))
         };
+    }
+    // Execute the same numbered inventory shortcut as a human, including
+    // pagination. Do not bypass the action clock or consumable system.
+    function useInventoryItem(index) {
+        if (!Number.isInteger(index) || index < 0 || index >= game.player.inventory.length) throw new Error('Invalid inventory index');
+        if (game.hud.isInventoryOpen || game.shopSystem.isOpen) throw new Error('Unexpected open menu');
+        tap('i');
+        if (!game.hud.isInventoryOpen) return;
+        for(let page=0;page<Math.floor(index/9);page++) tap(']');
+        tap(String(index%9+1));
+        if(game.hud.isInventoryOpen) tap('Escape');
     }
     // Full initial snapshot for benchmark verification only, not an observation.
     // Use the existing export format to check the actual runtime's generated
@@ -191,6 +202,6 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
         };
     }
     // Test-only access for parity checks; never pass game or snapshotLevel to a bot policy.
-    return { tap, tick, observe, snapshotLevel, dispose, game, run };
+    return { tap, tick, observe, useInventoryItem, snapshotLevel, dispose, game, run };
 }
 module.exports = { createRuntime, FRAME_MS, modules };
