@@ -61,7 +61,7 @@ console.log('PASS four quest bosses, original boss dice and duplicate-name sourc
 const coverage = getOriginalMonsterCoverage();
 assert.equal(coverage.activeCount, 60);
 assert.equal(coverage.maxActiveNativeDepth, 5);
-assert.equal(coverage.reviewCandidateCount, 46);
+assert.equal(coverage.reviewCandidateCount, 50);
 assert.equal(coverage.reports.filter(r => r.active && r.readyForActivationReview).length, 0);
 for (const report of coverage.reports) {
     assert.equal(report.active, live.includes(report.sourceId));

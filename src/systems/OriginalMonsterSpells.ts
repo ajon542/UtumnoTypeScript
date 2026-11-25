@@ -4,6 +4,7 @@ import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { VisibilitySystem } from "./VisibilitySystem";
 import { originalMonsterDistance } from "./OriginalMonsterAwareness";
+import { NEW_UTILITY_SPELLS, UtilitySpell, UtilitySpellWorld, castOriginalUtilitySpell } from "./OriginalUtilitySpells";
 import { NEW_PROJECTION_SPELLS, ProjectionSpell, originalProjectionSpell, resolveOriginalMonsterProjection } from "./OriginalProjection";
 
 /** Supported early AngbandPlus RF4/RF5/RF6 spells from melee2.cpp.
@@ -14,8 +15,9 @@ export const SUPPORTED_EARLY_SPELLS = [
     "ARROW_2", "MISSILE", "CAUSE_1", "SCARE", "BLIND", "CONF", "HEAL", "BLINK", "SHRIEK", "DRAIN_MANA"
 ] as const;
 type EarlySpell = typeof SUPPORTED_EARLY_SPELLS[number];
+const UTILITY_SET: ReadonlySet<string> = new Set(NEW_UTILITY_SPELLS);
 const PROJECTION_SET: ReadonlySet<string> = new Set(NEW_PROJECTION_SPELLS);
-const SPELL_SET: ReadonlySet<string> = new Set([...SUPPORTED_EARLY_SPELLS, ...NEW_PROJECTION_SPELLS]);
+const SPELL_SET: ReadonlySet<string> = new Set([...SUPPORTED_EARLY_SPELLS, ...NEW_PROJECTION_SPELLS, ...NEW_UTILITY_SPELLS]);
 /** Source consts.h: MAX_RANGE = 9. */
 export const ORIGINAL_SPELL_RANGE = 9;
 
@@ -56,7 +58,7 @@ export function blinkOriginalMonster(monster: Monster, player: Player, others: r
  */
 export function tryOriginalMonsterSpell(
     monster: Monster, player: Player, level: DungeonLevel, monsters: readonly Monster[],
-    random: Random = Math.random
+    random: Random = Math.random, world?: UtilitySpellWorld
 ): boolean {
     if (monster.isDead || player.isDead) return false;
     const race = MONSTER_DEFINITIONS[monster.type];
@@ -77,6 +79,11 @@ export function tryOriginalMonsterSpell(
             race.originalFlags?.includes("POWERFUL") ?? false, random);
         resolveOriginalMonsterProjection(level, monster, player, monsters, spec, random);
         console.log(`[UTUMNO][BALANCE][MONSTER][SPELL] ${race.name ?? MonsterType[monster.type]} | ${spell} | Depth ${levelNumber} | Player ${player.health}/${player.maxHealth}`);
+        return true;
+    }
+    if (UTILITY_SET.has(spell)) {
+        castOriginalUtilitySpell(spell as UtilitySpell, monster, player, level, monsters, random, world);
+        console.log(`[UTUMNO][BALANCE][MONSTER][SPELL] ${race.name} | ${spell} | Depth ${levelNumber} | Player ${player.health}/${player.maxHealth}`);
         return true;
     }
     switch (spell as EarlySpell) {

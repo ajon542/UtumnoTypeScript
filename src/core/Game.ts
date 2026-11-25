@@ -324,6 +324,27 @@ export class Game {
                 groundItems: this.groundItemSystem
             }, this.monsters, this.player);
         });
+        this.monsterSystem.setSpellWorld({
+            occupiedFloor: () => [...this.groundItemSystem.listPositions(), ...this.treasureChestSystem.listPositions(),
+                ...[...(this.originalPressure?.traps.values() ?? [])].filter(t => !t.removed)],
+            createTraps: () => this.originalPressure?.createAdjacentTraps() ?? 0,
+            playerTeleported: () => {
+                this.activePlayerStep = null;
+                this.input.mouseDestination = null;
+                this.combatTarget = null;
+                this.playerRenderer.updatePosition();
+                this.completePlayerMovement();
+                this.trapAlertText = "TELEPORTED";
+                this.trapAlertRemainingMs = 2600;
+            },
+            terrainDarkened: () => {
+                if (this.debugSystem.isMapRevealed) this.debugSystem.revealMap(this.level);
+                this.dungeonRenderer.updateVisibility();
+                this.updateMonsterVisibility();
+                this.trapAlertText = "DARKNESS";
+                this.trapAlertRemainingMs = 2600;
+            }
+        });
         if (this.levelSeed !== null) {
             console.log(`[UTUMNO][LEVEL][SEED] Depth ${depth} | Seed ${this.levelSeed}${seed === undefined ? "" : " (manual)"}`);
         }
@@ -718,18 +739,26 @@ export class Game {
     private lightNearbyTiles(): boolean {
         if (this.depth === 0) return false;
         let changed = false;
+        let relit = false;
         // Adapter: reveal explored terrain up to eight squares in line of sight.
-        // The current renderer has no original permanent-light flags.
+        // Also remove the local magical-darkness adapter in the illuminated area.
         for (let y = this.player.y - 8; y <= this.player.y + 8; y++) {
             for (let x = this.player.x - 8; x <= this.player.x + 8; x++) {
                 if ((x-this.player.x)**2 + (y-this.player.y)**2 > 64) continue;
                 const tile = this.level.getTile(x,y);
-                if (tile && tile.visibility === VisibilityState.Unexplored &&
-                    this.visibilitySystem.hasLineOfSight(this.player.x,this.player.y,x,y)) {
-                    tile.visibility = VisibilityState.Explored;
-                    changed = true;
+                if (tile && this.visibilitySystem.hasLineOfSight(this.player.x,this.player.y,x,y)) {
+                    if (tile.magicallyDarkened) { tile.magicallyDarkened = false; changed = true; relit = true; }
+                    if (tile.visibility === VisibilityState.Unexplored) {
+                        tile.visibility = VisibilityState.Explored;
+                        changed = true;
+                    }
                 }
             }
+        }
+        if (relit) {
+            this.visibilitySystem.update(this.player);
+            if (this.debugSystem.isMapRevealed) this.debugSystem.revealMap(this.level);
+            this.updateMonsterVisibility();
         }
         this.dungeonRenderer.updateVisibility();
         return changed;

@@ -34,6 +34,8 @@ export class VisibilitySystem {
                     continue;
                 }
 
+                if (tile.magicallyDarkened && (x-player.x)**2 + (y-player.y)**2 > 4) continue;
+
                 if (
                     !this.isWithinVisionRadius(
                         player.x,

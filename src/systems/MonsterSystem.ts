@@ -1,5 +1,6 @@
 import { originalMoveDirections, originalRandomDirection, originalMonsterWillRun } from "./OriginalMonsterMovement";
 import { applyOriginalMonsterBlows } from "./OriginalMonsterCombat";
+import { UtilitySpellWorld } from "./OriginalUtilitySpells";
 import { tryOriginalMonsterSpell, blinkOriginalMonster } from "./OriginalMonsterSpells";
 import { originalMonsterDistance, originalMonsterSensesPlayer } from "./OriginalMonsterAwareness";
 import { canWalkAt } from "./StairCollision";
@@ -16,6 +17,9 @@ export class MonsterSystem {
     private readonly pathfinding: PathfindingSystem;
     private readonly lineOfSight: VisibilitySystem;
     private playerInFlight: GridTransit | null = null;
+    private spellWorld?: UtilitySpellWorld;
+
+    public setSpellWorld(world: UtilitySpellWorld): void { this.spellWorld = world; }
 
     /** Game supplies the player's still-animated movement segment before
      * each monster action. Headless bot leaves this unset. */
@@ -56,7 +60,11 @@ export class MonsterSystem {
             {
                 // Source melee2.cpp: spells are attempted before random movement,
                 // approach and melee, using the same earned monster action.
-                if (tryOriginalMonsterSpell(monster, player, this.level, monsters)) continue;
+                const world = this.spellWorld;
+                if (tryOriginalMonsterSpell(monster, player, this.level, monsters, Math.random, world && {
+                    ...world, playerTransitOrigin: this.playerInFlight?.from,
+                    playerTeleported: () => { this.playerInFlight = null; world.playerTeleported(); }
+                })) continue;
                 const target = { x: player.x, y: player.y };
                 const randomMovement = monster.originalRandomMovement > 0 && Math.random() * 100 < monster.originalRandomMovement;
                 if (randomMovement) {

@@ -185,9 +185,10 @@ export class Player extends Entity {
     /** Source melee2.cpp RF5_SCARE, RF5_BLIND, RF5_CONF, RF5_CAUSE_1.
      * One save per spell (not per animation frame); original spell durations
      * use max(current, old+new), represented in 500ms world-tick units. */
-    public resistOriginalSpell(spell: "SCARE" | "BLIND" | "CONF" | "CAUSE_1"): boolean {
+    public resistOriginalSpell(spell: "SCARE" | "BLIND" | "CONF" | "CAUSE_1" | "SLOW"): boolean {
         const d = this.statusDefenses;
-        if ((spell === "SCARE" && this.resistsFear) ||
+        if ((spell === "SLOW" && d.freeAction) ||
+            (spell === "SCARE" && this.resistsFear) ||
             (spell === "BLIND" && d.blindnessResistance) ||
             (spell === "CONF" && d.confusionResistance)) return true;
         return this.statusRoll() * 100 < Math.max(0, Math.min(100, d.savingThrowPercent));
