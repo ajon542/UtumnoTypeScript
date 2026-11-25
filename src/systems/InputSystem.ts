@@ -77,7 +77,8 @@ export class InputSystem {
         onKeyDown: (event: KeyboardEvent) => void,
         onWorldClick?: (x: number, y: number) => boolean,
         onMovementIntent?: (direction: MovementVector) => boolean | void,
-        isEnabled: () => boolean = () => true
+        isEnabled: () => boolean = () => true,
+        onHudPointer?: (x: number, y: number) => boolean
     ) {
         const onDown = (event: KeyboardEvent): void => {
             if (!isEnabled()) return;
@@ -115,6 +116,7 @@ export class InputSystem {
             const rect = app.canvas.getBoundingClientRect();
             const screenX = (event.clientX - rect.left) * app.screen.width / rect.width;
             const screenY = (event.clientY - rect.top) * app.screen.height / rect.height;
+            if (onHudPointer?.(screenX, screenY)) return;
             const local = world.toLocal({ x: screenX, y: screenY });
             const x = Math.floor(local.x / TILE_SIZE);
             const y = Math.floor(local.y / TILE_SIZE);

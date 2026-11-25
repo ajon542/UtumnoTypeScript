@@ -92,7 +92,7 @@ const modules = loadGameModules();
 const FRAME_MS = 1000 / 60;
 let activeRuntime = false;
 
-function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
+function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = false } = {}) {
     if (!modules.isValidLevelSeed(seed)) throw new Error('Run seed must be a uint32');
     if (!Number.isSafeInteger(depth) || depth < 1 || depth > 1000) throw new Error('Depth must be an integer from 1 to 1000');
     if (dungeonSeed !== undefined && !modules.isValidLevelSeed(dungeonSeed)) throw new Error('Dungeon seed must be a uint32');
@@ -115,7 +115,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
         else global.window = previousWindow;
     }
     try {
-        game = run(() => new modules.Game(app));
+        game = run(() => new modules.Game(app, undefined, undefined, startInTown ? 0 : 1));
         // Use exactly the same entry point as F9, with the ordinary starting
         // character. Only initial scenario setup may select a dungeon seed.
         if (dungeonSeed !== undefined || depth !== 1) {

@@ -3,7 +3,7 @@ import { ARMOR_SLOTS, EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot, isJewell
 import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
-import { shopListings, equipmentComparison } from "../shops/ShopListings";
+import { shopListings, equipmentComparison, inventoryBaseComparison } from "../shops/ShopListings";
 import { shopSellOffer } from "../shops/ShopTradePricing";
 import { Player } from "../entities/Player";
 import { ItemIdentification } from "../systems/ItemIdentification";
@@ -94,6 +94,9 @@ export class HudRenderer extends Container {
     private readonly levelText: Text;
     private readonly experienceText: Text;
     private readonly inventoryText: Text;
+    private readonly inventoryButton = new Container();
+    private static readonly inventoryButtonWidth = 148;
+    private static readonly inventoryButtonHeight = 38;
     private readonly inventoryWindow = new Container();
     private readonly inventoryBackdrop = new Graphics();
     private selectedInventoryIndex = 0;
@@ -227,6 +230,19 @@ export class HudRenderer extends Container {
         this.lootNotificationText.anchor.set(1, 0);
         this.lootNotificationText.visible = false;
 
+        const inventoryButtonBackground = new Graphics().roundRect(0, 0, HudRenderer.inventoryButtonWidth, HudRenderer.inventoryButtonHeight, 5)
+            .fill(0x242b30).roundRect(0, 0, HudRenderer.inventoryButtonWidth, HudRenderer.inventoryButtonHeight, 5)
+            .stroke({color: 0xc6a579, width: 2});
+        const bag = new Graphics().roundRect(12, 12, 18, 17, 3).fill(0x9b7950)
+            .roundRect(16, 6, 10, 9, 3).stroke({color: 0xe0c392, width: 2})
+            .rect(15, 18, 12, 7).stroke({color: 0xe0c392, width: 1});
+        const inventoryButtonLabel = new Text({text: "Inventory [I]", style: {fontSize: 15, fill: 0xf1d4a0}});
+        inventoryButtonLabel.position.set(39, 10);
+        inventoryButtonLabel.eventMode = "none";
+        this.inventoryButton.addChild(inventoryButtonBackground, bag, inventoryButtonLabel);
+        this.inventoryButton.eventMode = "static";
+        this.inventoryButton.cursor = "pointer";
+        this.positionInventoryButton();
         this.addChild(
             this.depthText,
             this.healthText,
@@ -240,11 +256,28 @@ export class HudRenderer extends Container {
             this.gameOverText,
             this.restartText,
             this.inventoryText,
+            this.inventoryButton,
             this.inventoryWindow,
             this.shopWindow,
             this.stairPromptText,
             this.lootNotificationText
         );
+    }
+
+    private positionInventoryButton(): void {
+        this.inventoryButton?.position.set(16, Math.max(0, this.shopScreenHeight - HudRenderer.inventoryButtonHeight - 16));
+    }
+
+    /** Screen-space hit test used before InputSystem converts a click into a dungeon destination. */
+    public isInventoryButtonAt(x: number, y: number): boolean {
+        if (!this.visible || !this.inventoryButton?.visible || this.isInventoryOpen || this.isShopOpen || this.gameOverText.visible) return false;
+        const position = this.inventoryButton.position;
+        return x >= position.x && x < position.x + HudRenderer.inventoryButtonWidth
+            && y >= position.y && y < position.y + HudRenderer.inventoryButtonHeight;
+    }
+
+    private refreshInventoryButton(): void {
+        if (this.inventoryButton) this.inventoryButton.visible = !this.isInventoryOpen && !this.isShopOpen && !this.gameOverText.visible;
     }
 
     public setStairPrompt(message: string): void {
@@ -289,11 +322,13 @@ export class HudRenderer extends Container {
         this.restartText.position.set(screenWidth / 2, screenHeight / 2 + 30);
         this.gameOverText.visible = true;
         this.restartText.visible = true;
+        this.refreshInventoryButton();
     }
 
     public hideGameOver(): void {
         this.gameOverText.visible = false;
         this.restartText.visible = false;
+        this.refreshInventoryButton();
     }
 
     private lastInventoryItems: Item[] = [];
@@ -316,6 +351,7 @@ export class HudRenderer extends Container {
     public toggleInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = this.lastArmorSlots): void {
         if (this.isInventoryOpen) { this.hideInventory(); return; }
         this.inventoryWindow.visible = true;
+        this.refreshInventoryButton();
         this.inventoryPage = 0;
         this.selectedInventoryIndex = 0;
         this.selectedEquipment = null;
@@ -326,6 +362,7 @@ export class HudRenderer extends Container {
         this.identifyingTarget = false;
         this.inventoryWindow.visible = false;
         this.inventoryText.visible = false;
+        this.refreshInventoryButton();
         this.inventoryPage = 0;
         this.selectedEquipment = null;
         this.droppingItem = false;
@@ -483,6 +520,9 @@ export class HudRenderer extends Container {
                     const difference = Number(match[1]);
                     this.invText(`${difference > 0 ? "+" : ""}${difference} DMG`, x + 57, y + 59, 12,
                         difference > 0 ? 0x9de1a3 : difference < 0 ? 0xf18b83 : 0xcbb69b, true);
+                } else {
+                    const base = inventoryBaseComparison(item, equippedWeapon);
+                    if (base) this.invText(base, x + 57, y + 59, 12, 0xcbb69b, true);
                 }
             } else if (item.type === ItemType.Armor) {
                 const worn = EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
@@ -492,6 +532,9 @@ export class HudRenderer extends Container {
                     const difference = Number(match[1]);
                     this.invText(`${difference > 0 ? "+" : ""}${difference} DEF`, x + 57, y + 58, 12,
                         difference > 0 ? 0x9de1a3 : difference < 0 ? 0xf18b83 : 0xcbb69b, true);
+                } else {
+                    const base = inventoryBaseComparison(item, worn);
+                    if (base) this.invText(base, x + 57, y + 58, 12, 0xcbb69b, true);
                 }
             }
             if (item.quantity > 1) this.invText(`×${item.quantity}`, x + 99, y + 5, 11, 0xffd57b, true);
@@ -502,7 +545,11 @@ export class HudRenderer extends Container {
         const item = this.selectedEquipment === "weapon" ? equippedWeapon : this.selectedEquipment ? armorSlots[this.selectedEquipment as ArmorSlot] ?? (this.selectedEquipment === EquipmentSlot.Chest ? equippedArmor : undefined) : items[this.selectedInventoryIndex];
         if (item) {
             this.invText(this.displayItemName(item).slice(0, 37), 36, INVENTORY_LAYOUT.footerName.y, INVENTORY_LAYOUT.footerName.size, 0xffe2ad);
-            const detail = item.type !== ItemType.Consumable && !item.equipmentKnown ? "Unknown enchantments" : item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`
+            const detail = item.type !== ItemType.Consumable && !item.equipmentKnown
+                ? item.type === ItemType.Weapon && item.damage ? `Base damage: ${item.damage.count}d${item.damage.sides} | Magic unknown`
+                    : item.type === ItemType.Armor && !isJewellerySlot(item.equipmentSlot) ? `Base AC: ${item.originalBaseDefense} | Magic unknown`
+                    : "Unknown enchantments"
+                : item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`
                 : isJewellerySlot(item.equipmentSlot) ? `AC ${item.defense} | Hit ${item.toHit} | Damage ${item.additionalDamage}`
                 : item.type === ItemType.Armor ? `Defense: ${item.defense}`
                 : this.consumableDescription(item);
@@ -532,7 +579,7 @@ export class HudRenderer extends Container {
                     }
                 }
             }
-            if (item.type === ItemType.Weapon) {
+            if (item.type === ItemType.Weapon && item.equipmentKnown && !this.comparisonPlayer?.wornEquipment?.().some(i => !i.equipmentKnown)) {
                 // Attack frequency belongs in selected item details, never on item cards.
                 const strength = this.comparisonPlayer?.strengthIndex;
                 const dexterity = this.comparisonPlayer?.dexterityIndex;
@@ -643,6 +690,7 @@ export class HudRenderer extends Container {
     public resizeShop(screenWidth: number, screenHeight: number): void {
         this.shopScreenWidth = screenWidth;
         this.shopScreenHeight = screenHeight;
+        this.positionInventoryButton();
         if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
         if (this.shopWindow.visible && this.currentShop) {
             this.updateShop(this.currentShop, this.currentGold, this.currentItems, this.currentMode,
@@ -669,6 +717,7 @@ export class HudRenderer extends Container {
     public showShop(shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = {}): void {
         this.inventoryText.visible = false;
         this.shopWindow.visible = true;
+        this.refreshInventoryButton();
         this.shopPage = 0;
         this.shopNotice = "";
         this.selectedShopIndex = 0;
@@ -877,6 +926,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
     public hideShop(): void {
         this.shopWindow.visible = false;
         this.shopPage = 0;
+        this.refreshInventoryButton();
         this.shopNotice = "";
     }
 

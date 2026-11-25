@@ -87,7 +87,7 @@ export class Game {
     private originalPressure: OriginalDungeonPressure | null = null;
     private readonly trapMarkers = new Map<string, Graphics>();
     private activePlayerStep: PlayerMoveInProgress | null = null;
-    private depth = 1;
+    private depth = 0;
     private levelSeed: number | null = null;
     private deepestDepthReached = 1;
     private isGameOver = false;
@@ -119,8 +119,10 @@ export class Game {
     };
     constructor(
         private readonly app: Application,
-        private readonly arenaDepth?: number, arenaRandom?: () => number
+        private readonly arenaDepth?: number, arenaRandom?: () => number,
+        private readonly startingDepth = 0
     ) {
+        this.depth = arenaDepth ?? startingDepth;
         if (arenaDepth !== undefined) {
             this.depth = arenaDepth; this.arenaRandom = arenaRandom;
             this.arenaTelemetry = new CombatTelemetry();
@@ -152,7 +154,13 @@ export class Game {
             // original square. Never change the sprite direction unless the
             // actual movement vector changes as well.
             ([dx, dy]) => this.runArenaRandom(() => this.redirectPlayerStep(dx, dy)),
-            () => !this.suspended && !this.disposed
+            () => !this.suspended && !this.disposed,
+            (x, y) => {
+                if (!this.hud.isInventoryButtonAt(x, y)) return false;
+                this.input.clear();
+                this.runArenaRandom(() => this.handleKeyDown({ key: "i", repeat: false }));
+                return true;
+            }
         );
         this.input.hasCombatTarget = () => this.combatTarget !== null;
         this.loadLevel(this.depth);
@@ -706,7 +714,7 @@ export class Game {
         if (arrivedOrBlocked) this.input.mouseDestination = null;
     }
 
-    private handleKeyDown(event: KeyboardEvent): void {
+    private handleKeyDown(event: Pick<KeyboardEvent, "key" | "repeat">): void {
         if (!this.isGameOver && this.player.isParalyzed) return;
         if (this.isGameOver) {
             if (event.key === "Enter") {
@@ -723,7 +731,7 @@ export class Game {
             this.toggleDebugMap();
             return;
         }
-        if (event.key === "i") {
+        if (event.key.toLowerCase() === "i" && !event.repeat) {
             if (this.pendingIdentificationScroll) { this.cancelIdentification(); return; }
             this.hud.toggleInventory(
                 this.player.inventory,
@@ -1300,8 +1308,8 @@ export class Game {
 
     private restart(): void {
         this.isGameOver = false;
-        this.depth = this.arenaDepth ?? 1;
-        this.deepestDepthReached = this.depth;
+        this.depth = this.arenaDepth ?? this.startingDepth ?? 0;
+        this.deepestDepthReached = Math.max(1, this.depth);
         this.shopSystem.restockAll();
         this.itemIdentification = new ItemIdentification(Math.random);
         this.pendingIdentificationScroll = null;

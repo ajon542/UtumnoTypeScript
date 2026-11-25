@@ -1,6 +1,7 @@
 import { WeaponEvaluationContext } from "../systems/EquipmentEvaluation";
 import { expectedWeaponDamage, warriorStrengthDamageBonus } from "../systems/OriginalCombatRules";
 import { Item, ItemType } from "../items/Item";
+import { isJewellerySlot } from "../items/EquipmentSlot";
 
 export function sameShopListingItem(a: Item, b: Item): boolean {
     return listingKey(a) === listingKey(b);
@@ -66,4 +67,16 @@ export function equipmentComparison(item: Item, equipped?: Item, context?: Weapo
     }
     const difference = item.defense - (equipped?.defense ?? 0);
     return `vs equipped: ${difference >= 0 ? "+" : ""}${difference} defence`;
+}
+
+/** Inventory-only fallback: show intrinsic dice or base AC, never a rolled bonus.
+ * Full shop comparisons remain unavailable when either item's magic is unknown. */
+export function inventoryBaseComparison(item: Item, equipped?: Item): string | null {
+    if (item.type === ItemType.Consumable || isJewellerySlot(item.equipmentSlot) || item === equipped || (item.equipmentKnown && equipped?.equipmentKnown !== false)) return null;
+    const averageDice = (weapon?: Item): number => weapon?.damage
+        ? weapon.damage.count * (weapon.damage.sides + 1) / 2 : 1;
+    const difference = item.type === ItemType.Weapon
+        ? averageDice(item) - averageDice(equipped)
+        : item.originalBaseDefense - (equipped?.originalBaseDefense ?? 0);
+    return `Base ${difference >= 0 ? "+" : ""}${Number(difference.toFixed(2))} ${item.type === ItemType.Weapon ? "DMG" : "DEF"}`;
 }

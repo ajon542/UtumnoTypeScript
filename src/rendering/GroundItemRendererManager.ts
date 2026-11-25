@@ -20,7 +20,8 @@ export class GroundItemRendererManager {
 
     public add(groundItem: GroundItem): void {
         const renderer = new EntityRenderer(groundItem, 0xc49a55, "assets/sprites/loot-bag.png", TILE_SIZE, TILE_SIZE);
-        renderer.zIndex = groundItem.y;
+        // Ground loot is below actors on the same row, independent of insertion order.
+        renderer.zIndex = groundItem.y - 0.25;
         this.renderers.set(groundItem, renderer);
         this.world.addChild(renderer);
         renderer.visible = groundItem.isDetected || this.level?.getTile(groundItem.x, groundItem.y)?.visibility === VisibilityState.Visible;
