@@ -35,7 +35,7 @@ describe("M2.39.41d complete original depth-1–5 roster and special abilities",
     afterEach(() => jest.restoreAllMocks());
 
     test("all 60 native-depth races are live with unmodified source definitions", () => {
-        const active = Object.values(MONSTER_DEFINITIONS).filter(d => d.originalId !== undefined);
+        const active = Object.values(MONSTER_DEFINITIONS).filter(d => d.originalId !== undefined && (d.originalDepth ?? 0) <= 5);
         expect(active).toHaveLength(60);
         for (const id of newIds) {
             const definition = active.find(d => d.originalId === id)!;

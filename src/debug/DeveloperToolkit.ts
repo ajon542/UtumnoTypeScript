@@ -37,7 +37,8 @@ export class DeveloperToolkit {
         private readonly getLevelSeed: () => number | null = () => null,
         private readonly loadSeededLevel: (depth: number, seed?: number) => void = () => undefined,
         private readonly getPlayerPosition: () => {x: number; y: number} | null = () => null,
-        private readonly statusTesting?: StatusTestingControls) {
+        private readonly statusTesting?: StatusTestingControls,
+        private readonly getMonsterCoverage: () => string = () => "") {
         this.root = document.createElement("div");
         this.root.id = "utumno-dev-toolkit";
         this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
@@ -385,7 +386,7 @@ export class DeveloperToolkit {
     private refresh(): void {
         this.statusPreview.textContent = this.statusTesting?.describe() ?? "Status testing unavailable.";
         this.goldLabel.textContent = `Current gold: ${this.getGold().toLocaleString()}`;
-        this.depthLabel.textContent = `Current dungeon depth: ${this.getDepth()} | Character level: ${this.getPlayerLevel()}`;
+        this.depthLabel.textContent = `Current dungeon depth: ${this.getDepth()} | Character level: ${this.getPlayerLevel()}${this.getMonsterCoverage() ? ` | ${this.getMonsterCoverage()}` : ""}`;
         this.upButton.disabled = this.getDepth() <= 1;
         this.upButton.style.opacity = this.upButton.disabled ? "0.45" : "1";
         const seed = this.getLevelSeed();

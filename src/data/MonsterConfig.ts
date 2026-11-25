@@ -1,4 +1,5 @@
 import { ORIGINAL_EARLY_RACES } from "./OriginalEarlyMonsterCatalog";
+import { ORIGINAL_MONSTER_BY_ID } from "./OriginalMonsterCatalog";
 import { TILE_SIZE } from "../core/GameConfig";
 
 // Preserve numeric IDs and iteration order: recorded simulations depend on them.
@@ -9,7 +10,13 @@ export enum MonsterType {
     GiantWhiteRat,
     Jackal, SoldierAnt, FruitBat, MetallicGreenCentipede, NoviceWarrior, WhiteHarpy, LargeYellowSnake, CaveSpider, WildCat, MetallicBlueCentipede, BlackNaga, GiantWhiteAnt, YellowMold, MetallicRedCentipede, CaveLizard, LargeGreySnake, LargeKobold, SkeletonKobold, GreyIckyThing, NovicePriest, NoviceMage, NoviceRanger, NovicePaladin, NoviceMagePack,
     GreyMushroomPatch, BlubberingIckyThing, NoviceRogue, YellowMushroomPatch, WhiteJelly, Salamander, GreenOoze, SpottedMushroomPatch, YellowJelly, ScruffyLookingHobbit, RadiationEye, BlueJelly, GreenNaga, BlueOoze, GreenJelly, CopperheadSnake,
-    ShriekerMushroomPatch, Grip, Fang, Smeagol, Poltergeist, Bullroarer, DisenchanterEye
+    ShriekerMushroomPatch, Grip, Fang, Smeagol, Poltergeist, Bullroarer, DisenchanterEye,
+    // M2.39.49e: append, never renumber existing runtime IDs.
+    PurpleMushroomPatch, NovicePriestPack, NoviceWarriorPack, NoviceRoguePack, BrownMold, GiantBrownBat, NoviceArcher, Snaga, Rattlesnake,
+    CaveOrc, WoodSpider, Manes, BloodshotEye, PinkNaga, PinkJelly, GiantPinkFrog, GreenIckyThing, ZombifiedKobold, LostSoul, DarkElf, NightLizard, Mughash,
+    Wormtongue, Lagduf, NoviceRangerPack, GiantSalamander, GreenMold, SkeletonOrc, NovicePaladinPack, Lemure, HillOrc, Bandit,
+    BloodshotIckyThing, GiantGreyRat, BlackHarpy, OrcShaman, BabyBlueDragon, BabyWhiteDragon, BabyGreenDragon, BabyBlackDragon, BabyRedDragon, GiantPinkAnt, Brodda, KingCobra,
+    GiantSpider, DarkElvenMage, DarkElvenWarrior, ClearMushroomPatch, Grishnakh, GiantWhiteTick, HairyMold, DisenchanterMold, PseudoDragon, Tengu, Wolf, GiantFruitFly, Panther, Brigand,
 }
 
 export interface MonsterBlow { readonly method: string; readonly effect: string; readonly dice: readonly [number, number]; }
@@ -61,6 +68,32 @@ function createOriginalEarlyDefinition(sourceId: number): MonsterDefinition {
         originalAttackEffect: race.blows[0]?.effect,
         immobile: race.flags.includes("NEVER_MOVE"),
         spritePath: "assets/sprites/rat-down.png", spriteSize: TILE_SIZE, color: 0xcccccc,
+    };
+}
+
+/** Explicitly reviewed races from the complete catalogue. The caller lists
+ * each approved source ID; importing the catalogue never expands allocation. */
+function createReviewedDefinition(sourceId: number): MonsterDefinition {
+    const race = ORIGINAL_MONSTER_BY_ID.get(sourceId);
+    if (!race || race.nativeDepth < 6 || race.nativeDepth > 10) throw new Error(`Invalid reviewed race ${sourceId}`);
+    const blows = race.blows.map(blow => {
+        if (blow.effect === null) throw new Error(`Unsupported empty attack effect for ${sourceId}`);
+        return { method: blow.method, effect: blow.effect, dice: blow.dice };
+    });
+    // Temporary directional assets already preloaded in index.ts. Final art is separate.
+    const racialType = race.sourceTypes[0] ?? "";
+    const sprite = racialType === "HUMANOID_ORC" || racialType === "UNDEAD_SKELETON" ? "orc"
+        : /^(HUMAN_|HUMANOID_|DEMON_|UNDEAD_ZOMBIE)/.test(racialType) ? "goblin" : "rat";
+    return {
+        name: race.name, originalId: race.id, originalDepth: race.nativeDepth,
+        originalExperience: race.experience, originalSpeed: race.speed,
+        originalRarity: race.rarity, originalArmorClass: race.armorClass,
+        originalAwareness: race.awareness, originalSleep: race.sleep,
+        originalRandomMovement: race.randomMovement, originalBlows: blows,
+        originalFlags: race.flags, originalSpells: race.spells, originalSpellFrequency: race.spellFrequency,
+        originalHpDice: race.hpDice, originalDamageDice: blows.find(b => b.dice[0] > 0)?.dice ?? [0, 0],
+        originalAttackEffect: blows[0]?.effect, immobile: race.flags.includes("NEVER_MOVE"),
+        spritePath: `assets/sprites/${sprite}-down.png`, spriteSize: TILE_SIZE, color: 0xcccccc,
     };
 }
 
@@ -207,4 +240,67 @@ export const MONSTER_DEFINITIONS: Readonly<Record<MonsterType, Readonly<MonsterD
     [MonsterType.Poltergeist]: createOriginalEarlyDefinition(52),
     [MonsterType.Bullroarer]: createOriginalEarlyDefinition(73),
     [MonsterType.DisenchanterEye]: createOriginalEarlyDefinition(81),
+    // Reviewed native depth 6
+    [MonsterType.PurpleMushroomPatch]: createReviewedDefinition(84),
+    [MonsterType.NovicePriestPack]: createReviewedDefinition(85),
+    [MonsterType.NoviceWarriorPack]: createReviewedDefinition(86),
+    [MonsterType.NoviceRoguePack]: createReviewedDefinition(87),
+    [MonsterType.BrownMold]: createReviewedDefinition(88),
+    [MonsterType.GiantBrownBat]: createReviewedDefinition(89),
+    [MonsterType.NoviceArcher]: createReviewedDefinition(90),
+    [MonsterType.Snaga]: createReviewedDefinition(91),
+    [MonsterType.Rattlesnake]: createReviewedDefinition(92),
+    // Reviewed native depth 7
+    [MonsterType.CaveOrc]: createReviewedDefinition(93),
+    [MonsterType.WoodSpider]: createReviewedDefinition(94),
+    [MonsterType.Manes]: createReviewedDefinition(95),
+    [MonsterType.BloodshotEye]: createReviewedDefinition(96),
+    [MonsterType.PinkNaga]: createReviewedDefinition(97),
+    [MonsterType.PinkJelly]: createReviewedDefinition(98),
+    [MonsterType.GiantPinkFrog]: createReviewedDefinition(99),
+    [MonsterType.GreenIckyThing]: createReviewedDefinition(100),
+    [MonsterType.ZombifiedKobold]: createReviewedDefinition(101),
+    [MonsterType.LostSoul]: createReviewedDefinition(102),
+    [MonsterType.DarkElf]: createReviewedDefinition(103),
+    [MonsterType.NightLizard]: createReviewedDefinition(104),
+    [MonsterType.Mughash]: createReviewedDefinition(105),
+    // Reviewed native depth 8
+    [MonsterType.Wormtongue]: createReviewedDefinition(106),
+    [MonsterType.Lagduf]: createReviewedDefinition(107),
+    [MonsterType.NoviceRangerPack]: createReviewedDefinition(109),
+    [MonsterType.GiantSalamander]: createReviewedDefinition(110),
+    [MonsterType.GreenMold]: createReviewedDefinition(111),
+    [MonsterType.SkeletonOrc]: createReviewedDefinition(112),
+    [MonsterType.NovicePaladinPack]: createReviewedDefinition(113),
+    [MonsterType.Lemure]: createReviewedDefinition(114),
+    [MonsterType.HillOrc]: createReviewedDefinition(115),
+    [MonsterType.Bandit]: createReviewedDefinition(116),
+    // Reviewed native depth 9
+    [MonsterType.BloodshotIckyThing]: createReviewedDefinition(118),
+    [MonsterType.GiantGreyRat]: createReviewedDefinition(119),
+    [MonsterType.BlackHarpy]: createReviewedDefinition(120),
+    [MonsterType.OrcShaman]: createReviewedDefinition(121),
+    [MonsterType.BabyBlueDragon]: createReviewedDefinition(122),
+    [MonsterType.BabyWhiteDragon]: createReviewedDefinition(123),
+    [MonsterType.BabyGreenDragon]: createReviewedDefinition(124),
+    [MonsterType.BabyBlackDragon]: createReviewedDefinition(125),
+    [MonsterType.BabyRedDragon]: createReviewedDefinition(126),
+    [MonsterType.GiantPinkAnt]: createReviewedDefinition(127),
+    [MonsterType.Brodda]: createReviewedDefinition(128),
+    [MonsterType.KingCobra]: createReviewedDefinition(129),
+    // Reviewed native depth 10
+    [MonsterType.GiantSpider]: createReviewedDefinition(130),
+    [MonsterType.DarkElvenMage]: createReviewedDefinition(131),
+    [MonsterType.DarkElvenWarrior]: createReviewedDefinition(133),
+    [MonsterType.ClearMushroomPatch]: createReviewedDefinition(134),
+    [MonsterType.Grishnakh]: createReviewedDefinition(135),
+    [MonsterType.GiantWhiteTick]: createReviewedDefinition(136),
+    [MonsterType.HairyMold]: createReviewedDefinition(137),
+    [MonsterType.DisenchanterMold]: createReviewedDefinition(138),
+    [MonsterType.PseudoDragon]: createReviewedDefinition(139),
+    [MonsterType.Tengu]: createReviewedDefinition(140),
+    [MonsterType.Wolf]: createReviewedDefinition(141),
+    [MonsterType.GiantFruitFly]: createReviewedDefinition(142),
+    [MonsterType.Panther]: createReviewedDefinition(143),
+    [MonsterType.Brigand]: createReviewedDefinition(144),
 };

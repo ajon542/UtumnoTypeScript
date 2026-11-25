@@ -4,10 +4,12 @@ import { RoomType } from "../dungeon/Room";
 import { TILE_SIZE } from "../core/GameConfig";
 import { DeveloperToolkit } from "./DeveloperToolkit";
 import { GameAdapter } from "./GameAdapter";
+import { getOriginalMonsterCoverage } from "../data/OriginalMonsterCapabilities";
 
 /** Development-only overlay. The game never imports or owns this module. */
 export function attachDeveloperToolkit(game: Game, app: Application): () => void {
     const adapter = new GameAdapter(game);
+    const coverage = getOriginalMonsterCoverage();
     const overlay = document.createElement("div");
     overlay.id = "utumno-debug-room-labels";
     overlay.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:9000;overflow:hidden;display:none";
@@ -78,7 +80,8 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
             apply: (effect, seconds) => adapter.applyTestStatus(effect, seconds),
             clear: () => adapter.clearTestStatuses(),
             describe: () => adapter.getStatusTestingState()
-        }
+        },
+        () => `${coverage.activeCount}/${coverage.dungeonCount} races active; native depth ${coverage.maxActiveNativeDepth}${adapter.getDepth() > coverage.maxActiveNativeDepth ? " (beyond reviewed depth)" : ""}`
     );
     app.ticker.add(updateLabels);
     let wasRunning = false;

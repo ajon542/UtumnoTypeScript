@@ -26,7 +26,7 @@ describe("M2.39.41c original shallow melee effects, theft and mana drain", () =>
     afterEach(() => jest.restoreAllMocks());
 
     test("16 new races preserve the source definitions and retain source definitions across later utility monsters", () => {
-        const active = Object.values(MONSTER_DEFINITIONS).filter(def => def.originalId !== undefined);
+        const active = Object.values(MONSTER_DEFINITIONS).filter(def => def.originalId !== undefined && (def.originalDepth ?? 0) <= 5);
         expect(active).toHaveLength(60);
         const byId = new Map(active.map(def => [def.originalId!, def]));
         for (const id of NEW_RACES) {

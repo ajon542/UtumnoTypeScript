@@ -17,8 +17,8 @@ test("source dice always apply to monsters", () => {
     expect(mouse.attackDice).toEqual([1,2]);
 });
 
-test("all original roster monsters use existing rat placeholder art", () => {
+test("early original roster monsters use existing rat placeholder art", () => {
     for (const def of Object.values(MONSTER_DEFINITIONS)) {
-        if (def.originalId !== undefined) expect(def.spritePath).toBe("assets/sprites/rat-down.png");
+        if (def.originalId !== undefined && (def.originalDepth ?? 0) <= 5) expect(def.spritePath).toBe("assets/sprites/rat-down.png");
     }
 });

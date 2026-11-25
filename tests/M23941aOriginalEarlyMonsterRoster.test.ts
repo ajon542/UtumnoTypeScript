@@ -18,7 +18,7 @@ describe("M2.39.41a grounded native-depth 1–5 monster restoration", () => {
     });
 
     test("new live races preserve their original health, armour, depth, experience and multi-blows", () => {
-        const races = Object.values(MONSTER_DEFINITIONS).filter(def => def.originalId !== undefined);
+        const races = Object.values(MONSTER_DEFINITIONS).filter(def => def.originalId !== undefined && (def.originalDepth ?? 0) <= 5);
         expect(races).toHaveLength(60);
         for (const def of races) {
             const source = ORIGINAL_EARLY_RACES[def.originalId!];

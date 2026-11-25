@@ -45,9 +45,9 @@ for (const old of Object.values(ORIGINAL_EARLY_RACES)) {
     for (const key of Object.keys(old)) assert.deepEqual(race[key], old[key], `Early source ID ${old.id} ${key}`);
 }
 const live = Object.values(MONSTER_DEFINITIONS).map(def => def.originalId);
-assert.equal(live.length, 60);
-assert.deepEqual([...live].sort((a,b) => a-b), races.filter(r => r.nativeDepth > 0 && r.nativeDepth <= 5).map(r => r.id).sort((a,b) => a-b));
-console.log('PASS all 60 active races and early definitions preserved');
+assert.equal(live.length, 118);
+assert.deepEqual([...live].sort((a,b) => a-b), races.filter(r => r.nativeDepth > 0 && r.nativeDepth <= 10).map(r => r.id).sort((a,b) => a-b));
+console.log('PASS all 118 active races and early source definitions preserved');
 for (const [id, depth] of [[473,50],[528,80],[542,99],[543,100]]) {
     assert.equal(byId.get(id).nativeDepth, depth);
     assert(byId.get(id).flags.includes('QUESTOR'));
@@ -59,19 +59,19 @@ assert.deepEqual(byId.get(543).hpDice, [200,100]);
 assert(races.filter(r => r.name === 'novice warrior').length > 1);
 console.log('PASS four quest bosses, original boss dice and duplicate-name source IDs');
 const coverage = getOriginalMonsterCoverage();
-assert.equal(coverage.activeCount, 60);
-assert.equal(coverage.maxActiveNativeDepth, 5);
-assert.equal(coverage.reviewCandidateCount, 58);
+assert.equal(coverage.activeCount, 118);
+assert.equal(coverage.maxActiveNativeDepth, 10);
+assert.equal(coverage.reviewCandidateCount, 0);
 assert.equal(coverage.reports.filter(r => r.active && r.readyForActivationReview).length, 0);
 for (const report of coverage.reports) {
     assert.equal(report.active, live.includes(report.sourceId));
     assert(!report.fidelityGaps.some(c => c.status === 'unknown'), `Unclassified token for ${report.sourceId}`);
     if (report.readyForActivationReview) assert.equal(report.blockers.length, 0);
 }
-assert(getOriginalMonsterReport(90).readyForActivationReview);
+assert(getOriginalMonsterReport(90).active);
 assert.equal(getMonsterCapability('spell', 'ARROW_1').status, 'partial');
 const brodda = races.find(r => r.name === 'Brodda, the Easterling');
-assert(getOriginalMonsterReport(brodda.id).readyForActivationReview);
+assert(getOriginalMonsterReport(brodda.id).active);
 assert.equal(getMonsterCapability('flag', 'DROP_GOOD').status, 'partial');
 assert(!coverage.reports.some(r => r.nativeDepth > 0 && r.nativeDepth <= 10 && r.blockers.length));
 console.log('PASS explicit capability classifications, review gates and existing fidelity gaps');
@@ -80,13 +80,14 @@ for (const kind of ['spell', 'effect', 'method', 'flag']) {
     assert.equal(getMonsterCapability(kind, 'FUTURE_UNKNOWN').blocksActivation, true);
 }
 const candidate = byId.get(84);
-assert(assessOriginalMonsterRace(candidate).readyForActivationReview);
+assert(assessOriginalMonsterRace(candidate).active);
+assert.equal(assessOriginalMonsterRace(candidate).blockers.length, 0);
 for (const patch of [
     { spells: ['FUTURE_UNKNOWN'] }, { flags: [...candidate.flags, 'FUTURE_UNKNOWN'] },
     { blows: [{ method: 'FUTURE_UNKNOWN', effect: null, dice: [0,0] }] },
     { blows: [{ method: 'HIT', effect: 'FUTURE_UNKNOWN', dice: [1,1] }] },
-]) assert.equal(assessOriginalMonsterRace({ ...candidate, ...patch }).readyForActivationReview, false);
-assert(!assessOriginalMonsterRace(candidate, 5).readyForActivationReview);
+]) assert(assessOriginalMonsterRace({ ...candidate, ...patch }).blockers.length > 0);
+assert(assessOriginalMonsterRace(candidate, 5).blockers.includes("scope:depth"));
 assert(coverage.reports.filter(r => r.nativeDepth === 0).every(r => r.blockers.includes('scope:town')));
 assert.throws(() => getOriginalMonsterReport(-1));
 console.log('PASS fail-closed unknown tokens, town/depth boundaries and unknown source IDs');

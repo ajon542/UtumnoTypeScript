@@ -27,7 +27,7 @@ describe("M2.39.41b original shallow monster spells and timed statuses", () => {
 
     test("original caster spell lists/frequencies remain source-derived", () => {
         const ids = [35, 36, 67, 68, 74];
-        expect(Object.values(MONSTER_DEFINITIONS).filter(x => x.originalId !== undefined)).toHaveLength(60);
+        expect(Object.values(MONSTER_DEFINITIONS).filter(x => x.originalId !== undefined && (x.originalDepth ?? 0) <= 5)).toHaveLength(60);
         for (const id of ids) {
             const def = Object.values(MONSTER_DEFINITIONS).find(x => x.originalId === id);
             const source = ORIGINAL_EARLY_RACES[id];

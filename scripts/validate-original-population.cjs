@@ -37,15 +37,9 @@ const withRandom=(random,fn)=>{const saved=Math.random;Math.random=random;try{re
 }
 console.log('PASS reproduction chance, crowd and level cap, placement, awake offspring and finite retries');
 {
- // Fixture definitions use real catalogue source IDs, not production activation.
- const leaderType=1000,otherType=1001,uniqueType=1002;
- const base=MONSTER_DEFINITIONS[MonsterType.Kobold];
+ const leaderType=MonsterType.Mughash;
  const mughash=ORIGINAL_MONSTER_BY_ID.get(105);
- const add=(type,race)=>MONSTER_DEFINITIONS[type]={...base,originalId:race.id,originalDepth:race.nativeDepth,originalFlags:race.flags,originalHpDice:race.hpDice,originalRarity:race.rarity,originalSleep:race.sleep};
- add(leaderType,mughash);
- add(otherType,ORIGINAL_MONSTER_BY_ID.get(91)); // nonunique Snaga, different racial type
- add(uniqueType,mughash); // deliberately duplicated source ID in test fixture, never allocated
- try {
+ {
   const l=grid(),spawner=new MonsterSpawner(),leader=new Monster(20,20,leaderType,7),members=[leader],used=new Set(['20,20','19,19']);
   const empty=(x,y)=>l.getTile(x,y)?.type===TileType.Floor&&!used.has(`${x},${y}`);
   const place=(x,y,type)=>{if(!empty(x,y))return null;used.add(`${x},${y}`);const m=new Monster(x,y,type,7);members.push(m);return m;};
@@ -56,7 +50,7 @@ console.log('PASS reproduction chance, crowd and level cap, placement, awake off
   assert(members.some(m=>Math.max(Math.abs(m.x-20),Math.abs(m.y-20))>3),'ESCORTS groups should extend from their root');
   // Isolated leader has no valid empty spaces: no escort allocation attempts.
   let calls=0;spawner.addCompanions(l,leader,rng(2),()=>false,()=>{calls++;return null;});assert.equal(calls,0);
- } finally {delete MONSTER_DEFINITIONS[leaderType];delete MONSTER_DEFINITIONS[otherType];delete MONSTER_DEFINITIONS[uniqueType];}
+ }
 }
 console.log('PASS racial escort filtering, groups, blocked cells and uniqueness');
 {
