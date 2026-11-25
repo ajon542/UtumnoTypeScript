@@ -16,6 +16,8 @@
     "simulate:dungeon": "node scripts/simulate-dungeon.cjs",
     "simulate:levels": "node scripts/simulate-levels.cjs",
     "simulate:survival": "node scripts/simulate-survival.cjs",
+    "simulate:arena": "node scripts/simulate-arena.cjs",
+    "validate:arena-simulation": "node scripts/validate-arena-simulation.cjs",
     "validate:survival-runtime": "node scripts/survival/validate-runtime.cjs",
     "report:monsters": "node scripts/report-monster-capabilities.cjs",
     "validate:arena": "node scripts/validate-arena.cjs",
