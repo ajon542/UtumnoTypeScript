@@ -89,6 +89,47 @@ export class ConsumableSystem {
                 const changed = clear("poisonRemainingMs");
                 return outcome(changed ? "The poison leaves your body." : "You feel no different.", changed);
             }
+            case ConsumableEffect.SlowPoison: {
+                // Source mod_poisoned only notices a transition to/from zero.
+                const before = player.poisonRemainingMs;
+                const unit = turnsMs(1);
+                player.poisonRemainingMs = Math.floor(Math.ceil(before / unit) / 2) * unit;
+                const observed = before > 0 && player.poisonRemainingMs === 0;
+                return outcome(observed ? "You are no longer poisoned." : "You feel no different.", observed);
+            }
+            case ConsumableEffect.Boldness: {
+                const observed = player.fearRemainingMs > 0;
+                player.fearRemainingMs = 0;
+                return outcome(observed ? "You feel bolder now." : "You feel no different.", observed);
+            }
+            case ConsumableEffect.ResistHeat:
+            case ConsumableEffect.ResistCold: {
+                const fire = item.effect === ConsumableEffect.ResistHeat;
+                const key = fire ? "fireOppositionRemainingMs" : "coldOppositionRemainingMs";
+                const observed = player[key] === 0;
+                player[key] = Math.min(turnsMs(10000), player[key] + turnsMs(11 + randint0(10, rng)));
+                return outcome(observed ? `You feel resistant to ${fire ? "fire" : "cold"}!` : "You feel no different.", observed);
+            }
+            case ConsumableEffect.Weakness:
+            case ConsumableEffect.Clumsiness: {
+                const strength = item.effect === ConsumableEffect.Weakness;
+                const adjective = strength ? "weak" : "clumsy";
+                const sustained = strength ? player.statusDefenses.strengthSustain : player.statusDefenses.dexteritySustain;
+                if (sustained) return outcome(`You feel ${adjective} for a moment, but the feeling passes.`);
+                const observed = player.applyOriginalStatDrain(strength ? "STR" : "DEX", rng);
+                return outcome(observed ? `You feel very ${adjective}.` : "You feel no different.", observed);
+            }
+            case ConsumableEffect.RestoreStrength:
+            case ConsumableEffect.RestoreDexterity: {
+                const strength = item.effect === ConsumableEffect.RestoreStrength;
+                const observed = player.restoreOriginalStat(strength ? "STR" : "DEX");
+                return outcome(observed ? `You feel less ${strength ? "weak" : "clumsy"}.` : "You feel no different.", observed);
+            }
+            case ConsumableEffect.Water:
+            case ConsumableEffect.AppleJuice:
+            case ConsumableEffect.SlimeMoldJuice:
+                // Source always identifies these on use. Nutrition awaits a food system.
+                return outcome("You feel less thirsty.");
             case ConsumableEffect.Identify: return { consumed: false, observed: true, message: "Choose an unidentified item.", worldAction: "identify" };
             case ConsumableEffect.PhaseDoor: return { consumed: true, observed: true, message: "Space twists around you.", worldAction: "phase" };
             case ConsumableEffect.Teleport: return { consumed: true, observed: true, message: "You are transported elsewhere!", worldAction: "teleport" };

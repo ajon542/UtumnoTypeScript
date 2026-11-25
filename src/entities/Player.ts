@@ -56,6 +56,9 @@ export class Player extends Entity {
     /** Positive timed speed from a Potion of Speed. */
     public hasteRemainingMs = 0;
     public get isHasted(): boolean { return this.hasteRemainingMs > 0; }
+    // Temporary elemental opposition is independent of equipment/innate defenses.
+    public fireOppositionRemainingMs = 0;
+    public coldOppositionRemainingMs = 0;
     public cutSeverity = 0;
     private cutTickMs = 0;
     public get isSlowed(): boolean { return this.slowRemainingMs > 0; }
@@ -162,7 +165,9 @@ export class Player extends Entity {
         if (incoming <= 0 || defenses[`${prefix}Immunity`]) return 0;
         let damage = Math.max(0, Math.floor(incoming));
         if (defenses[`${prefix}Resistance`]) damage = Math.floor((damage + 2) / 3);
-        if (defenses[`${prefix}Opposition`]) damage = Math.floor((damage + 2) / 3);
+        const timedOpposition = (element === "FIRE" && this.fireOppositionRemainingMs > 0) ||
+            (element === "COLD" && this.coldOppositionRemainingMs > 0);
+        if (defenses[`${prefix}Opposition`] || timedOpposition) damage = Math.floor((damage + 2) / 3);
         this.takeDamage(damage);
         return damage;
     }
@@ -186,6 +191,18 @@ export class Player extends Entity {
         if (stat === "STR") this.strengthIndex = statIndex(current);
         if (stat === "DEX") this.dexterityIndex = statIndex(current);
         console.log(`[UTUMNO][BALANCE][PLAYER][STAT_DRAIN] ${stat} | Current ${current}`);
+        return true;
+    }
+
+    /** Restore a drained stat to its undamaged, class-adjusted starting value.
+     * Permanent stat increases are not yet implemented. Never reduce a higher stat. */
+    public restoreOriginalStat(stat: "STR" | "DEX"): boolean {
+        const key = stat === "STR" ? "str" : "dex";
+        const maximum = modifiedStat(this.baseStats[key], WARRIOR_CLASS_BONUS[key]);
+        if (this.currentStats[key] >= maximum) return false;
+        this.currentStats[key] = maximum;
+        if (stat === "STR") this.strengthIndex = statIndex(maximum);
+        else this.dexterityIndex = statIndex(maximum);
         return true;
     }
 
@@ -288,6 +305,8 @@ export class Player extends Entity {
         this.fearRemainingMs = Math.max(0, this.fearRemainingMs - dt);
         this.slowRemainingMs = Math.max(0, this.slowRemainingMs - dt);
         this.hasteRemainingMs = Math.max(0, this.hasteRemainingMs - dt);
+        this.fireOppositionRemainingMs = Math.max(0, this.fireOppositionRemainingMs - dt);
+        this.coldOppositionRemainingMs = Math.max(0, this.coldOppositionRemainingMs - dt);
         if (this.cutSeverity > 0) {
             this.cutTickMs += dt;
             while (this.cutTickMs >= 10 * ORIGINAL_ENERGY_STEP_MS && this.cutSeverity > 0 && !this.isDead) {

@@ -9,6 +9,9 @@ import { ItemIdentification } from "../systems/ItemIdentification";
 import { originalConsumableKind } from "../data/OriginalConsumables";
 import { warriorAttackIntervalMs, warriorBlowsPerRound } from "../systems/OriginalWarriorMelee";
 import { INVENTORY_LAYOUT } from "./InventoryLayout";
+import { characterSummary, formatCharacterStat } from "./CharacterSummary";
+
+type InventoryTab = "inventory" | "character";
 
 export class HudRenderer extends Container {
     private itemKnowledge?: ItemIdentification;
@@ -33,6 +36,17 @@ export class HudRenderer extends Container {
             case ConsumableEffect.Blindness: return "Causes blindness";
             case ConsumableEffect.Confusion: return "Causes confusion";
             case ConsumableEffect.Sleep: return "Causes temporary paralysis";
+            case ConsumableEffect.SlowPoison: return "Halves the remaining poison duration";
+            case ConsumableEffect.Boldness: return "Removes fear";
+            case ConsumableEffect.ResistHeat: return "Temporarily reduces fire damage to one third";
+            case ConsumableEffect.ResistCold: return "Temporarily reduces cold damage to one third";
+            case ConsumableEffect.Weakness: return "Drains Strength";
+            case ConsumableEffect.Clumsiness: return "Drains Dexterity";
+            case ConsumableEffect.RestoreStrength: return "Restores drained Strength";
+            case ConsumableEffect.RestoreDexterity: return "Restores drained Dexterity";
+            case ConsumableEffect.Water:
+            case ConsumableEffect.AppleJuice:
+            case ConsumableEffect.SlimeMoldJuice: return "A refreshing drink";
             case ConsumableEffect.Identify: return "Identifies an unknown potion or scroll";
             case ConsumableEffect.PhaseDoor: return "Teleports a short distance";
             case ConsumableEffect.Teleport: return "Teleports far across the dungeon";
@@ -70,6 +84,8 @@ export class HudRenderer extends Container {
     private readonly inventoryWindow = new Container();
     private readonly inventoryBackdrop = new Graphics();
     private selectedInventoryIndex = 0;
+    private selectedInventoryTab: InventoryTab = "inventory";
+    private characterDepth = 0;
     private selectedEquipment: "weapon" | ArmorSlot | null = null;
     public onEquipmentUnequip?: (slot: "weapon" | ArmorSlot) => void;
     private readonly itemIconCache = new Map<string, Texture>();
@@ -222,6 +238,7 @@ export class HudRenderer extends Container {
     }
 
     public setDepth(depth: number): void {
+        this.characterDepth = depth;
         this.depthText.text = `DEPTH: ${depth}`;
     }
 
@@ -268,6 +285,16 @@ export class HudRenderer extends Container {
     private lastArmorSlots: Partial<Record<ArmorSlot, Item>> = {};
 
     public get isInventoryOpen(): boolean { return this.inventoryWindow.visible; }
+    public get isCharacterTabActive(): boolean {
+        return !this.identifyingTarget && this.selectedInventoryTab === "character";
+    }
+
+    private selectInventoryTab(tab: InventoryTab): void {
+        if (!this.isInventoryOpen || this.identifyingTarget || this.selectedInventoryTab === tab) return;
+        this.selectedInventoryTab = tab;
+        this.cancelDropMode();
+        this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
+    }
 
     public toggleInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = this.lastArmorSlots): void {
         if (this.isInventoryOpen) { this.hideInventory(); return; }
@@ -288,7 +315,7 @@ export class HudRenderer extends Container {
     }
 
     public changeInventoryPage(change: number, items: Item[], equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = this.lastArmorSlots): void {
-        if (!this.isInventoryOpen) return;
+        if (!this.isInventoryOpen || this.isCharacterTabActive) return;
         const maxPage = Math.max(0, Math.ceil(items.length / 9) - 1);
         this.inventoryPage = Math.max(0, Math.min(maxPage, this.inventoryPage + change));
         this.selectedInventoryIndex = this.inventoryPage * 9;
@@ -303,9 +330,9 @@ export class HudRenderer extends Container {
         this.inventoryWindow.addChild(t);
     }
 
-    private invButton(value: string, x: number, y: number, w: number, h: number, action: () => void, enabled = true, green = false): void {
-        const g = new Graphics().roundRect(x, y, w, h, 4).fill(enabled ? (green ? 0x265e39 : 0x62402b) : 0x352b24)
-            .roundRect(x, y, w, h, 4).stroke({ color: enabled ? 0xb98b52 : 0x584635, width: 2 });
+    private invButton(value: string, x: number, y: number, w: number, h: number, action: () => void, enabled = true, green = false, selected = false): void {
+        const g = new Graphics().roundRect(x, y, w, h, 4).fill(enabled ? (selected ? 0x916139 : green ? 0x265e39 : 0x62402b) : 0x352b24)
+            .roundRect(x, y, w, h, 4).stroke({ color: selected ? 0xffd58a : enabled ? 0xb98b52 : 0x584635, width: 2 });
         if (enabled) { g.eventMode = "static"; g.cursor = "pointer"; g.on("pointertap", action); }
         this.inventoryWindow.addChild(g);
         this.invText(value, x + w / 2, y + (h - 19) / 2, 17, enabled ? 0xffe4b3 : 0x80715d, true);
@@ -345,11 +372,21 @@ export class HudRenderer extends Container {
             .roundRect(362, 82, 410, 335, 4).fill(0x181f23)
             .roundRect(18, 428, 754, 82, 4).fill(0x141d22);
         this.inventoryWindow.addChild(bg);
-        this.invText(this.identifyingTarget ? "IDENTIFY: CHOOSE AN ITEM" : "ADVENTURER'S PACK", 35, 29, this.identifyingTarget ? 23 : 27, 0xffd58a);
+        this.invText(this.identifyingTarget ? "IDENTIFY: CHOOSE AN ITEM" : "ADVENTURER", 35, 29, this.identifyingTarget ? 23 : 27, 0xffd58a);
         this.invButton("×", 725, 25, 38, 34, () => {
             if (this.identifyingTarget) this.onInventoryAction?.("Escape");
             else this.hideInventory();
         });
+        if (!this.identifyingTarget) {
+            this.invButton("Inventory", 425, 25, 132, 34, () => this.selectInventoryTab("inventory"),
+                true, false, !this.isCharacterTabActive);
+            this.invButton("Character", 565, 25, 132, 34, () => this.selectInventoryTab("character"),
+                true, false, this.isCharacterTabActive);
+        }
+        if (this.isCharacterTabActive) {
+            this.renderCharacterTab();
+            return;
+        }
         this.invText("EQUIPMENT", 34, 91, 17);
         this.invText(this.identifyingTarget ? "SELECT UNKNOWN ITEM" : "BACKPACK", 379, 91, 17);
         this.invText(`${items.length} items`, 671, 92, 14);
@@ -495,6 +532,55 @@ export class HudRenderer extends Container {
 
     public setGold(gold: number): void {
         this.goldText.text = `GOLD: ${gold}`;
+    }
+
+    private renderCharacterTab(): void {
+        const player = this.comparisonPlayer;
+        if (!player) {
+            this.invText("Character statistics unavailable", 35, 100);
+            return;
+        }
+        const summary = characterSummary(player);
+        const gold = 0xffd58a, light = 0xf1d4a0, muted = 0xcbb69b, red = 0xf18b83;
+        this.invText("HUMAN WARRIOR", 34, 95, 20, gold);
+        this.invText(`Level ${player.level}  •  ${this.characterDepth > 0 ? `Dungeon depth ${this.characterDepth}` : "Town"}`, 34, 124, 14, muted);
+        this.invText("ATTRIBUTES", 34, 158, 16, gold);
+        this.invText("Current", 239, 160, 12, muted, true);
+        this.invText("Max", 311, 160, 12, muted, true);
+        summary.attributes.forEach((stat, index) => {
+            const y = 190 + index * 31;
+            this.inventoryWindow.addChild(new Graphics().roundRect(29, y - 4, 312, 28, 3).fill(index % 2 ? 0x29221d : 0x342820));
+            this.invText(stat.key.toUpperCase(), 37, y, 15, light);
+            this.invText(stat.name, 84, y, 15, muted);
+            this.invText(formatCharacterStat(stat.current), 239, y, 16, stat.drained ? red : light, true);
+            this.invText(formatCharacterStat(stat.maximum), 311, y, 16, light, true);
+        });
+        this.invText("Red = drained attribute", 34, 389, 13, red);
+        this.invText("COMBAT STATISTICS", 379, 95, 17, gold);
+        const stats = [
+            ["Avg. damage / hit*", summary.averageDamage.toFixed(1)],
+            ["Attacks / sec*", summary.attacksPerSecond.toFixed(2)],
+            ["Armour class", String(summary.armorClass)],
+            ["Hit chance (AC 10)*", `${(summary.hitChance * 100).toFixed(1)}%`],
+            ["Movement actions / sec*", summary.movementRate.toFixed(2)],
+            ["Saving throw", `${summary.savingThrow}%`]
+        ];
+        stats.forEach(([label, value], index) => {
+            const x = 378 + (index % 2) * 194;
+            const y = 123 + Math.floor(index / 2) * 56;
+            this.inventoryWindow.addChild(new Graphics().roundRect(x, y, 186, 49, 4).fill(0x243037));
+            this.invText(label, x + 8, y + 5, 12, muted);
+            this.invText(value, x + 8, y + 22, 19, light);
+        });
+        this.invText("ACTIVE EFFECTS", 379, 299, 15, gold);
+        if (!summary.effects.length) this.invText("No temporary effects", 379, 323, 14, muted);
+        summary.effects.forEach((effect, index) => {
+            this.invText(effect.label, 379 + (index % 2) * 194, 321 + Math.floor(index / 2) * 18,
+                13, effect.harmful ? red : 0x9de1a3);
+        });
+        this.invText(`Health: ${player.health} / ${player.maxHealth}     XP: ${player.experience} / ${player.experienceToNextLevel}     Gold: ${player.gold}`, 34, 441, 16, light);
+        this.invText("* Base damage excludes criticals; hit chance uses a reference enemy (AC 10).", 34, 470, 13, muted);
+        this.invText("Rates are nominal; actual attacks and movement depend on conditions and targets.", 34, 487, 13, muted);
     }
 
     public get isShopOpen(): boolean {
@@ -746,7 +832,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
     }
 
     public toggleDropMode(): void {
-        if (!this.isInventoryOpen) return;
+        if (!this.isInventoryOpen || this.isCharacterTabActive) return;
         this.droppingItem = !this.droppingItem;
     }
 

@@ -182,6 +182,8 @@ export class Game {
             this.player.isAfraid ? `AFRAID ${Math.ceil(this.player.fearRemainingMs / 1000)}s` : "",
             this.player.isSlowed ? `SLOWED ${Math.ceil(this.player.slowRemainingMs / 1000)}s` : "",
             this.player.isHasted ? `FAST ${Math.ceil(this.player.hasteRemainingMs / 1000)}s` : "",
+            this.player.fireOppositionRemainingMs > 0 ? `RESIST FIRE ${Math.ceil(this.player.fireOppositionRemainingMs / 1000)}s` : "",
+            this.player.coldOppositionRemainingMs > 0 ? `RESIST COLD ${Math.ceil(this.player.coldOppositionRemainingMs / 1000)}s` : "",
             this.player.cutSeverity > 0 ? `BLEEDING ${this.player.cutSeverity}` : "",
             this.trapAlertRemainingMs > 0 ? this.trapAlertText : ""
         ].filter(Boolean).join("  ");
@@ -507,6 +509,8 @@ export class Game {
                 this.hud.hideInventory();
                 return;
             }
+            // The character tab is read-only. Do not execute hidden backpack shortcuts.
+            if (this.hud.isCharacterTabActive) return;
             if (event.key === "[" || event.key === "]") {
                 this.hud.changeInventoryPage(
                     event.key === "]" ? 1 : -1,

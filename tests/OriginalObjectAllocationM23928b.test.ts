@@ -1,5 +1,6 @@
 import { ORIGINAL_OBJECT_KINDS, selectOriginalObjectKind } from '../src/data/OriginalObjectAllocation';
 import { ORIGINAL_ARMOR_KINDS, ORIGINAL_WEAPON_KINDS } from '../src/data/OriginalEquipment';
+import { ORIGINAL_CONSUMABLE_KINDS } from '../src/data/OriginalConsumables';
 import { LootSystem } from '../src/systems/LootSystem';
 import { GroundItemSystem } from '../src/systems/GroundItemSystem';
 import { DungeonLevel } from '../src/dungeon/DungeonLevel';
@@ -49,16 +50,31 @@ test('source allocation samples include many non-equipment objects', () => {
 
 test('unsupported kinds are not replaced with manufactured weapons and armour', () => {
     const loot = new LootSystem();
-    // Multiple sampled floor allocations are deliberately null for missing categories.
+    const supportedIds = new Set([
+        ...ORIGINAL_WEAPON_KINDS.map(k => k.sourceId),
+        ...ORIGINAL_ARMOR_KINDS.map(k => k.sourceId),
+        ...ORIGINAL_CONSUMABLE_KINDS.map(k => k.id)
+    ]);
     const rng = seeded(513);
     let supported = 0, unsupported = 0;
     for (let i = 0; i < 500; i++) {
-        const result = loot.generateOriginalAllocatedItem(3, rng);
-        if (result) supported++;
-        else unsupported++;
+        // Replay the same allocation RNG independently for the expected kind
+        // and item generation, which may consume additional random numbers.
+        const sampleSeed = Math.floor(rng() * 0x100000000);
+        const kind = selectOriginalObjectKind(3, seeded(sampleSeed));
+        expect(kind).not.toBeNull();
+        const result = loot.generateOriginalAllocatedItem(3, seeded(sampleSeed));
+        if (supportedIds.has(kind!.id)) {
+            supported++;
+            expect(result).not.toBeNull();
+            expect(result!.originalKindId).toBe(kind!.id);
+        } else {
+            unsupported++;
+            expect(result).toBeNull();
+        }
     }
     expect(supported).toBeGreaterThan(0);
-    expect(unsupported).toBeGreaterThan(supported);
+    expect(unsupported).toBeGreaterThan(0);
 });
 
 test('all supported allocated kinds retain their original source id', () => {

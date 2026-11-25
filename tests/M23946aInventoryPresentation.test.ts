@@ -13,7 +13,8 @@ jest.mock("pixi.js", () => {
         fill(..._args:any[]) {return this;}
         stroke(..._args:any[]) {return this;}
         clear() {return this;}
-        on(..._args:any[]) {return this;}
+        handlers: Record<string, () => void> = {};
+        on(event: string, handler: () => void) {this.handlers[event] = handler; return this;}
         addChild(child:any) {this.children.push(child);return child;}
         removeChildAt(i:number) {return this.children.splice(i,1)[0];}
         destroy(..._args:any[]) {}
@@ -34,6 +35,8 @@ import { HudRenderer } from "../src/rendering/HudRenderer";
 import { Item, ItemType } from "../src/items/Item";
 import { EquipmentSlot } from "../src/items/EquipmentSlot";
 import { INVENTORY_LAYOUT } from "../src/rendering/InventoryLayout";
+import { Player } from "../src/entities/Player";
+import { characterSummary, formatCharacterStat } from "../src/rendering/CharacterSummary";
 
 function getHud():any {
     const hud=Object.create(HudRenderer.prototype) as any;
@@ -41,6 +44,9 @@ function getHud():any {
     hud.inventoryWindow.addChild(new Graphics()); // permanent backdrop
     hud.inventoryWindow.visible=true;
     hud.inventoryBackdrop=new Graphics();
+    hud.inventoryText=new Text({text:"",style:{}});
+    hud.selectedInventoryTab="inventory";
+    hud.characterDepth=10;
     hud.inventoryHeroFrames=[];
     hud.itemIconCache=new Map();
     hud.lastArmorSlots={};
@@ -83,5 +89,93 @@ describe("M2.39.46a inventory presentation",()=>{
         const itemName=labels.find(node=>node.text==="Small Metal Shield");
         if (!itemName) throw new Error("Expected the selected shield name in inventory details");
         expect(itemName.position.y).toBe(INVENTORY_LAYOUT.footerName.y);
+    });
+});
+
+function clickTab(hud: any, label: string): void {
+    const nodes = hud.inventoryWindow.children as any[];
+    const index = nodes.findIndex(node => node instanceof Text && node.text === label);
+    if (index < 1) throw new Error(`Missing tab: ${label}`);
+    nodes[index - 1].handlers.pointertap();
+}
+function statLabel(hud: any, x: number, y: number): any {
+    return hud.inventoryWindow.children.find((node: any) => node instanceof Text && node.position.x === x && node.position.y === y);
+}
+
+describe("M2.39.48b2 character tab", () => {
+    test("last clicked tab persists through reopening and redraws", () => {
+        const hud = getHud(), player = new Player(1, 1);
+        hud.setEquipmentComparisonPlayer(player);
+        hud.updateInventory([]);
+        expect(hud.isCharacterTabActive).toBe(false);
+        clickTab(hud, "Character");
+        expect(hud.isCharacterTabActive).toBe(true);
+        expect(hud.inventoryWindow.children.some((node: any) => node.text === "ATTRIBUTES")).toBe(true);
+        hud.hideInventory();
+        hud.toggleInventory([]);
+        expect(hud.isCharacterTabActive).toBe(true);
+        hud.updateInventory([]);
+        expect(hud.isCharacterTabActive).toBe(true);
+        clickTab(hud, "Inventory");
+        hud.toggleInventory([]); // close
+        hud.toggleInventory([]); // reopen
+        expect(hud.isCharacterTabActive).toBe(false);
+        expect(hud.inventoryWindow.children.some((node: any) => node.text === "BACKPACK")).toBe(true);
+    });
+
+    test("drain and restoration display actual current and maximum stats with appropriate colors", () => {
+        const hud = getHud(), player = new Player(1, 1);
+        hud.setEquipmentComparisonPlayer(player);
+        hud.updateInventory([]);
+        clickTab(hud, "Character");
+        const maximum = player.currentStats.str;
+        const originalColor = statLabel(hud, 239, 190).style.fill;
+        expect(statLabel(hud, 239, 190).text).toBe(formatCharacterStat(maximum));
+        hud.hideInventory();
+        player.applyOriginalStatDrain("STR", () => 0);
+        hud.toggleInventory([]);
+        expect(statLabel(hud, 239, 190).text).toBe(formatCharacterStat(player.currentStats.str));
+        expect(statLabel(hud, 311, 190).text).toBe(formatCharacterStat(maximum));
+        expect(statLabel(hud, 239, 190).style.fill).toBe(0xf18b83);
+        hud.hideInventory();
+        player.restoreOriginalStat("STR");
+        hud.toggleInventory([]);
+        expect(statLabel(hud, 239, 190).text).toBe(formatCharacterStat(maximum));
+        expect(statLabel(hud, 239, 190).style.fill).toBe(originalColor);
+    });
+
+    test("identification uses backpack temporarily and cannot switch away from its target selection", () => {
+        const hud = getHud();
+        hud.setEquipmentComparisonPlayer(new Player(1, 1));
+        hud.updateInventory([]);
+        clickTab(hud, "Character");
+        hud.setIdentifyingTarget(true);
+        hud.updateInventory([]);
+        expect(hud.isCharacterTabActive).toBe(false);
+        expect(hud.inventoryWindow.children.some((node: any) => node.text === "SELECT UNKNOWN ITEM")).toBe(true);
+        expect(hud.inventoryWindow.children.some((node: any) => node.text === "Character")).toBe(false);
+        hud.setIdentifyingTarget(false);
+        hud.updateInventory([]);
+        expect(hud.isCharacterTabActive).toBe(true);
+    });
+
+    test("summary uses original stat notation, actual equipment and independent active effects", () => {
+        expect(formatCharacterStat(18)).toBe("18");
+        expect(formatCharacterStat(23)).toBe("18/05");
+        expect(formatCharacterStat(48)).toBe("18/30");
+        const player = new Player(1, 1);
+        const before = characterSummary(player);
+        const weapon = new Item("Test blade", ItemType.Weapon, {damage:{count:1,sides:6,bonus:2}});
+        player.addItem(weapon);
+        player.equipItem(weapon);
+        player.fireOppositionRemainingMs = 1800;
+        player.coldOppositionRemainingMs = 2900;
+        player.fearRemainingMs = 3000;
+        const after = characterSummary(player);
+        expect(after.averageDamage).toBeGreaterThan(before.averageDamage);
+        expect(after.armorClass).toBe(player.defensePower);
+        expect(after.effects).toEqual([
+            {label:"Afraid 3s",harmful:true}, {label:"Resist fire 2s",harmful:false}, {label:"Resist cold 3s",harmful:false}
+        ]);
     });
 });

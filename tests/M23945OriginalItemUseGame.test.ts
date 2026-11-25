@@ -43,6 +43,19 @@ describe("M2.39.45 original Game item-action and Identify selection", () => {
     beforeEach(() => { jest.spyOn(console,"log").mockImplementation(() => {}); });
     afterEach(() => jest.restoreAllMocks());
 
+    test("character tab blocks hidden inventory actions without spending an action", () => {
+        const game = make(), potion = item(248);
+        game.player.addItem(potion);
+        game.hud.isCharacterTabActive = true;
+        game.handleKeyDown({key:"1"});
+        game.handleKeyDown({key:"d"});
+        game.handleKeyDown({key:"]"});
+        expect(game.player.inventory).toEqual([potion]);
+        expect(game.playerActionClock.waitMs).toBe(0);
+        game.handleKeyDown({key:"Escape"});
+        expect(game.hud.hideInventory).toHaveBeenCalled();
+    });
+
     test("an Identify scroll can be cancelled without costing time or the scroll", () => {
         const game = make(), scroll = item(176), potion = item(248);
         game.player.addItem(scroll); game.player.addItem(potion);
@@ -149,4 +162,20 @@ describe("M2.39.45 original Game item-action and Identify selection", () => {
             expect(game.itemIdentification.isKnown(scroll)).toBe(false);
         }
     });
+    test("boldness uses one action, consumes a potion and identifies only when fear is removed", () => {
+        const game = make(), first = item(259), second = item(259);
+        game.player.addItem(first);
+        game.player.addItem(second);
+        game.handleKeyDown({key:"1"});
+        expect(game.player.inventory[0].quantity).toBe(1);
+        expect(game.itemIdentification.wasTried(first)).toBe(true);
+        expect(game.playerActionClock.waitMs).toBe(game.playerActionClock.moveActionMs);
+        game.playerActionClock.update(game.playerActionClock.waitMs);
+        game.player.fearRemainingMs = 3000;
+        game.handleKeyDown({key:"1"});
+        expect(game.player.inventory).toHaveLength(0);
+        expect(game.player.isAfraid).toBe(false);
+        expect(game.itemIdentification.isKnown(first)).toBe(true);
+    });
+
 });

@@ -18,7 +18,9 @@ export enum ConsumableEffect {
     CureLight, CureSerious, CureCritical, Healing,
     Sleep, Blindness, Confusion, Poison, Speed, Slowness, NeutralizePoison,
     Identify, PhaseDoor, Teleport, Light, Darkness,
-    MagicMapping, DetectTreasure, DetectObjects, DetectTraps, LocateDoorsStairs
+    MagicMapping, DetectTreasure, DetectObjects, DetectTraps, LocateDoorsStairs,
+    SlowPoison, Boldness, ResistHeat, ResistCold, Weakness, Clumsiness,
+    RestoreStrength, RestoreDexterity, Water, AppleJuice, SlimeMoldJuice
 }
 
 export interface ItemOptions {

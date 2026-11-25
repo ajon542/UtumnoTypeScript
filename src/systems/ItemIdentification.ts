@@ -4,7 +4,13 @@ import { ORIGINAL_CONSUMABLE_KINDS, originalConsumableKind } from "../data/Origi
 const POTION_COLORS = [
     "Cloudy Purple", "Smoky", "Bright Green", "Bubbling Blue", "Milky White", "Swirling Pink",
     "Murky Brown", "Shimmering Gold", "Oily Black", "Pale Yellow", "Speckled Red",
-    "Violet", "Silvery", "Amber", "Crimson", "Iridescent", "Clear"
+    "Violet", "Silvery", "Amber", "Crimson", "Iridescent", "Clear",
+    "Light Brown", "Icky Green", "Azure", "Blue", "Blue Speckled", "Black", "Brown",
+    "Brown Speckled", "Bubbling", "Chartreuse", "Cloudy", "Copper Speckled", "Cyan",
+    "Dark Blue", "Dark Green", "Dark Red", "Gold Speckled", "Green", "Green Speckled",
+    "Grey", "Grey Speckled", "Hazy", "Indigo", "Light Blue", "Light Green", "Magenta",
+    "Metallic Blue", "Metallic Red", "Metallic Green", "Metallic Purple", "Misty", "Orange",
+    "Orange Speckled", "Pink", "Pink Speckled", "Puce", "Purple", "Purple Speckled"
 ];
 const SCROLL_TITLES = [
     "EPLURIBUS", "ASHKNAZ", "MELENKURION", "TIRINDE", "VEK TAHA", "NEBULON",
