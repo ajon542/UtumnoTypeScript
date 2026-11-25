@@ -19,6 +19,17 @@ describe("M2.39.45a actual consumables in developer toolkit", () => {
         return {player, knowledge, adapter, updateInventory};
     };
 
+    test("player position reports the current logical tile and is read-only", () => {
+        const {player, adapter} = create();
+        const position = adapter.getPlayerPosition();
+        expect(position).toEqual({x: 1, y: 1});
+        position.x = 99;
+        expect(player.x).toBe(1);
+        player.x = 27;
+        player.y = 25;
+        expect(adapter.getPlayerPosition()).toEqual({x: 27, y: 25});
+    });
+
     test("all real 21 potion and scroll types are selectable", () => {
         const {adapter} = create();
         expect(adapter.getTestableItems()).toHaveLength(21);

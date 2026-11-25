@@ -5,6 +5,7 @@ export class DeveloperToolkit {
     private readonly depthLabel: HTMLSpanElement;
     private readonly upButton: HTMLButtonElement;
     private readonly seedLabel: HTMLSpanElement;
+    private readonly positionLabel: HTMLSpanElement;
     private readonly seedDepthInput: HTMLInputElement;
     private readonly seedNotice: HTMLDivElement;
     private readonly reloadSeedButton: HTMLButtonElement;
@@ -28,10 +29,35 @@ export class DeveloperToolkit {
         private readonly giveTestItem: (kindId: number) => boolean,
         private readonly resetItemKnowledge: () => void,
         private readonly getLevelSeed: () => number | null = () => null,
-        private readonly loadSeededLevel: (depth: number, seed?: number) => void = () => undefined) {
+        private readonly loadSeededLevel: (depth: number, seed?: number) => void = () => undefined,
+        private readonly getPlayerPosition: () => {x: number; y: number} | null = () => null) {
         this.root = document.createElement("div");
         this.root.id = "utumno-dev-toolkit";
         this.root.style.cssText = "position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#05080dcc;font:15px monospace;color:#f0dfbd";
+        // Keep all feedback scoped to the development-only overlay.
+        const style = document.createElement("style");
+        style.textContent = `
+            #utumno-dev-toolkit button:not(:disabled):hover { filter: brightness(1.18); }
+            #utumno-dev-toolkit button:not(:disabled):active { transform: translateY(2px); filter: brightness(1.4); }
+            #utumno-dev-toolkit button:disabled { cursor: not-allowed !important; }
+            #utumno-dev-toolkit button:focus-visible { outline: 2px solid #f2c879; outline-offset: 2px; }
+            #utumno-dev-toolkit button.dev-click-feedback { animation: utumno-dev-click 400ms ease-out; }
+            @keyframes utumno-dev-click {
+                0% { filter: brightness(1.65); box-shadow: 0 0 0 2px #f2c879; }
+                100% { filter: none; box-shadow: none; }
+            }
+        `;
+        this.root.append(style);
+        this.root.addEventListener("click", event => {
+            const target = event.target;
+            if (!(target instanceof HTMLElement)) return;
+            const button = target.closest("button");
+            if (!button || button.disabled) return;
+            // Restart the flash even for rapid repeated clicks. No delayed game actions.
+            button.classList.remove("dev-click-feedback");
+            void button.offsetWidth;
+            button.classList.add("dev-click-feedback");
+        }, true);
         const panel = document.createElement("div");
         panel.style.cssText = "width:min(520px,90vw);max-height:85vh;overflow-y:auto;background:#18202b;border:2px solid #9d7948;padding:22px;box-shadow:0 12px 45px #000;border-radius:8px";
         const title = document.createElement("h2");
@@ -67,12 +93,19 @@ export class DeveloperToolkit {
         this.seedLabel = document.createElement("span");
         this.seedLabel.style.cssText = "display:block;margin-bottom:8px";
         this.seedLabel.setAttribute("data-testid", "level-seed");
-        seedSection.append(this.seedLabel);
+        this.positionLabel = document.createElement("span");
+        this.positionLabel.style.cssText = "display:block;margin-bottom:8px";
+        this.positionLabel.setAttribute("data-testid", "player-position");
+        seedSection.append(this.seedLabel, this.positionLabel);
         const seedForm = document.createElement("form");
         seedForm.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px";
         this.seedDepthInput = document.createElement("input");
         this.seedDepthInput.type = "number";
         this.seedDepthInput.min = "1";
+        const position = this.getPlayerPosition();
+        this.positionLabel.textContent = position === null
+            ? "Player position: unavailable"
+            : `Player position: X: ${position.x}, Y: ${position.y}`;
         this.seedDepthInput.placeholder = "Depth";
         this.seedDepthInput.setAttribute("aria-label", "Dungeon depth to load");
         this.seedDepthInput.style.cssText = "width:90px;background:#0c131c;color:white;border:1px solid #8a754f;padding:9px;font:inherit";
@@ -266,6 +299,10 @@ export class DeveloperToolkit {
         this.seedLabel.textContent = seed === null
             ? "Current level seed: none (town)"
             : `Current level seed: ${seed}  (depth ${this.getDepth()})`;
+        const position = this.getPlayerPosition();
+        this.positionLabel.textContent = position === null
+            ? "Player position: unavailable"
+            : `Player position: X: ${position.x}, Y: ${position.y}`;
         this.seedDepthInput.placeholder = `Depth (${Math.max(1, this.getDepth())})`;
         this.reloadSeedButton.disabled = seed === null;
         this.reloadSeedButton.style.opacity = this.reloadSeedButton.disabled ? "0.45" : "1";

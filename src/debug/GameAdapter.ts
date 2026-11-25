@@ -35,6 +35,10 @@ export class GameAdapter {
         this.internals.debugLoadSeededLevel(depth, seed);
     }
     getLevelSeed(): number | null { return this.internals.levelSeed; }
+    getPlayerPosition(): {x: number; y: number} {
+        const {x, y} = this.internals.player;
+        return {x, y};
+    }
     getPlayerLevel(): number { return this.internals.player.level; }
     setPlayerLevel(level: number): void {
         this.internals.player.debugSetLevel(level);

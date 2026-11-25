@@ -72,7 +72,8 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         kindId => adapter.giveTestItem(kindId),
         () => adapter.resetItemKnowledge(),
         () => adapter.getLevelSeed(),
-        (depth, seed) => adapter.loadSeededLevel(depth, seed)
+        (depth, seed) => adapter.loadSeededLevel(depth, seed),
+        () => adapter.getPlayerPosition()
     );
     app.ticker.add(updateLabels);
     let wasRunning = false;
