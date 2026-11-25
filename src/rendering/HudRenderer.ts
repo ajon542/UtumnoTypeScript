@@ -19,7 +19,7 @@ export class HudRenderer extends Container {
     public setItemIdentification(knowledge: ItemIdentification): void { this.itemKnowledge = knowledge; }
     public setIdentifyingTarget(value: boolean): void { this.identifyingTarget = value; }
     private displayItemName(item: Item, shopStock = false): string {
-        return shopStock ? item.name : (this.itemKnowledge?.displayName(item) ?? item.name);
+        return shopStock ? (item.type === ItemType.Consumable ? item.name : item.equipmentLabel) : (this.itemKnowledge?.displayName(item) ?? item.name);
     }
     private consumableDescription(item: Item): string {
         if (this.itemKnowledge && !this.itemKnowledge.isKnown(item)) return this.itemKnowledge.detail(item);
@@ -51,7 +51,8 @@ export class HudRenderer extends Container {
             case ConsumableEffect.Water:
             case ConsumableEffect.AppleJuice:
             case ConsumableEffect.SlimeMoldJuice: return "A refreshing drink";
-            case ConsumableEffect.Identify: return "Identifies an unknown potion or scroll";
+            case ConsumableEffect.Identify: return "Identifies an unknown item";
+            case ConsumableEffect.RemoveCurse: return "Removes ordinary curses from equipped items";
             case ConsumableEffect.PhaseDoor: return "Teleports a short distance";
             case ConsumableEffect.Teleport: return "Teleports far across the dungeon";
             case ConsumableEffect.Light: return "Illuminates nearby surroundings";
@@ -275,7 +276,7 @@ export class HudRenderer extends Container {
             .roundRect(0, 0, 190 * fraction, 9, 3).fill(0x4595f5);
     }
 
-    public setCombatStats(attack: number | string, defense: number): void {
+    public setCombatStats(attack: number | string, defense: number | string): void {
         this.attackText.text = `DAMAGE: ${attack}`;
         this.defenseText.text = `DEFENSE: ${defense}`;
     }
@@ -466,7 +467,7 @@ export class HudRenderer extends Container {
             if (item.type === ItemType.Weapon && item.damage) {
                 // Both intrinsic dice and the *per-hit* delta must be visible
                 // without selecting a card (same convention as armour DEF).
-                this.invText(`DMG ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`,
+                this.invText(`DMG ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`,
                     x + 57, y + 41, 12, 0xf2dcb8, true);
                 const comparison = this.compareItem(item, equippedWeapon);
                 const match = comparison?.match(/([+-]?\d+(?:\.\d+)?)\s*avg damage$/);
@@ -493,7 +494,7 @@ export class HudRenderer extends Container {
         const item = this.selectedEquipment === "weapon" ? equippedWeapon : this.selectedEquipment ? armorSlots[this.selectedEquipment as ArmorSlot] ?? (this.selectedEquipment === EquipmentSlot.Chest ? equippedArmor : undefined) : items[this.selectedInventoryIndex];
         if (item) {
             this.invText(this.displayItemName(item).slice(0, 37), 36, INVENTORY_LAYOUT.footerName.y, INVENTORY_LAYOUT.footerName.size, 0xffe2ad);
-            const detail = item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
+            const detail = item.type !== ItemType.Consumable && !item.equipmentKnown ? "Unknown enchantments" : item.type === ItemType.Weapon && item.damage ? `Damage: ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`
                 : item.type === ItemType.Armor ? `Defense: ${item.defense}`
                 : this.consumableDescription(item);
             const known = !this.itemKnowledge || this.itemKnowledge.isKnown(item);
@@ -531,14 +532,15 @@ export class HudRenderer extends Container {
                 this.invText(`Attack speed: ${blows} ${blows === 1 ? "blow" : "blows"}/round (${Math.round(interval)} ms)`,
                     36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
             }
-            if (item.type === ItemType.Armor && item.originalKindId !== undefined) {
+            if (item.type === ItemType.Armor && item.originalKindId !== undefined && item.equipmentKnown) {
                 const bonus = item.defense - item.originalBaseDefense;
                 this.invText(`Base AC: ${item.originalBaseDefense} | Enchantment: ${bonus >= 0 ? "+" : ""}${bonus}`,
                     36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
             }
             if (this.selectedEquipment) {
                 const slot = this.selectedEquipment;
-                this.invButton("UNEQUIP", 515, 448, 110, 44, () => this.onEquipmentUnequip?.(slot), true, true);
+                this.invButton(this.identifyingTarget ? "IDENTIFY" : "UNEQUIP", 515, 448, 110, 44, () => this.onEquipmentUnequip?.(slot), !this.identifyingTarget || !item.equipmentKnown, true);
+                if(this.identifyingTarget) this.invButton("CANCEL", 641, 448, 112, 44, () => this.onInventoryAction?.("Escape"));
             } else {
                 const eligibleTarget = !this.identifyingTarget || Boolean(this.itemKnowledge && !this.itemKnowledge.isKnown(item));
                 this.invButton(this.identifyingTarget ? "IDENTIFY" : item.type === ItemType.Consumable ? "USE" : "EQUIP", 515, 448, 110, 44,
@@ -584,13 +586,15 @@ export class HudRenderer extends Container {
         this.invText("Red = drained attribute", 34, 389, 13, red);
         this.invText("COMBAT STATISTICS", 379, 95, 17, gold);
         const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
+        const unknownWeapon=player.equippedWeapon?.equipmentKnown===false;
+        const unknownArmour=Object.values(player.equippedArmorSlots).some(i=>i?.equipmentKnown===false);
         const stats: [string, string, number?][] = [
-            ["Avg. damage / hit*", summary.averageDamage.toFixed(1)],
+            ["Avg. damage / hit*", unknownWeapon?"?":summary.averageDamage.toFixed(1)],
             ["Attacks / sec*", summary.attacksPerSecond.toFixed(2)],
-            ["Melee to-hit bonus", signed(summary.meleeToHit), summary.temporaryToHit],
-            ["Armour class", String(summary.armorClass), summary.temporaryArmor],
+            ["Melee to-hit bonus", unknownWeapon||unknownArmour?"?":signed(summary.meleeToHit), summary.temporaryToHit],
+            ["Armour class", unknownArmour?"?":String(summary.armorClass), summary.temporaryArmor],
             ["Maximum HP", String(summary.maxHealth), summary.temporaryMaxHealth],
-            ["Hit chance (AC 10)*", `${(summary.hitChance * 100).toFixed(1)}%`],
+            ["Hit chance (AC 10)*", unknownWeapon||unknownArmour?"?":`${(summary.hitChance * 100).toFixed(1)}%`],
             ["Movement actions / sec*", summary.movementRate.toFixed(2)],
             ["Saving throw", `${summary.savingThrow}%`]
         ];
@@ -774,10 +778,10 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 ? [nameLines[0], nameLines.slice(1).join(" ").slice(0, 15) + "…"]
                 : nameLines;
             this.drawLabel(visibleName.join("\n"), x + tileW / 2, y + 125, 15, 0xffe6bf, true);
-            const stat = item.type === ItemType.Consumable && mode === "sell" && this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "UNKNOWN"
+            const stat = mode === "sell" && this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "UNKNOWN"
                 : item.type === ItemType.Armor ? `DEF ${item.defense}`
                 : item.type === ItemType.Weapon && item.damage
-                    ? `DMG ${item.damage.count}d${item.damage.sides}${item.damage.bonus ? `+${item.damage.bonus}` : ""}`
+                    ? `DMG ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`
                     : item.effect === ConsumableEffect.Heal ? `HEAL ${item.strength}` : "CONSUMABLE";
             // Every equipment card shows its comparison without requiring selection.
             // Compare armour against its own slot, never against an unrelated piece.

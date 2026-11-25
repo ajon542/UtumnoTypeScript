@@ -54,6 +54,7 @@ export class Shop {
         // As in AngbandPlus store_sell, a completed sale makes the kind known
         // to the player, including any copies remaining in their inventory.
         knowledge?.identify(item);
+        if(item.type!==ItemType.Consumable) item.equipmentKnown=true;
 
         // The shop identifies what it has just purchased. Worthless items are
         // discarded rather than offered back to the player as normal stock.

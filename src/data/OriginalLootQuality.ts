@@ -41,3 +41,18 @@ export function originalQualityBonus(depth:number, quality: 'good'|'great', rng:
 export function resolveOriginalQuality(depth:number, quality:'good'|'great', rng:()=>number):'good'|'great' {
     return quality==='great' || int(rng,100)<Math.min(20,Math.floor((Math.min(75,depth+10))/2))?'great':'good';
 }
+
+/** Numeric portion of object.cpp apply_magic. Ego/artifact and dice boosts deferred. */
+export function rollEquipmentPower(depth:number, quality:OriginalLootQuality, rng:()=>number):number {
+    const good=Math.min(75,Math.max(0,Math.floor(depth))+10), great=Math.min(20,Math.floor(good/2));
+    if(quality==='great')return 2;
+    if(quality==='good'||int(rng,100)<good)return int(rng,100)<great?2:1;
+    if(int(rng,100)<good)return int(rng,100)<great?-2:-1;
+    return 0;
+}
+export function rollEquipmentBonuses(depth:number,power:number,count:number,rng:()=>number):number[] {
+    if(!power)return Array(count).fill(0);
+    const first=Array.from({length:count},()=>1+int(rng,5)+originalMagicBonus(5,depth,rng));
+    const second=Array.from({length:count},()=>originalMagicBonus(10,depth,rng));
+    return first.map((n,i)=>Math.sign(power)*(n+(Math.abs(power)>1?second[i]:0)));
+}

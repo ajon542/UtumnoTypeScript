@@ -22,7 +22,7 @@ export enum ConsumableEffect {
     SlowPoison, Boldness, ResistHeat, ResistCold, Weakness, Clumsiness,
     RestoreStrength, RestoreDexterity, Water, AppleJuice, SlimeMoldJuice,
     Heroism, BerserkStrength, Blessing, HolyChant,
-    WordOfRecall, SummonMonster, AggravateMonster, TrapCreation, TrapDoorDestruction
+    WordOfRecall, SummonMonster, AggravateMonster, TrapCreation, TrapDoorDestruction, RemoveCurse
 }
 
 export interface ItemOptions {
@@ -40,10 +40,18 @@ export interface ItemOptions {
     originalBaseToDamage?: number;
     originalBaseDefense?: number;
     originalArtifact?: boolean;
+    equipmentKnown?: boolean;
+    cursed?: boolean;
+    equipmentSensed?: boolean;
+    originalMagicBaseValue?: number;
 }
 
 export class Item {
     public quantity = 1;
+    public equipmentKnown: boolean;
+    public cursed: boolean;
+    public equipmentSensed: boolean;
+    public originalMagicBaseValue?: number;
 
     public readonly name: string;
     public readonly type: ItemType;
@@ -84,6 +92,10 @@ export class Item {
         this.originalBaseToDamage = options.originalBaseToDamage ?? 0;
         this.originalBaseDefense = options.originalBaseDefense ?? this.defense;
         this.originalArtifact = options.originalArtifact ?? false;
+        this.equipmentKnown = options.equipmentKnown ?? true;
+        this.cursed = options.cursed ?? false;
+        this.equipmentSensed = options.equipmentSensed ?? false;
+        this.originalMagicBaseValue = options.originalMagicBaseValue;
     }
 
     /** AngbandPlus spells1.cpp apply_disenchant: enchantment to_h, to_d,
@@ -106,7 +118,29 @@ export class Item {
         return toHit !== this.toHit || toDam !== (this.damage?.bonus ?? 0) || toAC !== this.defense;
     }
 
+    public get equipmentFeeling(): string {
+        if(this.cursed) return "cursed";
+        const bonus = this.type === ItemType.Weapon ? this.toHit + (this.damage?.bonus ?? 0) : this.defense-this.originalBaseDefense;
+        return bonus > 0 ? "good" : "average";
+    }
+
+    public get equipmentLabel(): string {
+        if (this.type === ItemType.Consumable) return this.name;
+        const base = this.name.replace(/ \([+-]\d+(?:,[+-]\d+)?\)$/, "");
+        if (!this.equipmentKnown) return base + (this.equipmentSensed ? ` {${this.equipmentFeeling}}` : " {?}");
+        const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
+        const bonus = this.type === ItemType.Weapon ? ` (${signed(this.toHit)},${signed(this.damage?.bonus ?? 0)})` : ` [${this.originalBaseDefense},${signed(this.defense-this.originalBaseDefense)}]`;
+        return (this.originalMagicBaseValue === undefined ? this.name : base + bonus) + (this.cursed ? " {cursed}" : "");
+    }
+
     public get value(): number {
+        if (this.type !== ItemType.Consumable && this.cursed) return 0;
+        if (this.originalMagicBaseValue !== undefined) {
+            // Numeric portion of object.cpp GetValueReal; no ego/artifact valuation yet.
+            const bonus = this.type === ItemType.Weapon ? this.toHit + (this.damage?.bonus ?? 0) : this.defense - this.originalBaseDefense;
+            if(bonus<0 || !this.originalMagicBaseValue) return 0;
+            return Math.max(0, this.originalMagicBaseValue + 100 * (bonus+(this.type===ItemType.Armor?this.toHit:0)));
+        }
         return calculateItemValue(
             this.type === ItemType.Weapon ? "weapon" :
             this.type === ItemType.Armor ? "armor" : "consumable",

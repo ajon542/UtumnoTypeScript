@@ -32,3 +32,18 @@ btn('Scrolls').click();grants()[0].click();assert(/scroll/i.test(granted.at(-1).
 btn('Weapons').click();input('checkbox').checked=false;input('checkbox').handlers.change();assert(grants().every(x=>x.textContent==='Add'));grants()[0].click();assert.equal(granted.at(-1).qty,1);assert.equal(granted.at(-1).equip,false);
 input('search').value='zzzzzzz';input('search').handlers.input();assert.equal(grants().length,0);assert(panel.textContent.includes('No matching items'));assert(btn('Next').disabled);
 console.log('PASS slot filters, search, pagination, equipment preview, grant/equip, quantities, empty results and inactive controls');
+// The three arena-only sections must be collapsed and inert outside the arena.
+Element.prototype.insertBefore=function(child,before){const i=this.children.indexOf(before);assert(i>=0);this.children.splice(i,0,child);};
+const originalAppend=Element.prototype.append;
+Element.prototype.append=function(...cs){for(const c of cs){if(c.parent){const i=c.parent.children.indexOf(c);if(i>=0)c.parent.children.splice(i,1);}c.parent=this;}originalAppend.apply(this,cs);};
+const {buildArenaControls}=require(path.join(root,'src/debug/ArenaControls.ts'));
+const controlsPanel=new Element('div');let active=false;
+const refreshControls=buildArenaControls(controlsPanel,{active:()=>active,profile:()=>profile,enter:()=>{active=true;},exit:()=>{active=false;}});
+const sections=controlsPanel.children.filter(x=>x.tag==='details');assert.equal(sections.length,3);
+assert(sections.every(s=>s.inert&&s.open===false));
+const controlButton=label=>controlsPanel.all().find(x=>x.tag==='button'&&x.textContent===label);
+assert(!controlButton('Enter arena').disabled);assert(!controlButton('Export scenario').disabled);
+assert(!sections.some(s=>s.all().includes(controlButton('Export scenario'))));
+controlButton('Enter arena').click();assert(sections.every(s=>!s.inert));sections.forEach(s=>s.open=true);
+controlButton('Exit arena').click();assert(sections.every(s=>s.inert&&s.open===false));
+console.log('PASS arena-only sections disabled and collapsed outside arena; normal-character export remains available');

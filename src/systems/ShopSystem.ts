@@ -150,8 +150,7 @@ export class ShopSystem {
             const item = sellableItems[index]?.item;
             if (item) {
                 const offer = shopSellOffer(item, this.itemIdentification);
-                const unknownBefore = this.itemIdentification?.isMystery(item) &&
-                    !this.itemIdentification.isKnown(item);
+                const unknownBefore = this.itemIdentification && !this.itemIdentification.isKnown(item);
                 const sold = shop.sell(player, item, this.itemIdentification);
                 const name = this.itemIdentification?.displayName(item) ?? item.name;
                 const discovered = sold && unknownBefore;

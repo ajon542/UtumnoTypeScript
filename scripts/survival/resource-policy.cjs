@@ -26,7 +26,7 @@ function createResourcePolicy({movement=createCautiousPolicy(),tactical=false}={
         }
         if(action.reason==='retreat'||action.reason==='fear retreat'||action.reason==='hold safe position'||action.reason==='recover'||action.reason==='tactical retreat'||action.reason==='tactical avoid')return action;
         if(safe){
-            const upgrades=o.inventory.map(i=>({i,delta:i.type===T.Weapon?damageScore(i)-damageScore(o.equipment.weapon):
+            const upgrades=o.inventory.filter(i=>i.known!==false).map(i=>({i,delta:i.type===T.Weapon?damageScore(i)-damageScore(o.equipment.weapon):
                 i.type===T.Armor&&modules.EQUIPPABLE_ARMOR_SLOTS.includes(i.slot)?i.defense-(o.equipment.armour[i.slot]?.defense??0):0}))
                 .filter(x=>x.delta>0).sort((a,b)=>b.delta-a.delta);
             if(upgrades.length)return use(upgrades[0].i,'equip upgrade');

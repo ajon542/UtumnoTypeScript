@@ -23,12 +23,15 @@ export const ARENA_ITEMS = [
     {id:"starting:torch",label:"Supply — Torch",create:()=>new Item("Torch",ItemType.Consumable,{baseValue:2})}
 ].filter(k=>k.create()!=null);
 
+export interface ArenaGearOptions { toHit:number; toDamage:number; toAC:number; known:boolean; cursed:boolean; }
+
 interface ItemSnapshot extends ItemOptions { name:string; type:ItemType; quantity:number; knowledge:"known"|"tried"|"unknown"; }
 const itemSnapshot=(item:Item, knowledge:ItemIdentification):ItemSnapshot=>({
     name:item.name,type:item.type,quantity:item.quantity,knowledge:knowledge.isKnown(item)?"known":knowledge.wasTried(item)?"tried":"unknown",
     effect:item.effect,baseValue:item.baseValue,damage:item.damage?{...item.damage}:undefined,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot,
     visualId:item.visualId,toHit:item.toHit,attackIntervalMs:item.attackIntervalMs,originalKindId:item.originalKindId,originalBaseToHit:item.originalBaseToHit,
-    originalBaseToDamage:item.originalBaseToDamage,originalBaseDefense:item.originalBaseDefense,originalArtifact:item.originalArtifact
+    originalBaseToDamage:item.originalBaseToDamage,originalBaseDefense:item.originalBaseDefense,originalArtifact:item.originalArtifact,
+    ...(item.type===ItemType.Consumable?{}:{equipmentKnown:item.equipmentKnown,cursed:item.cursed,equipmentSensed:item.equipmentSensed,originalMagicBaseValue:item.originalMagicBaseValue})
 });
 export function exportArenaProfile(p:Player, knowledge:ItemIdentification) {
     return {version:1,level:p.level,hp:Math.min(p.health,p.maxHealth-p.temporaryMaxHealthBonus),hpProgression:Array.from({length:50},(_,i)=>p.maxHealthAtLevel(i+1)),
@@ -52,7 +55,9 @@ function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowled
     for(const field of ["baseValue","defense","strength","toHit","attackIntervalMs","originalKindId","originalBaseToHit","originalBaseToDamage","originalBaseDefense"] as const)if(raw[field]!==undefined)checkInt(raw[field],-1000,1000000,field);
     if(raw.visualId!==undefined&&typeof raw.visualId!=="string")throw new Error("Invalid visual ID.");
     if(raw.originalArtifact!==undefined&&typeof raw.originalArtifact!=="boolean")throw new Error("Invalid artifact flag.");
-    const item=new Item(raw.name,raw.type,{...raw,damage:raw.damage?{...raw.damage}:undefined});item.quantity=quantity;return {item,knowledge:raw.knowledge};
+    for(const field of ["equipmentKnown","cursed","equipmentSensed"] as const)if(raw[field]!==undefined&&typeof raw[field]!=="boolean")throw new Error(`Invalid ${field}.`);
+    if(raw.originalMagicBaseValue!==undefined)checkInt(raw.originalMagicBaseValue,0,1000000,"magic base value");
+    const item=new Item(raw.name,raw.type,{...raw,equipmentKnown:raw.type===ItemType.Consumable||raw.knowledge==="known",damage:raw.damage?{...raw.damage}:undefined});item.quantity=quantity;return {item,knowledge:raw.knowledge};
 }
 /** Validate and reconstruct before mutating the active test character. This is a
  * loadout, not a save game: timers, movement and in-progress combat are excluded. */

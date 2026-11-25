@@ -1,6 +1,6 @@
 import { MONSTER_DEFINITIONS, type MonsterType } from "../data/MonsterConfig";
 
-import type { ArenaProfile } from "../systems/ArenaProfile";
+import type { ArenaProfile, ArenaGearOptions } from "../systems/ArenaProfile";
 import { buildArenaItemBrowser } from "./ArenaItemBrowser";
 import type { ArenaScenario } from "./ArenaSession";
 import type { CombatTelemetry } from "../systems/CombatTelemetry";
@@ -14,7 +14,7 @@ export interface ArenaControls {
     spawn(type: MonsterType, quantity: number, distance: number, sleeping: boolean, companions: boolean, startingHP?:number): number;
     profile():ArenaProfile;
     configure(level:number,hp:number|null,stats:Partial<ArenaProfile["stats"]>,defenses:Partial<ArenaProfile["defenses"]>):void;
-    give(id:string,qty:number,equip:boolean):void;
+    give(id:string,qty:number,equip:boolean,gear?:ArenaGearOptions):void;
     load(s:ArenaScenario):number;
     telemetry():ReturnType<CombatTelemetry["export"]>;
     resetStats():void;
@@ -37,12 +37,12 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
         message.style.cssText = "font-size:12px;color:#c4e6ae;line-height:1.5;margin:8px 0 0;overflow-wrap:anywhere";
         return message;
     };
-    const notice = makeNotice(), playerNotice = makeNotice(), itemNotice = makeNotice(), logNotice = makeNotice();
+    const notice = makeNotice(), playerNotice = makeNotice(), itemNotice = makeNotice(), logNotice = makeNotice(), transferNotice=makeNotice();
     let section:HTMLElement=panel;
     const row = (label: string, control: HTMLElement) => {
         const line = document.createElement("label"); line.textContent = label; line.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0";
         control.style.cssText = "min-width:80px;max-width:70%;background:#0c131c;color:white;border:1px solid #8a754f;padding:8px;font:inherit";
-        line.append(control); section.append(line);
+        line.append(control); section.append(line); return line;
     };
     const number = (label:string,value:number,min:number,max:number) => {
         const input=document.createElement("input"); input.type="number";input.value=String(value);input.min=String(min);input.max=String(max);input.step="1";row(label,input);return input;
@@ -70,13 +70,13 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
     const save=number("Saving throw %",0,0,100);
     const itemSection=heading("Give test items");
     const refreshItems=buildArenaItemBrowser(itemSection,itemNotice,{
-        give:(id,qty,equip)=>controls.give(id,qty,equip),
+        give:(id,qty,equip,gear)=>controls.give(id,qty,equip,gear),
         profile:()=>controls.profile(),
         onChange:()=>{refresh();onChange();}
     });
     const logSection=heading("Scenario and telemetry");
     const scenarioText=document.createElement("textarea");scenarioText.rows=5;scenarioText.placeholder="Paste an exported scenario JSON here to import";scenarioText.style.cssText="width:100%;box-sizing:border-box;background:#0c131c;color:white;font:12px monospace";section.append(scenarioText);
-    const file=document.createElement("input");file.type="file";file.accept=".json,application/json";file.addEventListener("change",async()=>{try{const f=file.files?.[0];if(f){if(f.size>1000000)throw new Error("Scenario exceeds 1 MB.");scenarioText.value=await f.text();logNotice.textContent="Scenario file loaded. Click Import & start scenario.";}}catch(e){logNotice.textContent=String(e);}finally{file.value="";}});row("Load scenario file",file);
+    const file=document.createElement("input");file.type="file";file.accept=".json,application/json";file.addEventListener("change",async()=>{try{const f=file.files?.[0];if(f){if(f.size>1000000)throw new Error("Scenario exceeds 1 MB.");scenarioText.value=await f.text();transferNotice.textContent="Scenario file loaded. Click Import & start scenario.";}}catch(e){transferNotice.textContent=String(e);}finally{file.value="";}});const fileRow=row("Load scenario file",file);
     const live=document.createElement("input");live.type="checkbox";live.addEventListener("change",()=>controls.showStats(live.checked));row("Live stats outside F9",live);
     const buttons=document.createElement("div");buttons.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0";encounterSection.insertBefore(buttons,playerSection);encounterSection.insertBefore(notice,playerSection);
     const button=(label:string, action:()=>string, feedback=notice) => {
@@ -92,8 +92,8 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
     playerSection.append(apply,playerNotice);
     const download=(filename:string,data:unknown)=>{const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
     const getScenario=():ArenaScenario=>({version:1,depth:Number(depth.value),seed:Number(seed.value),player:controls.profile(),encounter:{type:Number(monster.value) as MonsterType,quantity:Number(quantity.value),distance:Number(distance.value),sleeping:sleeping.checked,companions:companions.checked,startingHP:Number(monsterHP.value)||undefined}});
-    const exportSetup=button("Export scenario",()=>{const s=getScenario();if(s.player.hp<=0)throw new Error("Export a living character to start a scenario.");scenarioText.value=JSON.stringify(s,null,2);download("utumno-arena-scenario.json",s);return "Scenario saved: current player loadout and selected encounter, not live combat state.";},logNotice);
-    const load=button("Import & start scenario",()=>{const s=JSON.parse(scenarioText.value) as ArenaScenario;const n=controls.load(s);depth.value=String(s.depth);seed.value=String(s.seed);monster.value=String(s.encounter.type);quantity.value=String(s.encounter.quantity);distance.value=String(s.encounter.distance);sleeping.checked=s.encounter.sleeping;companions.checked=s.encounter.companions;monsterHP.value=String(s.encounter.startingHP??0);playerLevel.value=String(s.player.level);playerHP.value=String(s.player.hp);statKeys.forEach((k,i)=>attributes[i].value=String(s.player.stats[k]));defenseKeys.forEach((k,i)=>resistance[i].checked=s.player.defenses[k]);save.value=String(s.player.defenses.savingThrowPercent);return `Scenario loaded; ${n} monsters spawned. Close F9 to begin.`;},logNotice);
+    const exportSetup=button("Export scenario",()=>{const s=getScenario();if(s.player.hp<=0)throw new Error("Export a living character to start a scenario.");scenarioText.value=JSON.stringify(s,null,2);download("utumno-arena-scenario.json",s);return "Scenario saved: current player loadout and selected encounter, not live combat state.";},transferNotice);
+    const load=button("Import & start scenario",()=>{const s=JSON.parse(scenarioText.value) as ArenaScenario;const n=controls.load(s);depth.value=String(s.depth);seed.value=String(s.seed);monster.value=String(s.encounter.type);quantity.value=String(s.encounter.quantity);distance.value=String(s.encounter.distance);sleeping.checked=s.encounter.sleeping;companions.checked=s.encounter.companions;monsterHP.value=String(s.encounter.startingHP??0);playerLevel.value=String(s.player.level);playerHP.value=String(s.player.hp);statKeys.forEach((k,i)=>attributes[i].value=String(s.player.stats[k]));defenseKeys.forEach((k,i)=>resistance[i].checked=s.player.defenses[k]);save.value=String(s.player.defenses.savingThrowPercent);return `Scenario loaded; ${n} monsters spawned. Close F9 to begin.`;},transferNotice);
     const exportLog=button("Export combat log",()=>{download("utumno-arena-telemetry.json",{version:1,depth:Number(depth.value),seed:Number(seed.value),player:controls.profile(),...controls.telemetry()});return "Combat telemetry exported (player profile is the final state).";},logNotice);
     const resetStats=button("Reset statistics",()=>{controls.resetStats();return "Statistics reset; encounter unchanged.";},logNotice);
     logSection.append(exportSetup,load,exportLog,resetStats,logNotice);
@@ -101,7 +101,16 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
         const active=controls.active(); state.textContent=active?"ARENA ACTIVE — TEST CHARACTER":"Arena inactive";
         enter.disabled=active;depth.disabled=active;seed.disabled=active;
         refreshItems(active);
+        for(const detail of [playerSection,itemSection,logSection]) {
+            if(!active) detail.open=false;
+            detail.style.opacity=active?"1":"0.5";
+            detail.inert=!active;
+        }
         for(const control of [spawn,clear,reset,exit,playerLevel,playerHP,...attributes,...resistance,save,apply,exportLog,resetStats,live]) control.disabled=!active;
     };
+    // Keep read-only normal-character export and import-start available without opening inactive sections.
+    const transfer=document.createElement("div"); transfer.style.cssText="display:grid;gap:8px;margin:12px 0";
+    transfer.append(scenarioText,fileRow,exportSetup,load,transferNotice);
+    panel.insertBefore(transfer,playerSection);
     refresh();return refresh;
 }

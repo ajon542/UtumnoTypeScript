@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Text, type Ticker } from "pixi.js";
-import { ARENA_ITEMS, exportArenaProfile, applyArenaProfile, type ArenaProfile } from "../systems/ArenaProfile";
+import { ARENA_ITEMS, exportArenaProfile, applyArenaProfile, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
 import { CombatTelemetry } from "../systems/CombatTelemetry";
 import { statIndex } from "../systems/WarriorStartingAttributes";
 import { generateArena } from "../dungeon/ArenaGenerator";
@@ -66,6 +66,7 @@ export class Game {
     private readonly consumableSystem = new ConsumableSystem();
     private itemIdentification = new ItemIdentification(Math.random);
     private pendingIdentificationScroll: Item | null = null;
+    private equipmentSenseElapsedMs = 0;
     private readonly treasureChestSystem = new TreasureChestSystem(new TreasureChestRendererManager(this.world));
     private level!: DungeonLevel;
     private player!: Player;
@@ -133,7 +134,8 @@ export class Game {
         this.hud.onEquipmentUnequip = slot => {
             const item = slot === "weapon" ? this.player.equippedWeapon : this.player.getEquippedArmor(slot);
             if (!item) return;
-            this.player.unequipItem(item);
+            if (this.pendingIdentificationScroll) { this.identifySelectedItem(item); return; }
+            if (!this.player.unequipItem(item)) this.hud.showItemNotice("The item is cursed and cannot be removed.");
             this.updateHud();
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
         };
@@ -244,12 +246,23 @@ export class Game {
         this.arenaTelemetry?.record({kind:"configure-player",level,hp:this.player.health,maxHP:this.player.maxHealth,stats:{...this.player.currentStats},defenses:{...this.player.statusDefenses}});
         this.updateHud(); this.visibilitySystem.update(this.player); this.updateMonsterVisibility();
     }
-    public giveArenaItem(id:string, quantity:number, equip:boolean):void {
+    public giveArenaItem(id:string, quantity:number, equip:boolean, gear?:ArenaGearOptions):void {
         if(!this.isArena || this.isGameOver) throw new Error("Enter or reset the arena first.");
         if(!Number.isInteger(quantity)||quantity<1||quantity>99)throw new Error("Quantity must be 1–99.");
         const item=ARENA_ITEMS.find(k=>k.id===id)?.create();if(!item)throw new Error("Unsupported item.");
-        if(item.type===ItemType.Consumable){item.quantity=quantity;this.player.addItem(item);}else{this.player.addItem(item);if(equip)this.player.equipItem(item);}
-        this.refreshArenaInventory();this.arenaTelemetry?.record({kind:"give-item",id,quantity:item.quantity,equip});
+        if(item.type===ItemType.Consumable){item.quantity=quantity;this.player.addItem(item);}else{
+            if(gear){
+                if([gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
+                item.toHit+=gear.toHit;
+                if(item.damage)item.damage={...item.damage,bonus:item.damage.bonus+gear.toDamage};
+                if(item.type===ItemType.Armor)item.defense+=gear.toAC;
+                item.equipmentKnown=gear.known;item.cursed=gear.cursed;
+                item.originalMagicBaseValue=item.baseValue??item.value;
+            }
+            this.player.addItem(item);
+            if(equip&&!this.player.equipItem(item)){this.refreshArenaInventory();throw new Error("Item added to backpack; cursed equipment cannot be replaced.");}
+        }
+        this.refreshArenaInventory();this.arenaTelemetry?.record({kind:"give-item",id,quantity:item.quantity,equip,...(gear?{gear:{...gear}}:{})});
     }
     private refreshArenaInventory():void {
         this.hud.updateInventory(this.player.inventory,this.player.equippedWeapon,this.player.equippedArmor,this.player.equippedArmorSlots);
@@ -298,6 +311,13 @@ export class Game {
         // turn-based game. Don't let real-time monsters attack while a menu is open.
         if (this.hud.isInventoryOpen || this.shopSystem.isOpen) return;
         this.arenaTelemetry?.advance(deltaMs);
+        this.equipmentSenseElapsedMs += deltaMs;
+        while(this.equipmentSenseElapsedMs >= 10*ORIGINAL_ENERGY_STEP_MS) {
+            this.equipmentSenseElapsedMs -= 10*ORIGINAL_ENERGY_STEP_MS;
+            const worn = [this.player.equippedWeapon,...Object.values(this.player.equippedArmorSlots)].filter((i):i is Item=>!!i);
+            const sensed=this.itemIdentification.senseEquipment(this.player.inventory,worn,this.player.level,this.player.isConfused);
+            if(sensed.length) this.hud.showItemNotice(`You sense: ${sensed.map(i=>i.equipmentLabel).join(", ")}`);
+        }
         this.playerCombatSystem.update(deltaMs);
         this.playerActionClock.setSpeed(WARRIOR_BASE_SPEED + (this.player.isHasted ? 10 : 0) - (this.player.isSlowed ? 10 : 0));
         this.playerActionClock.update(deltaMs);
@@ -733,9 +753,10 @@ export class Game {
                     this.player.equippedWeapon === item ||
                     this.player.isEquipped(item)
                 ) {
-                    this.player.unequipItem(item);
+                    if (!this.player.unequipItem(item)) this.hud.showItemNotice("The item is cursed and cannot be removed.");
                 } else {
-                    this.player.equipItem(item);
+                    if (!this.player.equipItem(item)) this.hud.showItemNotice("The equipped item cannot be replaced.");
+                    else if(item.cursed) this.hud.showItemNotice("The item is cursed! It binds to you.");
                 }
                 this.updateHud();
                 this.hud.updateInventory(
@@ -774,7 +795,7 @@ export class Game {
      * never consume the scroll or the action budget. */
     private identifySelectedItem(target: Item): void {
         const scroll = this.pendingIdentificationScroll;
-        if (!scroll || !this.player.inventory.includes(scroll) || !this.player.inventory.includes(target)) {
+        if (!scroll || !this.player.inventory.includes(scroll) || !(this.player.inventory.includes(target) || this.player.isEquipped(target))) {
             this.cancelIdentification(); return;
         }
         if (target === scroll || this.itemIdentification.isKnown(target) || !this.playerActionClock.isReady) return;
@@ -784,6 +805,7 @@ export class Game {
         this.player.removeItem(scroll);
         this.cancelIdentification();
         this.hud.hideInventory(); // Resume the original action clock and monsters
+        this.updateHud();
         this.hud.showItemNotice(`Identified: ${this.itemIdentification.displayName(target)}`);
         console.log(`[UTUMNO][ITEM][IDENTIFY] ${target.name}`);
     }
@@ -796,7 +818,7 @@ export class Game {
         const wasBlind = this.player.isBlind;
         const result = this.consumableSystem.useOriginal(item, this.player);
         if (result.worldAction === "identify") {
-            if (!this.itemIdentification.hasUnknown(this.player.inventory, item)) {
+            if (!this.itemIdentification.hasUnknown([...this.player.inventory, ...(this.player.equippedWeapon?[this.player.equippedWeapon]:[]), ...Object.values(this.player.equippedArmorSlots).filter((i): i is Item => !!i)], item)) {
                 this.hud.showItemNotice("Nothing unidentified to select.");
                 return;
             }
@@ -1252,6 +1274,7 @@ export class Game {
         this.shopSystem.restockAll();
         this.itemIdentification = new ItemIdentification(Math.random);
         this.pendingIdentificationScroll = null;
+        this.equipmentSenseElapsedMs = 0;
         this.hud.setItemIdentification(this.itemIdentification);
         this.hud.setIdentifyingTarget(false);
         this.shopSystem.setItemIdentification(this.itemIdentification);
@@ -1285,7 +1308,7 @@ export class Game {
         const attackLabel = weaponDamage
             ? `${Math.max(0, weaponDamage.count + this.player.attackPower + (weaponDamage.bonus ?? 0))}–${Math.max(0, weaponDamage.count * weaponDamage.sides + this.player.attackPower + (weaponDamage.bonus ?? 0))}`
             : `${this.player.attackPower + 1}`;
-        this.hud.setCombatStats(attackLabel, this.player.defensePower);
+        this.hud.setCombatStats(this.player.equippedWeapon?.equipmentKnown===false?"?":attackLabel, Object.values(this.player.equippedArmorSlots).some(i=>i?.equipmentKnown===false)?"?":this.player.defensePower);
         this.hud.setGold(this.player.gold);
     }
 

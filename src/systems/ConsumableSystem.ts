@@ -157,6 +157,10 @@ export class ConsumableSystem {
             case ConsumableEffect.AggravateMonster: return { consumed: true, observed: true, message: "There is a high pitched humming noise.", worldAction: "aggravateMonster" };
             case ConsumableEffect.TrapCreation: return { consumed: true, observed: false, message: "", worldAction: "createTraps" };
             case ConsumableEffect.TrapDoorDestruction: return { consumed: true, observed: false, message: "", worldAction: "destroyTraps" };
+            case ConsumableEffect.RemoveCurse: {
+                const observed=player.removeEquipmentCurses();
+                return {consumed:true,observed,message:observed?"You feel as if someone is watching over you.":"Nothing happens."};
+            }
             case ConsumableEffect.Identify: return { consumed: false, observed: true, message: "Choose an unidentified item.", worldAction: "identify" };
             case ConsumableEffect.PhaseDoor: return { consumed: true, observed: true, message: "Space twists around you.", worldAction: "phase" };
             case ConsumableEffect.Teleport: return { consumed: true, observed: true, message: "You are transported elsewhere!", worldAction: "teleport" };

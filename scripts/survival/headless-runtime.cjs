@@ -146,7 +146,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
             return ['#', '.', '<', '>'][tile.type];
         }).join(''));
         // Resource policy gets only stats displayed by the inventory/character UI.
-        const equipmentStats = item => item.type === modules.ItemType.Weapon ? {
+        const equipmentStats = item => !item.equipmentKnown ? {slot:item.equipmentSlot} : item.type === modules.ItemType.Weapon ? {
             averageDamage: item.damage ? item.damage.count * (item.damage.sides + 1) / 2 + item.damage.bonus : 0,
             blowsPerRound: modules.warriorBlowsPerRound(item,p.strengthIndex,p.dexterityIndex)
         } : { slot:item.equipmentSlot, defense:item.defense };
@@ -162,7 +162,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1 } = {}) {
             dead: game.isGameOver, ready: game.playerActionClock.isReady && !game.activePlayerStep,
             inventoryOpen: game.hud.isInventoryOpen, shopOpen: game.shopSystem.isOpen,
             blind: p.isBlind, afraid: p.isAfraid, paralyzed: p.isParalyzed, poisonMs: p.poisonRemainingMs,
-            weapon: p.equippedWeapon?.name ?? null, armour: p.equippedArmor?.name ?? null,
+            weapon: p.equippedWeapon?.equipmentLabel ?? null, armour: p.equippedArmor?.equipmentLabel ?? null,
             inventory, tiles: tileRows,
             ...(resources ? { equipment: {
                 weapon:p.equippedWeapon ? equipmentStats(p.equippedWeapon) : null,

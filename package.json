@@ -18,6 +18,7 @@
     "simulate:survival": "node scripts/simulate-survival.cjs",
     "simulate:arena": "node scripts/simulate-arena.cjs",
     "validate:arena-simulation": "node scripts/validate-arena-simulation.cjs",
+    "validate:equipment-magic": "node scripts/validate-equipment-magic.cjs",
     "validate:equipment-catalog": "node scripts/validate-equipment-catalog.cjs",
     "validate:survival-runtime": "node scripts/survival/validate-runtime.cjs",
     "report:monsters": "node scripts/report-monster-capabilities.cjs",

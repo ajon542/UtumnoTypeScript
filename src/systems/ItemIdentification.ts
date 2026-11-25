@@ -53,16 +53,18 @@ export class ItemIdentification {
         return item.type === ItemType.Consumable && originalConsumableKind(item.originalKindId) !== undefined;
     }
     public isKnown(item: Item): boolean {
-        return !this.isMystery(item) || this.known.has(item.originalKindId!);
+        return item.type !== ItemType.Consumable ? item.equipmentKnown : !this.isMystery(item) || this.known.has(item.originalKindId!);
     }
     public wasTried(item: Item): boolean {
         return this.isMystery(item) && this.tried.has(item.originalKindId!);
     }
     public displayName(item: Item): string {
+        if (item.type !== ItemType.Consumable) return item.equipmentLabel;
         if (this.isKnown(item)) return item.name;
         return `${this.appearances.get(item.originalKindId!) ?? "Unknown Consumable"}${this.wasTried(item) ? " {tried}" : ""}`;
     }
     public detail(item: Item): string {
+        if (item.type !== ItemType.Consumable && !item.equipmentKnown) return "Unknown enchantments. Identify this item to reveal them.";
         if (!this.isKnown(item)) return this.wasTried(item)
             ? "You have tried this kind, but its effects remain unknown."
             : "Its effects are unknown. Use it at your own risk, or identify it.";
@@ -70,6 +72,7 @@ export class ItemIdentification {
     }
     /** Use with an observable effect, or read an Identify scroll. */
     public identify(item: Item): boolean {
+        if (item.type !== ItemType.Consumable) { const changed = !item.equipmentKnown; item.equipmentKnown = true; return changed; }
         if (!this.isMystery(item)) return false;
         const id = item.originalKindId!;
         if (this.known.has(id)) return false;
@@ -87,7 +90,19 @@ export class ItemIdentification {
         this.known.clear();
         this.tried.clear();
     }
+    /** Warrior heavy sensing, adapted from player.cpp SenseInventory. Called once per world turn. */
+    public senseEquipment(pack: readonly Item[], worn: readonly Item[], level:number, confused:boolean, rng:()=>number=Math.random): Item[] {
+        const eligible=(item:Item)=>item.type!==ItemType.Consumable&&!item.equipmentKnown&&!item.equipmentSensed;
+        if(confused || ![...pack,...worn].some(eligible)) return [];
+        if(rng()>=1/Math.max(1,Math.floor(9000/(level*level+40)))) return [];
+        const sensed:Item[]=[];
+        for(const item of [...pack,...worn]) {
+            if(!eligible(item) || (pack.includes(item)&&rng()<0.8)) continue;
+            item.equipmentSensed=true; sensed.push(item);
+        }
+        return sensed;
+    }
     public hasUnknown(items: readonly Item[], except?: Item): boolean {
-        return items.some(item => item !== except && this.isMystery(item) && !this.isKnown(item));
+        return items.some(item => item !== except && !this.isKnown(item));
     }
 }

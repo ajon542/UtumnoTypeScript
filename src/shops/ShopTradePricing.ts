@@ -1,4 +1,4 @@
-import { Item } from "../items/Item";
+import { Item, ItemType } from "../items/Item";
 import { calculateSellValue } from "../items/ItemValuation";
 import { ItemIdentification } from "../systems/ItemIdentification";
 
@@ -12,6 +12,11 @@ import { ItemIdentification } from "../systems/ItemIdentification";
  * price displayed for an unidentified item will leak its true kind/value.
  */
 export function shopSellOffer(item: Item, knowledge?: ItemIdentification): number {
+    if (item.type !== ItemType.Consumable && !item.equipmentKnown) {
+        if(item.equipmentSensed && item.cursed)return 0;
+        // Utumno keeps its existing 50% margin; unknown gear uses the base-kind price.
+        return calculateSellValue(item.originalMagicBaseValue ?? item.baseValue ?? 1);
+    }
     if (knowledge?.isMystery(item) && !knowledge.isKnown(item)) {
         return calculateSellValue(20);
     }

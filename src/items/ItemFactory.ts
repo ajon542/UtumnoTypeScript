@@ -73,6 +73,7 @@ export function cloneStockItem(item: Item): Item {
         originalBaseToHit: item.originalBaseToHit,
         originalBaseToDamage: item.originalBaseToDamage,
         originalBaseDefense: item.originalBaseDefense,
+        equipmentKnown:item.equipmentKnown, cursed:item.cursed, equipmentSensed:item.equipmentSensed, originalMagicBaseValue:item.originalMagicBaseValue,
         originalArtifact: item.originalArtifact
     });
 }
@@ -89,6 +90,7 @@ export function cloneSoldConsumable(item: Item): Item {
         originalBaseToHit: item.originalBaseToHit,
         originalBaseToDamage: item.originalBaseToDamage,
         originalBaseDefense: item.originalBaseDefense,
+        equipmentKnown:item.equipmentKnown, cursed:item.cursed, equipmentSensed:item.equipmentSensed, originalMagicBaseValue:item.originalMagicBaseValue,
         originalArtifact: item.originalArtifact
     });
 }

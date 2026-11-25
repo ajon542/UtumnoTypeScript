@@ -1,7 +1,7 @@
 import { ORIGINAL_MONSTER_BY_ID } from "../data/OriginalMonsterCatalog";
 import { createOriginalConsumable } from "../data/OriginalConsumables";
 import { ORIGINAL_GOOD_KIND_IDS, OriginalLootQuality } from "../data/OriginalLootQuality";
-import { generateOriginalWeapon, generateOriginalArmor, ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createOriginalWeaponKind, createOriginalArmorKind } from "../data/OriginalEquipment";
+import { generateOriginalWeapon, generateOriginalArmor, ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createMysteryOriginalWeapon, createMysteryOriginalArmor, generateMysteryOriginalEquipment } from "../data/OriginalEquipment";
 import { selectOriginalObjectKind } from "../data/OriginalObjectAllocation";
 
 import { Item, ItemType } from "../items/Item";
@@ -12,11 +12,7 @@ export class LootSystem {
     public generateItem(depth: number): Item {
         const type = Math.random() < 0.5 ? ItemType.Weapon : ItemType.Armor;
 
-        if (type === ItemType.Weapon) {
-            return this.generateWeapon(depth);
-        }
-
-        return this.generateArmor(depth);
+        return generateMysteryOriginalEquipment(depth,type===ItemType.Weapon);
     }
 
     /**
@@ -29,9 +25,9 @@ export class LootSystem {
         const kind=selectOriginalObjectKind(depth+(quality==="normal"?0:10),rng, k=>quality==="normal" || ORIGINAL_GOOD_KIND_IDS.has(k.id));
         if(!kind)return null;
         const weapon=ORIGINAL_WEAPON_KINDS.find(k=>k.sourceId===kind.id);
-        if(weapon)return createOriginalWeaponKind(weapon,depth,rng,quality);
+        if(weapon)return createMysteryOriginalWeapon(weapon,depth,rng,quality);
         const armor=ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===kind.id);
-        if(armor)return createOriginalArmorKind(armor,depth,rng,quality);
+        if(armor)return createMysteryOriginalArmor(armor,depth,rng,quality);
         return createOriginalConsumable(kind);
     }
 

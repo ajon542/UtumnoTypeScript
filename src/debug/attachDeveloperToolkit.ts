@@ -100,7 +100,7 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
             spawn: (type, quantity, distance, sleeping, companions, startingHP) => arena.spawn(type, quantity, distance, sleeping, companions,startingHP),
             profile:()=>arena.currentGame.exportArenaPlayer(),
             configure:(level,hp,stats,defenses)=>arena.currentGame.configureArenaPlayer(level,hp,stats,defenses),
-            give:(id,qty,equip)=>arena.currentGame.giveArenaItem(id,qty,equip),
+            give:(id,qty,equip,gear)=>arena.currentGame.giveArenaItem(id,qty,equip,gear),
             load:s=>{const n=arena.loadScenario(s);refreshAdapter();return n;},
             telemetry:()=>arena.currentGame.arenaTelemetry!.export(),
             resetStats:()=>{arena.currentGame.arenaTelemetry!.reset();updateArenaStats();},

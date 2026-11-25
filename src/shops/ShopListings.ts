@@ -13,7 +13,7 @@ function listingKey(item: Item): string {
         damage ? [damage.count, damage.sides, damage.bonus] : null,
         item.defense, item.strength, item.equipmentSlot ?? null,
         item.visualId ?? null, item.toHit, item.attackIntervalMs ?? null,
-        item.originalKindId ?? null, item.originalBaseDefense, item.originalBaseToHit, item.originalBaseToDamage, item.originalArtifact, item.value, item.sellValue
+        item.originalKindId ?? null, item.originalBaseDefense, item.originalBaseToHit, item.originalBaseToDamage, item.originalArtifact, item.equipmentKnown, item.equipmentSensed, item.cursed, item.originalMagicBaseValue, item.value, item.sellValue
     ]);
 }
 
@@ -27,6 +27,8 @@ export function shopListings(items: readonly Item[]): ShopListing[] {
     const listings: ShopListing[] = [];
     const keys = new Map<string, ShopListing>();
     for (const item of items) {
+        // Do not group unknown gear using hidden rolled properties.
+        if (item.type !== ItemType.Consumable && !item.equipmentKnown) { listings.push({item,quantity:item.quantity}); continue; }
         const key = listingKey(item);
         const existing = keys.get(key);
         if (existing) existing.quantity += item.quantity;
@@ -41,7 +43,7 @@ export function shopListings(items: readonly Item[]): ShopListing[] {
 
 /** A concise comparison against the item equipped in the same slot. */
 export function equipmentComparison(item: Item, equipped?: Item, context?: WeaponEvaluationContext): string | null {
-    if (item.type === ItemType.Consumable || item === equipped) return null;
+    if (item.type === ItemType.Consumable || item === equipped || !item.equipmentKnown || equipped?.equipmentKnown === false) return null;
     if (item.type === ItemType.Weapon) {
         if (context) {
             // Compare damage PER SUCCESSFUL HIT, independently of attack speed and hit chance.

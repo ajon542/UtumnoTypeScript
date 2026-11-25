@@ -1,4 +1,4 @@
-import { ARENA_ITEMS, type ArenaProfile } from "../systems/ArenaProfile";
+import { ARENA_ITEMS, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
 import { EquipmentSlot } from "../items/EquipmentSlot";
 import { ItemType, type Item } from "../items/Item";
 
@@ -40,7 +40,7 @@ function describeItem(item: Item): string {
 }
 
 interface ItemBrowserActions {
-    give(id: string, quantity: number, equip: boolean): void;
+    give(id: string, quantity: number, equip: boolean, gear?:ArenaGearOptions): void;
     profile(): ArenaProfile;
     onChange(): void;
 }
@@ -74,7 +74,13 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
     const quantityLabel = document.createElement("label"); quantityLabel.textContent = "Consumable quantity ";
     const quantity = document.createElement("input"); quantity.type = "number"; quantity.min = "1"; quantity.max = "99"; quantity.step = "1"; quantity.value = "1";
     quantity.style.cssText = "width:60px;background:#0c131c;color:white;border:1px solid #8a754f;padding:5px;font:inherit";
-    quantityLabel.append(quantity); options.append(equipLabel, quantityLabel); root.append(options, feedback);
+    quantityLabel.append(quantity); options.append(equipLabel, quantityLabel); root.append(options);
+    const custom=document.createElement("details"); const summary=document.createElement("summary"); summary.textContent="Custom gear modifiers (relative to base)"; custom.append(summary);
+    const modifiers=document.createElement("div");modifiers.style.cssText="display:flex;flex-wrap:wrap;gap:10px";custom.append(modifiers);
+    const field=(name:string)=>{const label=document.createElement("label");label.textContent=name+" ";const n=document.createElement("input");n.type="number";n.min="-50";n.max="50";n.value="0";n.style.cssText="width:60px";label.append(n);modifiers.append(label);return n;};
+    const hit=field("To-hit"),damage=field("To-damage"),ac=field("AC bonus");
+    const check=(name:string)=>{const label=document.createElement("label");label.textContent=name+" ";const c=document.createElement("input");c.type="checkbox";label.append(c);modifiers.append(label);return c;};
+    const unknown=check("Unidentified"),curse=check("Cursed");root.append(custom,feedback);
     const results = document.createElement("div"); results.style.cssText = "display:grid;gap:4px"; root.append(results);
     const navigation = document.createElement("div"); navigation.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px";
     const previous = document.createElement("button"), next = document.createElement("button");
@@ -109,6 +115,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
             button.style.cssText = BUTTON_STYLE + (selected ? ";background:#78562e;border-color:#f2c879" : "");
         });
         search.disabled = equip.disabled = quantity.disabled = !active;
+        custom.inert=!active; if(!active)custom.open=false;
         search.placeholder = category === "All" ? "Search all items…" : `Search ${category.toLowerCase()}…`;
         results.replaceChildren();
         if (!matching.length) results.textContent = "No matching items. Try All or change your search.";
@@ -126,7 +133,8 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
                 if (!active) return;
                 const amount = gear ? 1 : Number(quantity.value);
                 try {
-                    actions.give(entry.id, amount, gear && equip.checked);
+                    const config=gear&&(Number(hit.value)!==0||Number(damage.value)!==0||Number(ac.value)!==0||unknown.checked||curse.checked)?{toHit:Number(hit.value),toDamage:Number(damage.value),toAC:Number(ac.value),known:!unknown.checked,cursed:curse.checked}:undefined;
+                    actions.give(entry.id, amount, gear && equip.checked,config);
                     feedback.textContent = gear && equip.checked ? `Equipped ${entry.item.name}.` : `Added ${amount} × ${entry.item.name}.`;
                 } catch (error) { feedback.textContent = error instanceof Error ? error.message : String(error); }
                 actions.onChange();

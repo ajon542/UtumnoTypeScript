@@ -1,4 +1,4 @@
-import { OriginalLootQuality, originalQualityBonus, resolveOriginalQuality } from "./OriginalLootQuality";
+import { OriginalLootQuality, originalQualityBonus, resolveOriginalQuality, rollEquipmentPower, rollEquipmentBonuses } from "./OriginalLootQuality";
 import { ORIGINAL_ITEM_ALLOCATIONS } from "./OriginalPopulationData";
 /** Source-derived equipment kinds from Matt Craighead Utumno v1.0a6 dat/k_info.txt.
  * Weapon dice P: and base AC P: are source values. Spawn/quality formulas are adaptations.
@@ -73,7 +73,7 @@ export function chooseOriginalKind<T extends {depth:number;sourceId?:number}>(ki
  for(let i=0;i<eligible.length;i++){ticket-=weights[i];if(ticket<0)return eligible[i];}
  return eligible[eligible.length-1];
 }
-/** Small, depth-limited enchantments. No guaranteed enchantment, no deep item in starter shop. */
+/** Legacy positive-only fixture factory. Production loot uses createMysteryOriginal* below. */
 export function rollOriginalBonus(depth:number,rng:()=>number=Math.random):number {
  if(rng()>=Math.min(.35,.06+depth*.008))return 0;
  return 1+Math.floor(rng()*Math.min(3,1+Math.floor(depth/15)));
@@ -106,6 +106,18 @@ function buildOriginalArmor(k:OriginalArmorKind,bonus:number):Item {
   equipmentSlot:slot,defense:Math.max(0,k.armor+bonus),toHit:k.toHit,
   baseValue:k.value+bonus*bonus*30,originalKindId:k.sourceId,originalBaseDefense:k.baseAC,originalBaseToHit:k.toHit
  });
+}
+
+export function createMysteryOriginalWeapon(k:OriginalWeaponKind,depth:number,rng:()=>number=Math.random,quality:OriginalLootQuality="normal"):Item {
+ const power=rollEquipmentPower(depth,quality,rng), [hit,damage]=rollEquipmentBonuses(depth,power,2,rng);
+ return new Item(k.name,ItemType.Weapon,{damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage+damage},toHit:k.toHit+hit,attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),baseValue:k.value,originalMagicBaseValue:k.value,originalKindId:k.sourceId,originalBaseToHit:k.toHit,originalBaseToDamage:k.toDamage,equipmentKnown:false,cursed:power<0 && k.toHit+hit+k.toDamage+damage<0});
+}
+export function createMysteryOriginalArmor(k:OriginalArmorKind,depth:number,rng:()=>number=Math.random,quality:OriginalLootQuality="normal"):Item {
+ const power=rollEquipmentPower(depth,quality,rng), [bonus]=rollEquipmentBonuses(depth,power,1,rng);
+ return new Item(k.name,ItemType.Armor,{equipmentSlot:EquipmentSlot[k.slot as keyof typeof EquipmentSlot],defense:k.armor+bonus,toHit:k.toHit,baseValue:k.value,originalMagicBaseValue:k.value,originalKindId:k.sourceId,originalBaseDefense:k.baseAC,originalBaseToHit:k.toHit,equipmentKnown:false,cursed:power<0 && k.toAC+bonus<0});
+}
+export function generateMysteryOriginalEquipment(depth:number,weapon:boolean,rng:()=>number=Math.random):Item {
+ return weapon?createMysteryOriginalWeapon(chooseOriginalKind(ORIGINAL_WEAPON_KINDS,depth,rng),depth,rng):createMysteryOriginalArmor(chooseOriginalKind(ORIGINAL_ARMOR_KINDS,depth,rng),depth,rng);
 }
 
 export function generateOriginalWeapon(depth:number,rng:()=>number=Math.random):Item {

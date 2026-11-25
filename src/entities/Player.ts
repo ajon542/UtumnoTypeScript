@@ -586,34 +586,48 @@ export class Player extends Entity {
         return true;
     }
 
-    public equipItem(item: Item): void {
+    public equipItem(item: Item): boolean {
         const index = this.inventory.indexOf(item);
-        if (index < 0) return;
+        if (index < 0) return false;
         if (item.type === ItemType.Weapon) {
             const previous = this.equippedWeapon;
+            if (previous?.cursed) return false;
             this.inventory.splice(index, 1);
             if (previous) this.inventory.unshift(previous);
             this.equippedWeapon = item;
         } else if (item.type === ItemType.Armor) {
             const slot = item.equipmentSlot;
-            if (!slot || !EQUIPPABLE_ARMOR_SLOTS.includes(slot as ArmorSlot)) return;
+            if (!slot || !EQUIPPABLE_ARMOR_SLOTS.includes(slot as ArmorSlot)) return false;
             const armorSlot = slot as ArmorSlot;
             const previous = this.equippedArmorSlots[armorSlot];
+            if (previous?.cursed) return false;
             this.inventory.splice(index, 1);
             if (previous) this.inventory.unshift(previous);
             this.equippedArmorSlots[armorSlot] = item;
-        }
+        } else return false;
+        if (item.cursed) item.equipmentSensed = true;
+        return true;
     }
 
-    public unequipItem(item: Item): void {
+    public unequipItem(item: Item): boolean {
+        if (item.cursed) return false;
         if (this.equippedWeapon === item) {
             this.equippedWeapon = undefined;
         } else {
             const slot = EQUIPPABLE_ARMOR_SLOTS.find(slot => this.equippedArmorSlots[slot] === item);
-            if (!slot) return;
+            if (!slot) return false;
             delete this.equippedArmorSlots[slot];
         }
         this.inventory.unshift(item);
+        return true;
+    }
+
+    public removeEquipmentCurses(): boolean {
+        let changed = false;
+        for (const item of [this.equippedWeapon, ...Object.values(this.equippedArmorSlots)]) {
+            if (item?.cursed) { item.cursed = false; item.equipmentSensed = true; changed = true; }
+        }
+        return changed;
     }
 
     private weaponEvaluationContext() {
