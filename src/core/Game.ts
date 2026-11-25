@@ -130,7 +130,7 @@ export class Game {
         }
         this.app.stage.addChild(this.world);
         this.app.stage.addChild(this.hud);
-        this.monsterStatusText.position.set(16, 226);
+        this.monsterStatusText.position.set(16, this.hud.topBarHeight + 8);
         this.app.stage.addChild(this.monsterStatusText);
         this.hud.setItemIdentification(this.itemIdentification);
         this.shopSystem.setItemIdentification(this.itemIdentification);
@@ -156,9 +156,13 @@ export class Game {
             ([dx, dy]) => this.runArenaRandom(() => this.redirectPlayerStep(dx, dy)),
             () => !this.suspended && !this.disposed,
             (x, y) => {
-                if (!this.hud.isInventoryButtonAt(x, y)) return false;
-                this.input.clear();
-                this.runArenaRandom(() => this.handleKeyDown({ key: "i", repeat: false }));
+                if (!this.hud.isPlayerBarAt(x, y)) return false;
+                const tab = this.hud.playerMenuAt(x, y);
+                if (tab && !this.player.isParalyzed) {
+                    this.input.clear();
+                    this.runArenaRandom(() => this.hud.toggleInventory(this.player.inventory,
+                        this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots, tab));
+                }
                 return true;
             }
         );
@@ -340,6 +344,10 @@ export class Game {
         this.trapAlertRemainingMs = Math.max(0, this.trapAlertRemainingMs - deltaMs);
         this.playerRenderer.setHealthBar(this.player.health, this.player.maxHealth, this.playerHealthBarTimeMs > 0);
         this.camera.update(this.app.screen.width, this.app.screen.height);
+        this.monsterStatusText.position.set(16, this.hud.topBarHeight + 8);
+        this.monsterStatusText.style.wordWrap = true;
+        this.monsterStatusText.style.wordWrapWidth = Math.max(1, this.app.screen.width - 32);
+        this.monsterStatusText.visible = !this.hud.isInventoryOpen && !this.shopSystem.isOpen;
         const promptTarget = this.entrancePrompt.visible ? 1 : 0;
         this.entrancePromptOpacity += (promptTarget - this.entrancePromptOpacity) * Math.min(1, deltaMs / 110);
         this.entrancePrompt.alpha = this.entrancePromptOpacity;

@@ -39,12 +39,12 @@ try {
     // Exercise the actual native canvas pointer listener, not just a HUD helper.
     app.canvas.getBoundingClientRect = () => ({left:0,top:0,width:1024,height:768});
     const click = (x,y) => app.canvas.dispatch('pointerdown',{button:0,clientX:x,clientY:y});
-    assert(hud.isInventoryButtonAt(20,720));
+    assert(hud.playerMenuAt(845,31) === 'inventory');
     game.input.mouseDestination={x:1,y:1};
-    click(20,720);
+    click(845,31);
     assert(hud.isInventoryOpen);
     assert.equal(game.input.mouseDestination,null);
-    assert(!hud.isInventoryButtonAt(20,720));
+    assert.equal(hud.playerMenuAt(845,31),undefined);
     b.equipmentKnown = false;
     hud.updateInventory([a],b,undefined,{});
     assert(hud.inventoryWindow.children.some(node=>node.text==='Base +1 DMG'));
@@ -53,13 +53,13 @@ try {
     assert(hud.inventoryWindow.children.some(node=>node.text==='Base +2 DEF'));
     rt.tap('Escape');
     assert(!hud.isInventoryOpen);
-    assert(hud.isInventoryButtonAt(20,720));
+    assert(hud.playerMenuAt(845,31) === 'inventory');
     rt.tap('i'); assert(hud.isInventoryOpen);
     rt.tap('i'); assert(!hud.isInventoryOpen);
     // Resize hit target along with the visible control.
     hud.resizeShop(800,600);
-    assert(!hud.isInventoryButtonAt(20,720));
-    assert(hud.isInventoryButtonAt(20,552));
+    assert.equal(hud.playerMenuAt(845,31),undefined);
+    assert.equal(hud.playerMenuAt(500,125),'inventory');
     hud.resizeShop(1024,768);
     // Loot added after the actor must still sort behind it on the same row.
     const bag = new GroundItem(game.player.x,game.player.y,{gold:1,items:[]});
@@ -72,10 +72,10 @@ try {
     assert.equal(game.depth,1);
     assert.equal(game.player.level,1);
     game.gameOver();
-    assert(!hud.isInventoryButtonAt(20,720));
+    assert.equal(hud.playerMenuAt(845,31),undefined);
     rt.tap('Enter');
     assert.equal(game.depth,0);
     assert.equal(game.player.level,1);
-    assert(hud.isInventoryButtonAt(20,720));
+    assert(hud.playerMenuAt(845,31) === 'inventory');
     console.log('PASS town start, dungeon entry, death restart, HUD click/keyboard/resize and same-row loot layering');
 } finally { rt.dispose(); }

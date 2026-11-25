@@ -12,7 +12,9 @@ import { warriorAttackIntervalMs, warriorBlowsPerRound } from "../systems/Origin
 import { INVENTORY_LAYOUT } from "./InventoryLayout";
 import { characterSummary, formatCharacterStat } from "./CharacterSummary";
 
-type InventoryTab = "inventory" | "character";
+import { depthLabel, HudMenu, PlayerHudBar } from "./PlayerHudBar";
+
+type InventoryTab = HudMenu;
 
 export class HudRenderer extends Container {
     private itemKnowledge?: ItemIdentification;
@@ -85,18 +87,10 @@ export class HudRenderer extends Container {
         } : undefined;
         return equipmentComparison(item, worn, context);
     }
-    private readonly depthText: Text;
-    private readonly healthText: Text;
-    private readonly healthBar = new Graphics();
-    private readonly experienceBar = new Graphics();
+    private readonly playerBar = new PlayerHudBar();
     private readonly gameOverText: Text;
     private readonly restartText: Text;
-    private readonly levelText: Text;
-    private readonly experienceText: Text;
     private readonly inventoryText: Text;
-    private readonly inventoryButton = new Container();
-    private static readonly inventoryButtonWidth = 148;
-    private static readonly inventoryButtonHeight = 38;
     private readonly inventoryWindow = new Container();
     private readonly inventoryBackdrop = new Graphics();
     private selectedInventoryIndex = 0;
@@ -127,9 +121,6 @@ export class HudRenderer extends Container {
     }
     public onInventoryAction?: (key: string) => void;
     private inventoryHeroFrames: Texture[] = [];
-    private readonly attackText: Text;
-    private readonly defenseText: Text;
-    private readonly goldText: Text;
     private readonly shopText: Text;
     private readonly shopWindow = new Container();
     private readonly shopBackdrop = new Graphics();
@@ -149,28 +140,12 @@ export class HudRenderer extends Container {
 
     constructor() {
         super();
-        this.depthText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
-        this.depthText.position.set(16, 16);
-        this.healthText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
-        this.healthText.position.set(16, 42);
-        this.healthBar.position.set(16, 65);
         this.gameOverText = new Text({ text: "YOU DIED", style: { fill: 0xffffff, fontSize: 40 } });
         this.gameOverText.anchor.set(0.5);
         this.gameOverText.visible = false;
         this.restartText = new Text({ text: "PRESS ENTER TO RESTART", style: { fill: 0xffffff, fontSize: 20 } });
         this.restartText.anchor.set(0.5);
         this.restartText.visible = false;
-        this.levelText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
-        this.levelText.position.set(16, 82);
-        this.experienceText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 20 } });
-        this.experienceText.position.set(16, 108);
-        this.experienceBar.position.set(16, 131);
-        this.attackText = new Text({ text: "ATTACK: 1", style: { fill: 0xffffff, fontSize: 20 } });
-        this.attackText.position.set(16, 148);
-        this.defenseText = new Text({ text: "DEFENSE: 0", style: { fill: 0xffffff, fontSize: 20 } });
-        this.defenseText.position.set(16, 174);
-        this.goldText = new Text({ text: "GOLD: 0", style: { fill: 0xffd700, fontSize: 20 } });
-        this.goldText.position.set(16, 200);
         this.inventoryText = new Text({ text: "", style: { fill: 0xffffff, fontSize: 18 } });
         this.inventoryText.position.set(16, 234);
         this.inventoryText.visible = false;
@@ -216,7 +191,7 @@ export class HudRenderer extends Container {
             text: "",
             style: { fill: 0xffdd88, fontSize: 18 }
         });
-        this.stairPromptText.position.set(300, 65);
+        this.stairPromptText.anchor.set(0.5, 0);
 
         this.lootNotificationText = new Text({
             text: "",
@@ -230,54 +205,39 @@ export class HudRenderer extends Container {
         this.lootNotificationText.anchor.set(1, 0);
         this.lootNotificationText.visible = false;
 
-        const inventoryButtonBackground = new Graphics().roundRect(0, 0, HudRenderer.inventoryButtonWidth, HudRenderer.inventoryButtonHeight, 5)
-            .fill(0x242b30).roundRect(0, 0, HudRenderer.inventoryButtonWidth, HudRenderer.inventoryButtonHeight, 5)
-            .stroke({color: 0xc6a579, width: 2});
-        const bag = new Graphics().roundRect(12, 12, 18, 17, 3).fill(0x9b7950)
-            .roundRect(16, 6, 10, 9, 3).stroke({color: 0xe0c392, width: 2})
-            .rect(15, 18, 12, 7).stroke({color: 0xe0c392, width: 1});
-        const inventoryButtonLabel = new Text({text: "Inventory [I]", style: {fontSize: 15, fill: 0xf1d4a0}});
-        inventoryButtonLabel.position.set(39, 10);
-        inventoryButtonLabel.eventMode = "none";
-        this.inventoryButton.addChild(inventoryButtonBackground, bag, inventoryButtonLabel);
-        this.inventoryButton.eventMode = "static";
-        this.inventoryButton.cursor = "pointer";
-        this.positionInventoryButton();
         this.addChild(
-            this.depthText,
-            this.healthText,
-            this.healthBar,
-            this.levelText,
-            this.experienceText,
-            this.experienceBar,
-            this.attackText,
-            this.defenseText,
-            this.goldText,
+            this.playerBar,
             this.gameOverText,
             this.restartText,
             this.inventoryText,
-            this.inventoryButton,
+            this.stairPromptText,
             this.inventoryWindow,
             this.shopWindow,
-            this.stairPromptText,
             this.lootNotificationText
         );
+        this.resizePlayerBar();
     }
 
-    private positionInventoryButton(): void {
-        this.inventoryButton?.position.set(16, Math.max(0, this.shopScreenHeight - HudRenderer.inventoryButtonHeight - 16));
+    public get topBarHeight(): number { return this.playerBar.topHeight; }
+
+    private resizePlayerBar(): void {
+        this.playerBar.resize(this.shopScreenWidth, this.shopScreenHeight);
+        this.stairPromptText.position.set(this.shopScreenWidth / 2, this.topBarHeight + 48);
+        this.resizeLootNotification(this.shopScreenWidth);
     }
 
-    /** Screen-space hit test used before InputSystem converts a click into a dungeon destination. */
-    public isInventoryButtonAt(x: number, y: number): boolean {
-        if (!this.visible || !this.inventoryButton?.visible || this.isInventoryOpen || this.isShopOpen || this.gameOverText.visible) return false;
-        const position = this.inventoryButton.position;
-        return x >= position.x && x < position.x + HudRenderer.inventoryButtonWidth
-            && y >= position.y && y < position.y + HudRenderer.inventoryButtonHeight;
+    public isPlayerBarAt(x: number, y: number): boolean {
+        return this.visible && this.playerBar.containsScreenPoint(x, y);
+    }
+
+    /** All header clicks are consumed before world navigation; only the two menu buttons open menus. */
+    public playerMenuAt(x: number, y: number): HudMenu | undefined {
+        if (!this.visible || this.isInventoryOpen || this.isShopOpen || this.gameOverText.visible) return undefined;
+        return this.playerBar.menuAt(x, y);
     }
 
     private refreshInventoryButton(): void {
-        if (this.inventoryButton) this.inventoryButton.visible = !this.isInventoryOpen && !this.isShopOpen && !this.gameOverText.visible;
+        this.playerBar?.setMenusEnabled(!this.isInventoryOpen && !this.isShopOpen && !this.gameOverText?.visible);
     }
 
     public setStairPrompt(message: string): void {
@@ -289,33 +249,15 @@ export class HudRenderer extends Container {
 
     public setDepth(depth: number): void {
         this.characterDepth = depth;
-        this.depthText.text = `DEPTH: ${depth}`;
+        this.playerBar.setDepth(depth);
     }
 
-    public setHealth(health: number, maxHealth: number): void {
-        this.healthText.text = `HEALTH: ${health} / ${maxHealth}`;
-        const fraction = Math.max(0, Math.min(1, health / Math.max(1, maxHealth)));
-        const color = fraction > 0.6 ? 0x39b76d : fraction > 0.3 ? 0xe8a33d : 0xe04a4a;
-        this.healthBar.clear().roundRect(0, 0, 190, 9, 3).fill(0x332b2b)
-            .roundRect(0, 0, 190 * fraction, 9, 3).fill(color);
-    }
-
-    public setLevel(level: number): void {
-        this.levelText.text = `LEVEL: ${level}`;
-    }
-
+    public setHealth(health: number, maxHealth: number): void { this.playerBar.setHealth(health, maxHealth); }
+    public setLevel(level: number): void { this.playerBar.setLevel(level); }
     public setExperience(experience: number, experienceToNextLevel: number): void {
-        this.experienceText.text = `XP: ${experience} / ${experienceToNextLevel}`;
-        const fraction = Math.max(0, Math.min(1, experience / Math.max(1, experienceToNextLevel)));
-        this.experienceBar.clear()
-            .roundRect(0, 0, 190, 9, 3).fill(0x253047)
-            .roundRect(0, 0, 190 * fraction, 9, 3).fill(0x4595f5);
+        this.playerBar.setExperience(experience, experienceToNextLevel);
     }
-
-    public setCombatStats(attack: number | string, defense: number | string): void {
-        this.attackText.text = `DAMAGE: ${attack}`;
-        this.defenseText.text = `DEFENSE: ${defense}`;
-    }
+    public setCombatStats(attack: number | string, defense: number | string): void { this.playerBar.setCombatStats(attack, defense); }
 
     public showGameOver(screenWidth: number, screenHeight: number): void {
         this.gameOverText.position.set(screenWidth / 2, screenHeight / 2 - 20);
@@ -348,8 +290,9 @@ export class HudRenderer extends Container {
         this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
     }
 
-    public toggleInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = this.lastArmorSlots): void {
+    public toggleInventory(items: Item[], equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = this.lastArmorSlots, tab?: InventoryTab): void {
         if (this.isInventoryOpen) { this.hideInventory(); return; }
+        if (tab) this.selectedInventoryTab = tab;
         this.inventoryWindow.visible = true;
         this.refreshInventoryButton();
         this.inventoryPage = 0;
@@ -619,7 +562,7 @@ export class HudRenderer extends Container {
     }
 
     public setGold(gold: number): void {
-        this.goldText.text = `GOLD: ${gold}`;
+        this.playerBar.setGold(gold);
     }
 
     private renderCharacterTab(): void {
@@ -632,7 +575,7 @@ export class HudRenderer extends Container {
         const unknownGear=player.wornEquipment().some(i=>!i.equipmentKnown);
         const gold = 0xffd58a, light = 0xf1d4a0, muted = 0xcbb69b, red = 0xf18b83;
         this.invText("HUMAN WARRIOR", 34, 95, 20, gold);
-        this.invText(`Level ${player.level}  •  ${this.characterDepth > 0 ? `Dungeon depth ${this.characterDepth}` : "Town"}`, 34, 124, 14, muted);
+        this.invText(`Level ${player.level}  •  ${depthLabel(this.characterDepth)}`, 34, 124, 14, muted);
         this.invText("ATTRIBUTES", 34, 158, 16, gold);
         this.invText("Current", 239, 160, 12, muted, true);
         this.invText("Max", 311, 160, 12, muted, true);
@@ -690,7 +633,7 @@ export class HudRenderer extends Container {
     public resizeShop(screenWidth: number, screenHeight: number): void {
         this.shopScreenWidth = screenWidth;
         this.shopScreenHeight = screenHeight;
-        this.positionInventoryButton();
+        this.resizePlayerBar();
         if (this.isInventoryOpen) this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
         if (this.shopWindow.visible && this.currentShop) {
             this.updateShop(this.currentShop, this.currentGold, this.currentItems, this.currentMode,
@@ -974,7 +917,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
     
     public resizeLootNotification(screenWidth: number): void {
         this.lootNotificationText.anchor.set(1, 0);
-        this.lootNotificationText.position.set(screenWidth - 100, 50);
+        this.lootNotificationText.position.set(screenWidth - 16, this.topBarHeight + 48);
     }
 
     public hideLootNotification(): void {

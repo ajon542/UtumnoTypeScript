@@ -19,6 +19,7 @@
     "simulate:arena": "node scripts/simulate-arena.cjs",
     "validate:arena-simulation": "node scripts/validate-arena-simulation.cjs",
     "validate:jewellery": "node scripts/validate-jewellery.cjs",
+    "validate:player-hud": "node scripts/validate-player-hud.cjs",
     "validate:playtest-refinements": "node scripts/validate-playtest-refinements.cjs",
     "validate:weapon-properties": "node scripts/validate-weapon-properties.cjs",
     "validate:equipment-properties": "node scripts/validate-equipment-properties.cjs",

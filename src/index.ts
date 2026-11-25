@@ -3,6 +3,7 @@ import {
     Assets
  } from "pixi.js";
 import { Game } from "./core/Game";
+import { HUD_ASSET_PATHS } from "./rendering/PlayerHudBar";
 import { TOWN_PATH_WEAR_TEXTURES } from "./rendering/TownTextureManifest";
 declare const __UTUMNO_DEV__: boolean;
 
@@ -23,7 +24,7 @@ async function main(): Promise<void> {
     const attackFrames = ["down", "left", "right", "up"].flatMap(direction =>
         Array.from({ length: 6 }, (_, i) => `assets/sprites/player-attack/${direction}-${i}.png`)
     );
-    await Assets.load([...walkingFrames, ...attackFrames,
+    await Assets.load([...walkingFrames, ...attackFrames, ...HUD_ASSET_PATHS,
         "assets/dungeon/lantern-left.png",
         "assets/dungeon/lantern-right.png",
         "assets/dungeon/lantern-top.png",
