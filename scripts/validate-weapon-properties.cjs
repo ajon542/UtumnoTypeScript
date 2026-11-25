@@ -18,7 +18,7 @@ const elements=['ACID','ELEC','FIRE','COLD','POIS'];
 for(const [flag,[race,factor]] of Object.entries(slays)){
  assert.equal(m([flag],[race]).multiplier,factor);assert.equal(m([flag],[]).multiplier,1);
 }
-for(const element of elements){const flag='BRAND_'+element;assert.equal(m([flag],[]).multiplier,3);assert.deepEqual(m([flag],['IM_'+element]),{multiplier:1,applied:[],immune:[flag]});}
+for(const element of elements){const flag='BRAND_'+element;assert.equal(m([flag],[]).multiplier,3);assert.deepEqual(m([flag],['IM_'+element]),{multiplier:1,slayMultiplier:1,brandMultiplier:1,applied:[],immune:[flag]});}
 for(const element of ['FIRE','COLD']){
  assert.equal(m(['BRAND_'+element],['HURT_'+element]).multiplier,5);
  assert.equal(m(['BRAND_'+element],['HURT_'+element,'IM_'+element]).multiplier,5); // independent source checks

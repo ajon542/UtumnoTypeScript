@@ -33,6 +33,7 @@ btn('Scrolls').click();grants()[0].click();assert(/scroll/i.test(granted.at(-1).
 btn('Weapons').click();input('checkbox').checked=false;input('checkbox').handlers.change();assert(grants().every(x=>x.textContent==='Add'));grants()[0].click();assert.equal(granted.at(-1).qty,1);assert.equal(granted.at(-1).equip,false);
 input('search').value='zzzzzzz';input('search').handlers.input();assert.equal(grants().length,0);assert(panel.textContent.includes('No matching items'));assert(btn('Next').disabled);
 console.log('PASS slot filters, search, pagination, equipment preview, grant/equip, quantities, empty results and inactive controls');
+btn('Egos').click();input('search').value='of fire';input('search').handlers.input();assert(grants().length>0);assert(grants().every(x=>x.attrs['aria-label'].includes('of fire')));grants()[0].click();assert.equal(granted.at(-1).item.originalEgoId,74);assert(granted.at(-1).item.equipmentKnown);input('search').value='';input('search').handlers.input();btn('Weapons').click();console.log('PASS deterministic named ego browser presets');
 // The property editor must load current values and never mutate on draft input.
 const named=(name)=>panel.all().find(x=>x.tag==='input'&&x.attrs['aria-label']===name);
 const editWeapon=()=>panel.all().find(x=>x.tag==='button'&&x.attrs['aria-label']?.startsWith('Edit Weapon:'));

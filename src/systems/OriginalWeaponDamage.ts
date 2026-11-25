@@ -15,6 +15,8 @@ const BRANDS: ReadonlyArray<readonly [WeaponDamageFlag, string, string?]> = [
 ];
 export interface WeaponMultiplierResult {
     multiplier: number;
+    slayMultiplier: number;
+    brandMultiplier: number;
     /** All applicable properties, not cumulative multipliers. */
     applied: WeaponDamageFlag[];
     /** Brands blocked by immunity (physical dice still apply). */
@@ -24,11 +26,11 @@ export interface WeaponMultiplierResult {
  * not names or source taxonomy. Vulnerability is tested independently of
  * immunity as in the source. No RNG or additional damage/status events. */
 export function originalWeaponMultiplier(weapon: readonly EquipmentFlag[], race: readonly string[]): WeaponMultiplierResult {
-    let multiplier = 1;
+    let slayMultiplier = 1, brandMultiplier = 1;
     const applied: WeaponDamageFlag[] = [], immune: WeaponDamageFlag[] = [];
     for (const [flag, target, factor] of SLAYS) {
         if (weapon.includes(flag) && race.includes(target)) {
-            applied.push(flag); multiplier = Math.max(multiplier, factor);
+            applied.push(flag); slayMultiplier = Math.max(slayMultiplier, factor);
         }
     }
     for (const [flag, immunity, vulnerability] of BRANDS) {
@@ -37,10 +39,10 @@ export function originalWeaponMultiplier(weapon: readonly EquipmentFlag[], race:
         const blocked = race.includes(immunity);
         if (blocked) immune.push(flag);
         if (vulnerable || !blocked) {
-            applied.push(flag); multiplier = Math.max(multiplier, vulnerable ? 5 : 3);
+            applied.push(flag); brandMultiplier = Math.max(brandMultiplier, vulnerable ? 5 : 3);
         }
     }
-    return { multiplier, applied, immune };
+    return { multiplier: Math.max(slayMultiplier, brandMultiplier), slayMultiplier, brandMultiplier, applied, immune };
 }
 
 /** Early runtime definitions omit some flags; always consult the full original race. */

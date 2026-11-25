@@ -3,7 +3,7 @@ import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/Origi
 import type { EquipmentProperties } from "../items/EquipmentProperties";
 import { Item, ItemType, ConsumableEffect, type ItemOptions } from "../items/Item";
 import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot } from "../items/EquipmentSlot";
-import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createBaseOriginalWeapon, createBaseOriginalArmor } from "../data/OriginalEquipment";
+import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createBaseOriginalWeapon, createBaseOriginalArmor, createOriginalEgoExample } from "../data/OriginalEquipment";
 import { ORIGINAL_CONSUMABLE_KINDS, createOriginalConsumable } from "../data/OriginalConsumables";
 import { CONSUMABLE_DEFINITIONS, createConsumableItem, createWeaponItem } from "../items/ItemFactory";
 import { WEAPON_DEFINITIONS } from "../data/WeaponConfig";
@@ -13,8 +13,20 @@ import type { Player } from "../entities/Player";
 import type { ItemIdentification } from "../systems/ItemIdentification";
 import { statIndex } from "../systems/WarriorStartingAttributes";
 
+import { ORIGINAL_EGO_KINDS, originalEgoTickets, isOriginalEgoSupported } from "../data/OriginalEgos";
+// One representative original base kind per supported ego ID. No catalogue
+// enumeration consumes the gameplay RNG or changes production allocation.
+const egoExamples=ORIGINAL_EGO_KINDS.flatMap(ego=>{
+    if(!isOriginalEgoSupported(ego))return [];
+    const power=ego.cost===0?-2:2;
+    const kindId=[43,103,130,125,91,98,95,123].find(id=>originalEgoTickets(id,power).includes(ego.id));
+    if(kindId===undefined)return [];
+    const create=()=>createOriginalEgoExample(kindId,ego.id);
+    return [{id:`ego:${kindId}:${ego.id}`,label:`Ego — ${create().equipmentLabel}`,create}];
+});
 /** Stable developer catalogue, no random enchantments. Actual Item factories. */
 export const ARENA_ITEMS = [
+    ...egoExamples,
     ...ORIGINAL_WEAPON_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Weapon — ${k.name}`,create:()=>createBaseOriginalWeapon(k)})),
     ...ORIGINAL_ARMOR_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Armour — ${k.name}`,create:()=>createBaseOriginalArmor(k)})),
     ...WEAPON_DEFINITIONS.map((k,i)=>({id:`weapon:${i}`,label:`Weapon — ${k.name} (adapter)`,create:()=>createWeaponItem(k,k.damageOptions[0])})),
@@ -37,6 +49,7 @@ const itemSnapshot=(item:Item, knowledge:ItemIdentification):ItemSnapshot=>({
     ...(item.fuel!==undefined?{fuel:item.fuel}:{}),effect:item.effect,baseValue:item.baseValue,damage:item.damage?{...item.damage}:undefined,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot,
     ...(item.additionalDamage?{additionalDamage:item.additionalDamage}:{}),visualId:item.visualId,toHit:item.toHit,attackIntervalMs:item.attackIntervalMs,originalKindId:item.originalKindId,originalBaseToHit:item.originalBaseToHit,
     originalBaseToDamage:item.originalBaseToDamage,originalBaseDefense:item.originalBaseDefense,originalArtifact:item.originalArtifact,
+    ...(item.originalEgoId!==undefined?{originalEgoId:item.originalEgoId}:{}),
     ...(item.type===ItemType.Consumable?{}:{equipmentKnown:item.equipmentKnown,cursed:item.cursed,equipmentSensed:item.equipmentSensed,originalMagicBaseValue:item.originalMagicBaseValue,equipmentProperties:item.equipmentProperties})
 });
 export function exportArenaProfile(p:Player, knowledge:ItemIdentification) {

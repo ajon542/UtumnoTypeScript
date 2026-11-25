@@ -1,3 +1,4 @@
+import { ORIGINAL_EGO_BY_ID, isOriginalEgoSupported, originalEgoTickets } from "../data/OriginalEgos";
 import { assertWeaponDamageProperties, normalizeEquipmentProperties, type EquipmentProperties } from "./EquipmentProperties";
 import { calculateItemValue, calculateSellValue } from "./ItemValuation";
 
@@ -44,6 +45,7 @@ export interface ItemOptions {
     originalBaseToDamage?: number;
     originalBaseDefense?: number;
     originalArtifact?: boolean;
+    originalEgoId?: number;
     equipmentKnown?: boolean;
     cursed?: boolean;
     equipmentSensed?: boolean;
@@ -76,6 +78,7 @@ export class Item {
     public readonly originalBaseToDamage: number;
     public readonly originalBaseDefense: number;
     public readonly originalArtifact: boolean;
+    public readonly originalEgoId?: number;
 
     constructor(
         name: string,
@@ -96,7 +99,7 @@ export class Item {
         // Existing whole-outfit armour is treated as chest armour during migration.
         this.equipmentSlot = options.equipmentSlot ?? (type === ItemType.Armor ? EquipmentSlot.Chest : type === ItemType.Weapon ? EquipmentSlot.MainHand : undefined);
         this.additionalDamage = options.additionalDamage ?? 0;
-        if (!Number.isSafeInteger(this.additionalDamage) || Math.abs(this.additionalDamage)>1000 || (this.additionalDamage && (type!==ItemType.Armor || !isJewellerySlot(this.equipmentSlot)))) throw new Error("Invalid jewellery damage bonus.");
+        if (!Number.isSafeInteger(this.additionalDamage) || Math.abs(this.additionalDamage)>1000 || (this.additionalDamage && (type!==ItemType.Armor || !(isJewellerySlot(this.equipmentSlot)||this.equipmentSlot===EquipmentSlot.Hands||this.equipmentSlot===EquipmentSlot.Cloak)))) throw new Error("Invalid equipment damage bonus.");
         this.visualId = options.visualId;
         this.toHit = options.toHit ?? 0;
         this.attackIntervalMs = options.attackIntervalMs;
@@ -110,6 +113,13 @@ export class Item {
         this.originalBaseToDamage = options.originalBaseToDamage ?? 0;
         this.originalBaseDefense = options.originalBaseDefense ?? this.defense;
         this.originalArtifact = options.originalArtifact ?? false;
+        if(options.originalEgoId!==undefined){
+            const ego=ORIGINAL_EGO_BY_ID.get(options.originalEgoId);
+            if(!ego||!isOriginalEgoSupported(ego)||this.originalArtifact||type===ItemType.Consumable||this.originalKindId===undefined||options.originalMagicBaseValue===undefined||
+                (type===ItemType.Weapon)!==(this.originalKindId>=30&&this.originalKindId<=72)||
+                ![...originalEgoTickets(this.originalKindId,2),...originalEgoTickets(this.originalKindId,-2)].includes(ego.id))throw new Error("Invalid original ego item.");
+            this.originalEgoId=ego.id;
+        }
         this.equipmentKnown = options.equipmentKnown ?? true;
         this.cursed = options.cursed ?? false;
         this.equipmentSensed = options.equipmentSensed ?? false;
@@ -138,6 +148,7 @@ export class Item {
 
     public get equipmentFeeling(): string {
         if(this.cursed) return "cursed";
+        if(this.originalEgoId!==undefined) return ORIGINAL_EGO_BY_ID.get(this.originalEgoId)?.cost===0 ? "broken" : "excellent";
         if(isJewellerySlot(this.equipmentSlot)) return this.equipmentProperties || this.toHit>0 || this.additionalDamage>0 || this.defense>0 ? "good" : "average";
         const bonus = this.type === ItemType.Weapon ? this.toHit + (this.damage?.bonus ?? 0) : this.defense-this.originalBaseDefense;
         return bonus > 0 ? "good" : "average";
@@ -152,9 +163,11 @@ export class Item {
             return base + (this.cursed ? " {cursed}" : "");
         }
         if (!this.equipmentKnown) return base + (this.equipmentSensed ? ` {${this.equipmentFeeling}}` : " {?}");
+        const ego = this.originalEgoId===undefined?undefined:ORIGINAL_EGO_BY_ID.get(this.originalEgoId);
+        const identifiedName = ego ? `${base} ${ego.suffix}` : base;
         const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
         const bonus = this.type === ItemType.Weapon ? ` (${signed(this.toHit)},${signed(this.damage?.bonus ?? 0)})` : ` [${this.originalBaseDefense},${signed(this.defense-this.originalBaseDefense)}]`;
-        return (this.originalMagicBaseValue === undefined ? this.name : base + bonus) + (this.cursed ? " {cursed}" : "");
+        return (this.originalMagicBaseValue === undefined ? this.name : identifiedName + bonus) + (this.cursed ? " {cursed}" : "");
     }
 
     public get value(): number {
@@ -165,10 +178,13 @@ export class Item {
             return this.baseValue + 100*(this.toHit+this.additionalDamage+this.defense) + 200*statValues.reduce((sum,n)=>sum+n,0);
         }
         if (this.originalMagicBaseValue !== undefined) {
-            // Numeric portion of object.cpp GetValueReal; no ego/artifact valuation yet.
+            // Source base-kind + ego cost; ordinary numeric valuation remains unchanged.
+            const ego = this.originalEgoId===undefined?undefined:ORIGINAL_EGO_BY_ID.get(this.originalEgoId);
+            const stats=Object.values(this.equipmentProperties?.statBonuses??{});
+            if(ego&&(ego.cost===0||stats.some(n=>n<0)))return 0;
             const bonus = this.type === ItemType.Weapon ? this.toHit + (this.damage?.bonus ?? 0) : this.defense - this.originalBaseDefense;
             if(bonus<0 || !this.originalMagicBaseValue) return 0;
-            return Math.max(0, this.originalMagicBaseValue + 100 * (bonus+(this.type===ItemType.Armor?this.toHit:0)));
+            return Math.max(0, this.originalMagicBaseValue + (ego?.cost??0) + (ego?200*stats.reduce((a,b)=>a+b,0):0) + 100 * (bonus+(this.type===ItemType.Armor?this.toHit+this.additionalDamage:0)));
         }
         return calculateItemValue(
             this.type === ItemType.Weapon ? "weapon" :

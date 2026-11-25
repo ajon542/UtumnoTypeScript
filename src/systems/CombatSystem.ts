@@ -47,7 +47,7 @@ export class CombatSystem {
         } else {
             // Unarmed combat does not use critical_norm in the original source.
             damage = player.attackPower + 1;
-            observeDamage?.({multiplier:1,applied:[],immune:[],baseRoll:1,multipliedRoll:1,criticalTier:"none",afterCritical:1,
+            observeDamage?.({multiplier:1,slayMultiplier:1,brandMultiplier:1,applied:[],immune:[],baseRoll:1,multipliedRoll:1,criticalTier:"none",afterCritical:1,
                 weaponBonus:0,playerBonus:player.attackPower,finalDamage:nonNegativeDamage(damage)});
         }
 

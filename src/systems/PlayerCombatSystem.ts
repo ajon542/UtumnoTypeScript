@@ -1,3 +1,4 @@
+import { diagnosticWeaponName, formatDamageBreakdown } from "./CombatDiagnostics";
 import type { CombatObserver } from "./CombatTelemetry";
 import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
@@ -40,7 +41,8 @@ export class PlayerCombatSystem {
         let breakdown: MeleeDamageBreakdown | undefined;
         const hit = this.combatSystem.attack(player, monster, this.observer ? detail => { breakdown=detail; } : undefined);
         const damage = healthBefore - monster.health;
-        this.observer?.({kind:hit?"player-hit":"player-miss", monster:monster.type, weapon:player.equippedWeapon?.name??"Unarmed", hpLost:damage, before:healthBefore, after:monster.health, cooldownMs:this.attackCooldown, ...(breakdown?{damageBreakdown:breakdown}:{})});
+        const weaponName = diagnosticWeaponName(player, !!this.observer);
+        this.observer?.({kind:hit?"player-hit":"player-miss", monster:monster.type, weapon:weaponName, weaponBaseName:player.equippedWeapon?.name??"Unarmed", weaponEgoId:player.equippedWeapon?.originalEgoId??null, hpLost:damage, before:healthBefore, after:monster.health, cooldownMs:this.attackCooldown, ...(breakdown?{damageBreakdown:breakdown}:{})});
         // Diagnostic only: do not alter or add any RNG calls to original melee.
         const accuracy = (() => {
             const armorToHit = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);
@@ -50,7 +52,7 @@ export class PlayerCombatSystem {
             const ac = monster.originalArmorClass ?? 0;
             return ` | Stat To-Hit +${statToHit} | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac, !player.isBlind && originalMonsterDetected(monster, player), statToHit) * 100).toFixed(1)}% | Blows ${warriorBlowsPerRound(player.equippedWeapon, player.strengthIndex, player.dexterityIndex)} | Attack Interval ${Math.round(this.attackCooldown)}ms`;
         })();
-        console.log(`[UTUMNO][BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${player.equippedWeapon?.name ?? "Unarmed"} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}${accuracy}`);
+        console.log(`[UTUMNO][BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${weaponName} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}${accuracy}${breakdown ? formatDamageBreakdown(breakdown) : ""}`);
         if (!monster.isDead) return false;
         this.observer?.({kind:"player-kill", monster:monster.type});
         const xpAwarded = player.gainMonsterExperience(monster.originalExperienceNumerator ?? monster.experienceReward);

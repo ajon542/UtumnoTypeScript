@@ -541,7 +541,7 @@ export class HudRenderer extends Container {
             }
             if (item.type === ItemType.Armor && !lightKind(item) && !isJewellerySlot(item.equipmentSlot) && item.originalKindId !== undefined && item.equipmentKnown) {
                 const bonus = item.defense - item.originalBaseDefense;
-                this.invText(`Base AC: ${item.originalBaseDefense} | Enchantment: ${bonus >= 0 ? "+" : ""}${bonus}`,
+                this.invText(`Base AC: ${item.originalBaseDefense} | Enchantment: ${bonus >= 0 ? "+" : ""}${bonus}${item.originalEgoId!==undefined&&(item.toHit||item.additionalDamage)?` | Hit ${item.toHit} / Dmg ${item.additionalDamage}`:""}`,
                     36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
             }
             if (item.type !== ItemType.Consumable && item.equipmentKnown) {

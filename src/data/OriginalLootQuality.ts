@@ -1,6 +1,6 @@
 /** Source object.cpp:kind_is_good and m_bonus; random.cpp:randnor.
  * The ID filter includes unsupported object categories: no reroll into gear.
- * Ego/artifact generation is deliberately deferred. */
+ * Artifact generation remains deliberately deferred. */
 export const ORIGINAL_GOOD_KIND_IDS: ReadonlySet<number> = new Set([31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,90,91,92,93,94,95,96,97,98,99,100,101,103,104,105,106,107,108,109,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,136,171,379,380,381,382,383,384,385,386,387,388,400,401,402,403,404,405,406,407,408,409,410,411,412,498,499]);
 const NORMAL_TABLE: readonly number[] = [
     206,613,1022,1430,1838,2245,2652,3058,3463,3867,4271,4673,5075,5475,5874,6271,
@@ -34,7 +34,7 @@ export function originalMagicBonus(max:number, depth:number, rng:()=>number=Math
     return Math.max(0,Math.min(max,mean+(int(rng,100)<50?-offset:offset)));
 }
 /** Forced good/great numeric enchantments from a_m_aux_1/2. Great rewards
- * get the extra numeric bonus, not the as-yet-unimplemented ego/artifact roll. */
+ * get the extra numeric bonus, not the production ego/artifact roll. */
 export function originalQualityBonus(depth:number, quality: 'good'|'great', rng:()=>number):number {
     return 1+int(rng,5)+originalMagicBonus(5,depth,rng)+(quality==='great'?originalMagicBonus(10,depth,rng):0);
 }
@@ -42,7 +42,7 @@ export function resolveOriginalQuality(depth:number, quality:'good'|'great', rng
     return quality==='great' || int(rng,100)<Math.min(20,Math.floor((Math.min(75,depth+10))/2))?'great':'good';
 }
 
-/** Numeric portion of object.cpp apply_magic. Ego/artifact and dice boosts deferred. */
+/** Numeric portion of object.cpp apply_magic. Artifact and dice boosts deferred; production ego rolls follow this function. */
 export function rollEquipmentPower(depth:number, quality:OriginalLootQuality, rng:()=>number):number {
     const good=Math.min(75,Math.max(0,Math.floor(depth))+10), great=Math.min(20,Math.floor(good/2));
     if(quality==='great')return 2;

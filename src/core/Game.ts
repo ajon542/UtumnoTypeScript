@@ -2,6 +2,7 @@ import { Application, Container, Graphics, Text, type Ticker } from "pixi.js";
 import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot, isJewellerySlot, isRingSlot } from "../items/EquipmentSlot";
 import { assertWeaponDamageProperties, normalizeEquipmentProperties } from "../items/EquipmentProperties";
 import { ARENA_ITEMS, exportArenaProfile, applyArenaProfile, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
+import { baseMeleeDamageLabel, combatLoadout } from "../systems/CombatDiagnostics";
 import { CombatTelemetry } from "../systems/CombatTelemetry";
 import { statIndex } from "../systems/WarriorStartingAttributes";
 import { generateArena } from "../dungeon/ArenaGenerator";
@@ -244,7 +245,9 @@ export class Game {
             this.monsters.push(...group); added.push(...group);
         }
         if (startingHP !== undefined) for (const m of added) if (m.type===type) m.health = Math.min(m.maxHealth,startingHP);
-        this.arenaTelemetry?.record({kind:"spawn", monster:type, quantity, distance, sleeping, companions, startingHP:startingHP??null, spawned:added.map(m=>({type:m.type,x:m.x,y:m.y,hp:m.health,maxHP:m.maxHealth}))});
+        const loadout = combatLoadout(this.player, true);
+        console.log(`[UTUMNO][ARENA][LOADOUT] Depth ${this.depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | Weapon ${loadout.weapon} | Base DMG ${loadout.baseDamage} | Damage Bonus ${loadout.damageBonus} | AC ${loadout.armorClass} | STR ${loadout.strength} | DEX ${loadout.dexterity} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`);
+        this.arenaTelemetry?.record({kind:"spawn", loadout, monster:type, quantity, distance, sleeping, companions, startingHP:startingHP??null, spawned:added.map(m=>({type:m.type,x:m.x,y:m.y,hp:m.health,maxHP:m.maxHealth}))});
         this.monsterRenderers.add(added,this.level,this.player);
         this.updateMonsterVisibility();
         console.log(`[UTUMNO][ARENA][SPAWN] ${MONSTER_DEFINITIONS[type].name} | Count ${added.length} | Distance ${distance} | Sleeping ${sleeping} | Companions ${companions}`);
@@ -287,13 +290,13 @@ export class Game {
         if(item.type===ItemType.Consumable){item.quantity=quantity;this.player.addItem(item);}else{
             if(gear){
                 if([gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
-                if(!item.damage&&!isJewellerySlot(item.equipmentSlot)&&gear.toDamage!==0)throw new Error("To-damage does not apply to this item.");
+                if(!item.damage&&!(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)&&gear.toDamage!==0)throw new Error("To-damage does not apply to this item.");
                 const extra=normalizeEquipmentProperties(gear.equipmentProperties);
                 assertWeaponDamageProperties(extra,item.type===ItemType.Weapon&&!!item.damage);
                 item.equipmentProperties=normalizeEquipmentProperties({flags:[...(item.equipmentProperties?.flags??[]),...(extra?.flags??[])],statBonuses:{...item.equipmentProperties?.statBonuses,...extra?.statBonuses}});
                 item.toHit+=gear.toHit;
                 if(item.damage)item.damage={...item.damage,bonus:item.damage.bonus+gear.toDamage};
-                else if(isJewellerySlot(item.equipmentSlot))item.additionalDamage+=gear.toDamage;
+                else if(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)item.additionalDamage+=gear.toDamage;
                 if(item.type===ItemType.Armor)item.defense+=gear.toAC;
                 item.equipmentKnown=gear.known;item.cursed=item.cursed||gear.cursed;
                 item.originalMagicBaseValue=item.baseValue??item.value;
@@ -311,14 +314,14 @@ export class Game {
             EQUIPPABLE_ARMOR_SLOTS.includes(slot as typeof EQUIPPABLE_ARMOR_SLOTS[number])?this.player.getEquippedArmor(slot as typeof EQUIPPABLE_ARMOR_SLOTS[number]):undefined;
         if(!item)throw new Error("No equipment in that slot.");
         if(!gear||[gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
-        if((!item.damage&&!isJewellerySlot(item.equipmentSlot)&&gear.toDamage!==0)||(item.type!==ItemType.Armor&&gear.toAC!==0))throw new Error("Modifier does not apply to this item.");
+        if((!item.damage&&!(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)&&gear.toDamage!==0)||(item.type!==ItemType.Armor&&gear.toAC!==0))throw new Error("Modifier does not apply to this item.");
         const properties=normalizeEquipmentProperties(gear.equipmentProperties);
         assertWeaponDamageProperties(properties,item.type===ItemType.Weapon&&!!item.damage);
         const before=this.exportArenaPlayer();
         item.originalMagicBaseValue ??= item.baseValue??item.value;
         item.toHit=gear.toHit;
         if(item.damage)item.damage={...item.damage,bonus:gear.toDamage};
-        else if(isJewellerySlot(item.equipmentSlot))item.additionalDamage=gear.toDamage;
+        else if(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)item.additionalDamage=gear.toDamage;
         if(item.type===ItemType.Armor)item.defense=item.originalBaseDefense+gear.toAC;
         item.equipmentProperties=properties;
         item.equipmentKnown=gear.known;item.cursed=gear.cursed;item.equipmentSensed=false;
@@ -510,7 +513,7 @@ export class Game {
         this.updateHud();
         this.updateStairPrompt();
         console.log(
-            `[UTUMNO][BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | ATK ${this.player.attackPower} | DEF ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`
+            `[UTUMNO][BALANCE][DEPTH][ENTER] Depth ${depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | Base DMG ${baseMeleeDamageLabel(this.player)} | Damage Bonus ${this.player.attackPower} | AC ${this.player.defensePower} | XP ${this.player.experience}/${this.player.experienceToNextLevel}${this.isArena ? " | Arena initialization (before encounter loadout)" : ""}`
         );
         this.monsters = depth === 0 || this.isArena
             ? []
@@ -1399,10 +1402,7 @@ export class Game {
             this.player.experience,
             this.player.experienceToNextLevel
         );
-        const weaponDamage = this.player.equippedWeapon?.damage;
-        const attackLabel = weaponDamage
-            ? `${Math.max(0, weaponDamage.count + this.player.attackPower + (weaponDamage.bonus ?? 0))}–${Math.max(0, weaponDamage.count * weaponDamage.sides + this.player.attackPower + (weaponDamage.bonus ?? 0))}`
-            : `${this.player.attackPower + 1}`;
+        const attackLabel = baseMeleeDamageLabel(this.player);
         const unknownGear=this.player.wornEquipment().some(i=>!i.equipmentKnown);
         this.hud.setCombatStats(unknownGear?"?":attackLabel, unknownGear?"?":this.player.defensePower);
         this.hud.setGold(this.player.gold);

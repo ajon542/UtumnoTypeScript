@@ -687,7 +687,7 @@ export class Player extends Entity {
 
     /** Original mode returns the character's Strength to-damage modifier.
      * Weapon dice and the weapon's to-damage bonus are added separately.
-     * Non-weapon jewellery damage bonuses are added here, after weapon multipliers.
+     * Non-weapon equipment damage bonuses are added here, after weapon multipliers.
      */
     public get attackPower(): number {
         return warriorStrengthDamageBonus(this.strengthIndex) + Object.values(this.equippedArmorSlots).reduce((n,i)=>n+(i?.additionalDamage??0),0);

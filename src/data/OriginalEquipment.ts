@@ -1,3 +1,4 @@
+import { rollOriginalEgo, rollEgoBonuses, ORIGINAL_EGO_BY_ID, originalEgoTickets, isOriginalEgoSupported, type OriginalEgoKind } from "./OriginalEgos";
 import { OriginalLootQuality, originalQualityBonus, resolveOriginalQuality, rollEquipmentPower, rollEquipmentBonuses } from "./OriginalLootQuality";
 import { ORIGINAL_ITEM_ALLOCATIONS } from "./OriginalPopulationData";
 /** Source-derived equipment kinds from Matt Craighead Utumno v1.0a6 dat/k_info.txt.
@@ -111,12 +112,36 @@ function buildOriginalArmor(k:OriginalArmorKind,bonus:number):Item {
 }
 
 export function createMysteryOriginalWeapon(k:OriginalWeaponKind,depth:number,rng:()=>number=Math.random,quality:OriginalLootQuality="normal"):Item {
- const power=rollEquipmentPower(depth,quality,rng), [hit,damage]=rollEquipmentBonuses(depth,power,2,rng);
- return new Item(k.name,ItemType.Weapon,{damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage+damage},toHit:k.toHit+hit,attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),baseValue:k.value,originalMagicBaseValue:k.value,originalKindId:k.sourceId,originalBaseToHit:k.toHit,originalBaseToDamage:k.toDamage,equipmentProperties:k.properties,equipmentKnown:false,cursed:power<0 && k.toHit+hit+k.toDamage+damage<0});
+ return buildMysteryWeapon(k,depth,rng,rollEquipmentPower(depth,quality,rng));
+}
+function buildMysteryWeapon(k:OriginalWeaponKind,depth:number,rng:()=>number,power:number,forcedEgo?:OriginalEgoKind):Item {
+ const [hit,damage]=rollEquipmentBonuses(depth,power,2,rng);
+ const cursed=power<0 && k.toHit+hit+k.toDamage+damage<0;
+ const ego=forcedEgo??rollOriginalEgo(k.sourceId,depth,power,rng);
+ const extra=ego?rollEgoBonuses(ego,rng,cursed,k.properties):undefined;
+ return new Item(k.name,ItemType.Weapon,{damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage+damage+(extra?.damage??0)},toHit:k.toHit+hit+(extra?.hit??0),attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),baseValue:k.value,originalMagicBaseValue:k.value,originalKindId:k.sourceId,originalBaseToHit:k.toHit,originalBaseToDamage:k.toDamage,equipmentProperties:extra?.properties??k.properties,equipmentKnown:false,cursed:cursed||ego?.cost===0,originalEgoId:ego?.id});
 }
 export function createMysteryOriginalArmor(k:OriginalArmorKind,depth:number,rng:()=>number=Math.random,quality:OriginalLootQuality="normal"):Item {
- const power=rollEquipmentPower(depth,quality,rng), [bonus]=rollEquipmentBonuses(depth,power,1,rng);
- return new Item(k.name,ItemType.Armor,{equipmentSlot:EquipmentSlot[k.slot as keyof typeof EquipmentSlot],defense:k.armor+bonus,toHit:k.toHit,baseValue:k.value,originalMagicBaseValue:k.value,originalKindId:k.sourceId,originalBaseDefense:k.baseAC,originalBaseToHit:k.toHit,equipmentProperties:k.properties,equipmentKnown:false,cursed:power<0 && k.toAC+bonus<0});
+ return buildMysteryArmor(k,depth,rng,rollEquipmentPower(depth,quality,rng));
+}
+function buildMysteryArmor(k:OriginalArmorKind,depth:number,rng:()=>number,power:number,forcedEgo?:OriginalEgoKind):Item {
+ const [bonus]=rollEquipmentBonuses(depth,power,1,rng);
+ const cursed=power<0 && k.toAC+bonus<0;
+ const ego=forcedEgo??rollOriginalEgo(k.sourceId,depth,power,rng);
+ const extra=ego?rollEgoBonuses(ego,rng,cursed,k.properties):undefined;
+ return new Item(k.name,ItemType.Armor,{equipmentSlot:EquipmentSlot[k.slot as keyof typeof EquipmentSlot],defense:k.armor+bonus+(extra?.ac??0),toHit:k.toHit+(extra?.hit??0),additionalDamage:extra?.damage,baseValue:k.value,originalMagicBaseValue:k.value,originalKindId:k.sourceId,originalBaseDefense:k.baseAC,originalBaseToHit:k.toHit,equipmentProperties:extra?.properties??k.properties,equipmentKnown:false,cursed:cursed||ego?.cost===0,originalEgoId:ego?.id});
+}
+/** Deterministic, identified example for the developer item browser only.
+ * Uses the same numeric and property builders as natural loot. */
+export function createOriginalEgoExample(kindId:number,egoId:number):Item {
+ const ego=ORIGINAL_EGO_BY_ID.get(egoId);
+ const power=ego?.cost===0?-2:2;
+ if(!ego||!isOriginalEgoSupported(ego)||!originalEgoTickets(kindId,power).includes(egoId))throw new Error("Unsupported ego example.");
+ const w=ORIGINAL_WEAPON_KINDS.find(k=>k.sourceId===kindId), a=ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===kindId);
+ const item=w?buildMysteryWeapon(w,20,()=>.5,power,ego):a?buildMysteryArmor(a,20,()=>.5,power,ego):undefined;
+ if(!item)throw new Error("Unsupported ego base kind.");
+ item.equipmentKnown=true;
+ return item;
 }
 export function generateMysteryOriginalEquipment(depth:number,weapon:boolean,rng:()=>number=Math.random):Item {
  return weapon?createMysteryOriginalWeapon(chooseOriginalKind(ORIGINAL_WEAPON_KINDS,depth,rng),depth,rng):createMysteryOriginalArmor(chooseOriginalKind(ORIGINAL_ARMOR_KINDS,depth,rng),depth,rng);
