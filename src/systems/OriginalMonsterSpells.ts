@@ -4,6 +4,7 @@ import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { VisibilitySystem } from "./VisibilitySystem";
 import { originalMonsterDistance } from "./OriginalMonsterAwareness";
+import { NEW_PROJECTION_SPELLS, ProjectionSpell, originalProjectionSpell, resolveOriginalMonsterProjection } from "./OriginalProjection";
 
 /** Supported early AngbandPlus RF4/RF5/RF6 spells from melee2.cpp.
  * Definitions stay inactive until every one of their source spells is supported.
@@ -13,7 +14,8 @@ export const SUPPORTED_EARLY_SPELLS = [
     "ARROW_2", "MISSILE", "CAUSE_1", "SCARE", "BLIND", "CONF", "HEAL", "BLINK", "SHRIEK", "DRAIN_MANA"
 ] as const;
 type EarlySpell = typeof SUPPORTED_EARLY_SPELLS[number];
-const SPELL_SET: ReadonlySet<string> = new Set(SUPPORTED_EARLY_SPELLS);
+const PROJECTION_SET: ReadonlySet<string> = new Set(NEW_PROJECTION_SPELLS);
+const SPELL_SET: ReadonlySet<string> = new Set([...SUPPORTED_EARLY_SPELLS, ...NEW_PROJECTION_SPELLS]);
 /** Source consts.h: MAX_RANGE = 9. */
 export const ORIGINAL_SPELL_RANGE = 9;
 
@@ -70,6 +72,13 @@ export function tryOriginalMonsterSpell(
         throw new Error(`Unsupported source monster spell ${spell} for ${race.name ?? MonsterType[monster.type]}`);
     }
     const levelNumber = Math.max(1, race.originalDepth ?? 1);
+    if (PROJECTION_SET.has(spell)) {
+        const spec = originalProjectionSpell(spell as ProjectionSpell, monster.health, levelNumber,
+            race.originalFlags?.includes("POWERFUL") ?? false, random);
+        resolveOriginalMonsterProjection(level, monster, player, monsters, spec, random);
+        console.log(`[UTUMNO][BALANCE][MONSTER][SPELL] ${race.name ?? MonsterType[monster.type]} | ${spell} | Depth ${levelNumber} | Player ${player.health}/${player.maxHealth}`);
+        return true;
+    }
     switch (spell as EarlySpell) {
         case "ARROW_2": player.takeDamage(damroll(3, 6, random)); break;
         case "MISSILE": player.takeDamage(damroll(2, 6, random) + Math.floor(levelNumber / 3)); break;

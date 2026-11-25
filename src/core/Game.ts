@@ -988,6 +988,16 @@ export class Game {
             to:{x:this.activePlayerStep.targetX,y:this.activePlayerStep.targetY}
         } : null);
         this.monsterSystem.update(this.monsters, this.player);
+        // Collateral projection deaths drop loot but grant no player XP.
+        // Preserve the shared live-array reference used by dungeon pressure.
+        for (let i = this.monsters.length - 1; i >= 0; i--) {
+            const monster = this.monsters[i];
+            if (!monster.isDead) continue;
+            this.groundItemSystem.drop(monster, this.depth);
+            this.monsterRenderers.remove(monster);
+            if (this.combatTarget === monster) this.combatTarget = null;
+            this.monsters.splice(i, 1);
+        }
         if (this.player.isBlind !== wasBlind) this.visibilitySystem.update(this.player);
         if (this.player.health < healthBefore) {
             this.playerHealthBarTimeMs = this.playerHealthBarDurationMs;

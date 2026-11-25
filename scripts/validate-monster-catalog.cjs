@@ -61,14 +61,15 @@ console.log('PASS four quest bosses, original boss dice and duplicate-name sourc
 const coverage = getOriginalMonsterCoverage();
 assert.equal(coverage.activeCount, 60);
 assert.equal(coverage.maxActiveNativeDepth, 5);
-assert.equal(coverage.reviewCandidateCount, 38);
+assert.equal(coverage.reviewCandidateCount, 46);
 assert.equal(coverage.reports.filter(r => r.active && r.readyForActivationReview).length, 0);
 for (const report of coverage.reports) {
     assert.equal(report.active, live.includes(report.sourceId));
     assert(!report.fidelityGaps.some(c => c.status === 'unknown'), `Unclassified token for ${report.sourceId}`);
     if (report.readyForActivationReview) assert.equal(report.blockers.length, 0);
 }
-assert(getOriginalMonsterReport(90).blockers.includes('spell:ARROW_1'));
+assert(getOriginalMonsterReport(90).readyForActivationReview);
+assert.equal(getMonsterCapability('spell', 'ARROW_1').status, 'partial');
 const brodda = races.find(r => r.name === 'Brodda, the Easterling');
 assert(getOriginalMonsterReport(brodda.id).blockers.includes('flag:DROP_GOOD'));
 assert(coverage.reports.some(r => r.active && r.blockers.includes('flag:MULTIPLY')));

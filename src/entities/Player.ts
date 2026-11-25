@@ -154,6 +154,7 @@ export class Player extends Entity {
         freeAction: false, featherFall: false, poisonResistance: false, poisonOpposition: false,
         savingThrowPercent: 0, blindnessResistance: false, confusionResistance: false, fearResistance: false,
         acidResistance: false, elecResistance: false, fireResistance: false, coldResistance: false,
+        lightResistance: false, darkResistance: false,
         acidOpposition: false, elecOpposition: false, fireOpposition: false, coldOpposition: false,
         acidImmunity: false, elecImmunity: false, fireImmunity: false, coldImmunity: false,
         strengthSustain: false, dexteritySustain: false, constitutionSustain: false, disenchantResistance: false, seeInvisible: false
