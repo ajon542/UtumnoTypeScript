@@ -1,3 +1,4 @@
+import { OriginalLootQuality, originalQualityBonus, resolveOriginalQuality } from "./OriginalLootQuality";
 import { ORIGINAL_ITEM_ALLOCATIONS } from "./OriginalPopulationData";
 /** Source-derived equipment kinds from Matt Craighead Utumno v1.0a6 dat/k_info.txt.
  * Weapon dice P: and base AC P: are source values. Spawn/quality formulas are adaptations.
@@ -35,17 +36,20 @@ export function rollOriginalBonus(depth:number,rng:()=>number=Math.random):numbe
  if(rng()>=Math.min(.35,.06+depth*.008))return 0;
  return 1+Math.floor(rng()*Math.min(3,1+Math.floor(depth/15)));
 }
-export function createOriginalWeaponKind(k:OriginalWeaponKind,depth:number,rng:()=>number=Math.random):Item {
- const bonus=rollOriginalBonus(depth,rng);
- return new Item(k.name+(bonus?` (+${bonus})`:''),ItemType.Weapon,{
-  damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage+bonus},
-  toHit:k.toHit+bonus,attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),
+export function createOriginalWeaponKind(k:OriginalWeaponKind,depth:number,rng:()=>number=Math.random,quality:OriginalLootQuality="normal"):Item {
+ const actual=quality==="normal"?quality:resolveOriginalQuality(depth,quality,rng);
+ const hit=actual==="normal"?rollOriginalBonus(depth,rng):originalQualityBonus(depth,actual,rng);
+ const damage=actual==="normal"?hit:originalQualityBonus(depth,actual,rng);
+ const bonus=Math.max(hit,damage);
+ return new Item(k.name+(bonus?(hit===damage?` (+${bonus})`:` (+${hit},+${damage})`):''),ItemType.Weapon,{
+  damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage+damage},
+  toHit:k.toHit+hit,attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),
   baseValue:k.value+bonus*bonus*30,originalKindId:k.sourceId,
   originalBaseToHit:k.toHit,originalBaseToDamage:k.toDamage
  });
 }
-export function createOriginalArmorKind(k:OriginalArmorKind,depth:number,rng:()=>number=Math.random):Item {
- const bonus=rollOriginalBonus(depth,rng);
+export function createOriginalArmorKind(k:OriginalArmorKind,depth:number,rng:()=>number=Math.random,quality:OriginalLootQuality="normal"):Item {
+ const bonus=quality==="normal"?rollOriginalBonus(depth,rng):originalQualityBonus(depth,resolveOriginalQuality(depth,quality,rng),rng);
  const slot=EquipmentSlot[k.slot as keyof typeof EquipmentSlot];
  return new Item(k.name+(bonus?` (+${bonus})`:''),ItemType.Armor,{
   equipmentSlot:slot,defense:Math.max(0,k.armor+bonus),toHit:k.toHit,

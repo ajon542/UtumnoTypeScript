@@ -1,5 +1,6 @@
 import { originalMoveDirections, originalRandomDirection, originalMonsterWillRun } from "./OriginalMonsterMovement";
 import { applyOriginalMonsterBlows } from "./OriginalMonsterCombat";
+import { tryOriginalReproduction } from "./OriginalReproduction";
 import { UtilitySpellWorld } from "./OriginalUtilitySpells";
 import { tryOriginalMonsterSpell, blinkOriginalMonster } from "./OriginalMonsterSpells";
 import { originalMonsterDistance, originalMonsterSensesPlayer } from "./OriginalMonsterAwareness";
@@ -18,6 +19,9 @@ export class MonsterSystem {
     private readonly lineOfSight: VisibilitySystem;
     private playerInFlight: GridTransit | null = null;
     private spellWorld?: UtilitySpellWorld;
+
+    private reproductionBlocked: (x: number, y: number) => boolean = () => false;
+    public setReproductionBlocked(blocked: (x: number, y: number) => boolean): void { this.reproductionBlocked = blocked; }
 
     public setSpellWorld(world: UtilitySpellWorld): void { this.spellWorld = world; }
 
@@ -41,7 +45,10 @@ export class MonsterSystem {
 
 
     public update(monsters: Monster[], player: Player): void {
-        for (const monster of monsters) {
+        // Offspring cannot act in the same energy tick in which they are born.
+        const initialCount = monsters.length;
+        for (let i = 0; i < initialCount; i++) {
+            const monster = monsters[i];
             if (monster.isDead) {
                 continue;
             }
@@ -56,6 +63,9 @@ export class MonsterSystem {
                 monster.x, monster.y, player.x, player.y);
             if (!originalMonsterSensesPlayer(sourceDistance, awareness, seesPlayer)) continue;
             if (monster.processOriginalSleep(sourceDistance)) continue;
+            const offspring = tryOriginalReproduction(monster, player, this.level, monsters, Math.random,
+                (x,y) => (this.playerInFlight?.from.x === x && this.playerInFlight?.from.y === y) || this.reproductionBlocked(x,y));
+            if (offspring) { monsters.push(offspring); continue; }
 
             {
                 // Source melee2.cpp: spells are attempted before random movement,

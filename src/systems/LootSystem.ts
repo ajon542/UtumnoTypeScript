@@ -1,5 +1,6 @@
+import { ORIGINAL_MONSTER_BY_ID } from "../data/OriginalMonsterCatalog";
 import { createOriginalConsumable } from "../data/OriginalConsumables";
-import { ORIGINAL_DROP_FLAGS } from "../data/OriginalPopulationData";
+import { ORIGINAL_GOOD_KIND_IDS, OriginalLootQuality } from "../data/OriginalLootQuality";
 import { generateOriginalWeapon, generateOriginalArmor, ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createOriginalWeaponKind, createOriginalArmorKind } from "../data/OriginalEquipment";
 import { selectOriginalObjectKind } from "../data/OriginalObjectAllocation";
 
@@ -24,13 +25,13 @@ export class LootSystem {
      * kinds into weapons/armour: doing so makes almost every floor object gear.
      * Returns null for original categories not yet implemented in Utumno.
      */
-    public generateOriginalAllocatedItem(depth:number, rng:()=>number=Math.random):Item|null {
-        const kind=selectOriginalObjectKind(depth,rng);
+    public generateOriginalAllocatedItem(depth:number, rng:()=>number=Math.random, quality:OriginalLootQuality="normal"):Item|null {
+        const kind=selectOriginalObjectKind(depth+(quality==="normal"?0:10),rng, k=>quality==="normal" || ORIGINAL_GOOD_KIND_IDS.has(k.id));
         if(!kind)return null;
         const weapon=ORIGINAL_WEAPON_KINDS.find(k=>k.sourceId===kind.id);
-        if(weapon)return createOriginalWeaponKind(weapon,depth,rng);
+        if(weapon)return createOriginalWeaponKind(weapon,depth,rng,quality);
         const armor=ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===kind.id);
-        if(armor)return createOriginalArmorKind(armor,depth,rng);
+        if(armor)return createOriginalArmorKind(armor,depth,rng,quality);
         return createOriginalConsumable(kind);
     }
 
@@ -42,7 +43,8 @@ export class LootSystem {
 
         const definition = MONSTER_DEFINITIONS[monsterType];
         if (definition?.originalId !== undefined) {
-            const flags = ORIGINAL_DROP_FLAGS[definition.originalId] ?? [];
+            const flags = definition.originalFlags ?? ORIGINAL_MONSTER_BY_ID.get(definition.originalId)?.flags ?? [];
+            const quality:OriginalLootQuality = flags.includes("DROP_GREAT") ? "great" : flags.includes("DROP_GOOD") ? "good" : "normal";
             let count = 0;
             if (flags.includes("DROP_60") && Math.random() < .60) count++;
             if (flags.includes("DROP_90") && Math.random() < .90) count++;
@@ -52,7 +54,11 @@ export class LootSystem {
             for (let i=0;i<count;i++) {
                 const item = flags.includes("ONLY_ITEM") || (!flags.includes("ONLY_GOLD") && Math.random() >= .5);
                 if (item) {
-                    const generated=this.generateOriginalAllocatedItem(Math.max(depth, definition.originalDepth ?? depth));
+                    const native=definition.originalDepth ?? depth;
+                    // Normal rewards retain the existing depth adapter. Quality rewards
+                    // use a roll between race and dungeon depths (source rand_range).
+                    const generationDepth=quality==="normal"?Math.max(depth,native):Math.min(depth,native)+Math.floor(Math.random()*(Math.abs(depth-native)+1));
+                    const generated=this.generateOriginalAllocatedItem(generationDepth,Math.random,quality);
                     if(generated)loot.items.push(generated);
                 }
                 else loot.gold += Math.max(1, Math.floor((depth + 1) * (1 + Math.random()*4)));

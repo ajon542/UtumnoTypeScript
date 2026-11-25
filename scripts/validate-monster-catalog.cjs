@@ -61,7 +61,7 @@ console.log('PASS four quest bosses, original boss dice and duplicate-name sourc
 const coverage = getOriginalMonsterCoverage();
 assert.equal(coverage.activeCount, 60);
 assert.equal(coverage.maxActiveNativeDepth, 5);
-assert.equal(coverage.reviewCandidateCount, 50);
+assert.equal(coverage.reviewCandidateCount, 58);
 assert.equal(coverage.reports.filter(r => r.active && r.readyForActivationReview).length, 0);
 for (const report of coverage.reports) {
     assert.equal(report.active, live.includes(report.sourceId));
@@ -71,8 +71,9 @@ for (const report of coverage.reports) {
 assert(getOriginalMonsterReport(90).readyForActivationReview);
 assert.equal(getMonsterCapability('spell', 'ARROW_1').status, 'partial');
 const brodda = races.find(r => r.name === 'Brodda, the Easterling');
-assert(getOriginalMonsterReport(brodda.id).blockers.includes('flag:DROP_GOOD'));
-assert(coverage.reports.some(r => r.active && r.blockers.includes('flag:MULTIPLY')));
+assert(getOriginalMonsterReport(brodda.id).readyForActivationReview);
+assert.equal(getMonsterCapability('flag', 'DROP_GOOD').status, 'partial');
+assert(!coverage.reports.some(r => r.nativeDepth > 0 && r.nativeDepth <= 10 && r.blockers.length));
 console.log('PASS explicit capability classifications, review gates and existing fidelity gaps');
 for (const kind of ['spell', 'effect', 'method', 'flag']) {
     assert.equal(getMonsterCapability(kind, 'FUTURE_UNKNOWN').status, 'unknown');

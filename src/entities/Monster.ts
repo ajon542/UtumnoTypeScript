@@ -23,6 +23,8 @@ export class Monster extends Entity {
     public originalSleep = 0;
     /** Set by the run-scoped unique registry; invoked exactly once on lethal damage. */
     public onOriginalDeath?: () => void;
+    /** Source spawned flag: offspring grant XP but no generated treasure. */
+    public originalReproduced = false;
     public originalHasteActions = 0;
     public hitsTaken = 0;
 

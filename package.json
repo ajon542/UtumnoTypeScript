@@ -20,6 +20,7 @@
     "report:monsters": "node scripts/report-monster-capabilities.cjs",
     "validate:monster-catalog": "node scripts/validate-monster-catalog.cjs",
     "validate:utility-spells": "node scripts/validate-original-utility-spells.cjs",
+    "validate:population": "node scripts/validate-original-population.cjs",
     "validate:projection": "node scripts/validate-original-projection.cjs",
     "validate:original": "node scripts/validate-original-only.cjs",
     "validate:seeded": "node scripts/validation/check_seeded_runtime.cjs && node scripts/validation/check_unique_reinforcement.cjs && node scripts/validation/check_unique_history.cjs",

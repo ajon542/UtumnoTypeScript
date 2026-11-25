@@ -280,6 +280,7 @@ export class Game {
         this.movementSystem = new MovementSystem(this.level);
         this.navigation = new PlayerNavigationSystem(this.level);
         this.monsterSystem = new MonsterSystem(this.level);
+        this.monsterSystem.setReproductionBlocked((x,y) => !!this.monsterRenderers.getMonsterLeaving(x,y));
         this.visibilitySystem = new VisibilitySystem(this.level);
         this.visibilitySystem.update(this.player);
         recordStage("visibility");
@@ -1017,6 +1018,8 @@ export class Game {
             to:{x:this.activePlayerStep.targetX,y:this.activePlayerStep.targetY}
         } : null);
         this.monsterSystem.update(this.monsters, this.player);
+        const offspring = this.monsters.filter(monster => !previousPositions.has(monster) && !monster.isDead);
+        if (offspring.length) this.monsterRenderers.add(offspring, this.level, this.player);
         // Collateral projection deaths drop loot but grant no player XP.
         // Preserve the shared live-array reference used by dungeon pressure.
         for (let i = this.monsters.length - 1; i >= 0; i--) {

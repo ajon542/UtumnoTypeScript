@@ -70,6 +70,7 @@ export class GroundItemSystem {
     }
 
     public drop(monster: Monster, depth: number): void {
+        if (monster.originalReproduced) return; // Source get_spawned(): no generated treasure.
         const loot = this.lootSystem.generateLoot(depth, monster.type);
         const groundItem = new GroundItem(monster.x, monster.y, loot);
 

@@ -20,7 +20,7 @@ const grid=(w=40,h=40)=>{const l=new DungeonLevel(w,h,10);for(let y=1;y<h-1;y++)
 const quiet=fn=>{const log=console.log;console.log=()=>{};try{return fn();}finally{console.log=log;}};
 for(const spell of NEW_UTILITY_SPELLS) assert.equal(getMonsterCapability('spell',spell).status,'partial');
 const coverage=getOriginalMonsterCoverage();
-assert.equal(coverage.reviewCandidateCount,50);
+assert.equal(coverage.reviewCandidateCount,58);
 assert(!coverage.reports.filter(r=>r.nativeDepth>0&&r.nativeDepth<=10).some(r=>r.blockers.some(b=>b.startsWith('spell:'))));
 console.log('PASS all five utility handlers registered; no remaining depth 1–10 spell blockers');
 {
