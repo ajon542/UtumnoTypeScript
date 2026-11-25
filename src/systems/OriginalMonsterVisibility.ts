@@ -7,7 +7,7 @@ import { VisibilityState } from "../dungeon/Tile";
  * a Warrior who lacks See Invisible. The effect applies to hit rolls too. */
 export function originalMonsterDetected(monster: Monster, player?: Player): boolean {
     return !MONSTER_DEFINITIONS[monster.type].originalFlags?.includes("INVISIBLE") ||
-        Boolean(player?.statusDefenses.seeInvisible);
+        Boolean(player?.effectiveStatusDefenses.seeInvisible);
 }
 
 export function originalMonsterRendered(monster: Monster, tileVisibility: VisibilityState | undefined, player?: Player): boolean {

@@ -1,3 +1,4 @@
+import { equipmentAdjustedStat, equipmentPropertyLabels } from "../items/EquipmentProperties";
 import { Player } from "../entities/Player";
 import { modifiedStat, WARRIOR_CLASS_BONUS } from "../systems/WarriorStartingAttributes";
 import { expectedWeaponDamage, playerHitChance, warriorStatToHitBonus } from "../systems/OriginalCombatRules";
@@ -20,7 +21,7 @@ export function characterSummary(player: Player) {
         const current = player.currentStats[key];
         // Maximum is the same undamaged, class-adjusted value used by restoration.
         const maximum = modifiedStat(player.baseStats[key], WARRIOR_CLASS_BONUS[key]);
-        return { key, name, current, maximum, drained: current < maximum };
+        return { key, name, current:player.effectiveStat(key), maximum:equipmentAdjustedStat(maximum,player.equipmentStatBonus(key)), drained: current < maximum };
     });
     const weapon = player.equippedWeapon;
     const damage = weapon?.damage;
@@ -65,5 +66,5 @@ export function characterSummary(player: Player) {
     if (player.cutSeverity > 0) effects.push({ label: `Bleeding ${player.cutSeverity}`, harmful: true });
     return { attributes, averageDamage, attacksPerSecond: 1000 / interval, armorClass: player.defensePower,
         meleeToHit, temporaryToHit, temporaryArmor, temporaryMaxHealth, maxHealth: player.maxHealth,
-        hitChance, movementRate, savingThrow: player.statusDefenses.savingThrowPercent, effects };
+        hitChance, movementRate, savingThrow: player.effectiveStatusDefenses.savingThrowPercent, effects, equipmentEffects:[...new Set(player.wornEquipment().filter(i=>i.equipmentKnown).flatMap(i=>equipmentPropertyLabels(i.equipmentProperties)))] };
 }

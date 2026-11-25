@@ -91,7 +91,7 @@ export function applyOriginalProjectionToPlayer(player: Player, element: Project
         case 'ACID': case 'ELEC': case 'FIRE': case 'COLD':
             return player.takeOriginalElementalDamage(element, damage);
         case 'POIS': {
-            const d = player.statusDefenses;
+            const d = player.effectiveStatusDefenses;
             if (d.poisonResistance) damage = Math.floor((damage+2)/3);
             if (d.poisonOpposition) damage = Math.floor((damage+2)/3);
             player.takeDamage(damage);
@@ -99,7 +99,7 @@ export function applyOriginalProjectionToPlayer(player: Player, element: Project
             return damage;
         }
         case 'LITE': case 'DARK': {
-            const d = player.statusDefenses;
+            const d = player.effectiveStatusDefenses;
             if (element === 'LITE' ? d.lightResistance : d.darkResistance) damage = Math.floor(damage*4/(7+randInt(6,random)));
             else if (!player.isBlind && !d.blindnessResistance) player.applyOriginalSpellStatus('BLIND', 3 + randInt(5,random));
             break;

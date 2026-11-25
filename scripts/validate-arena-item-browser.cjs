@@ -18,8 +18,8 @@ class Element {
 }
 global.document={createElement:tag=>new Element(tag)};
 const panel=new Element('div'),feedback=new Element('p');
-const profile={weapon:null,armour:[]};const granted=[];
-const refresh=buildArenaItemBrowser(panel,feedback,{profile:()=>profile,give:(id,qty,equip)=>{const item=ARENA_ITEMS.find(k=>k.id===id).create();granted.push({id,qty,equip,item});if(equip){if(item.type===ItemType.Weapon)profile.weapon=item;else profile.armour=[...profile.armour.filter(x=>x.equipmentSlot!==item.equipmentSlot),item];}},onChange:()=>refresh(true)});
+const profile={weapon:null,armour:[]};const granted=[],edits=[];
+const refresh=buildArenaItemBrowser(panel,feedback,{profile:()=>profile,give:(id,qty,equip)=>{const item=ARENA_ITEMS.find(k=>k.id===id).create();granted.push({id,qty,equip,item});if(equip){if(item.type===ItemType.Weapon)profile.weapon=item;else profile.armour=[...profile.armour.filter(x=>x.equipmentSlot!==item.equipmentSlot),item];}},edit:(slot,gear)=>{edits.push({slot,gear});const item=slot==="mainHand"?profile.weapon:profile.armour.find(i=>i.equipmentSlot===slot);item.equipmentProperties=gear.equipmentProperties;item.toHit=gear.toHit;if(item.damage)item.damage.bonus=gear.toDamage;item.equipmentKnown=gear.known;item.knowledge=gear.known?"known":"unknown";item.cursed=gear.cursed;},onChange:()=>refresh(true)});
 const btn=text=>panel.all().find(x=>x.tag==='button'&&x.textContent===text);
 const input=type=>panel.all().find(x=>x.tag==='input'&&x.type===type);
 const grants=()=>panel.all().filter(x=>x.tag==='button'&&['Equip','Add'].includes(x.textContent));
@@ -32,6 +32,19 @@ btn('Scrolls').click();grants()[0].click();assert(/scroll/i.test(granted.at(-1).
 btn('Weapons').click();input('checkbox').checked=false;input('checkbox').handlers.change();assert(grants().every(x=>x.textContent==='Add'));grants()[0].click();assert.equal(granted.at(-1).qty,1);assert.equal(granted.at(-1).equip,false);
 input('search').value='zzzzzzz';input('search').handlers.input();assert.equal(grants().length,0);assert(panel.textContent.includes('No matching items'));assert(btn('Next').disabled);
 console.log('PASS slot filters, search, pagination, equipment preview, grant/equip, quantities, empty results and inactive controls');
+// The property editor must load current values and never mutate on draft input.
+const named=(name)=>panel.all().find(x=>x.tag==='input'&&x.attrs['aria-label']===name);
+const editWeapon=()=>panel.all().find(x=>x.tag==='button'&&x.attrs['aria-label']?.startsWith('Edit Weapon:'));
+profile.weapon.toHit=4;profile.weapon.damage.bonus=3;profile.weapon.equipmentProperties={flags:['RES_FIRE'],statBonuses:{str:2}};
+refresh(true);editWeapon().click();assert.equal(named('To-hit').value,'4');assert.equal(named('To-damage').value,'3');assert.equal(named('Strength').value,'2');assert(named('Fire').checked);assert(!named('Poison').checked);
+assert(panel.all().some(x=>x.tag==='fieldset'&&x.textContent.includes('Elemental resistance')));
+assert(panel.all().filter(x=>x.tag==='label'&&x.children.some(c=>c===named('Fire'))).every(x=>x.children[0]===named('Fire')));
+named('Fire').checked=false;named('Poison').checked=true;assert.equal(edits.length,0);btn('Apply changes').click();assert.equal(edits.length,1);assert.equal(edits[0].slot,'mainHand');assert.equal(edits[0].gear.toHit,4);assert.deepEqual(edits[0].gear.equipmentProperties.flags,['RES_POIS']);assert.equal(edits[0].gear.equipmentProperties.statBonuses.str,2);
+editWeapon().click();assert(named('Poison').checked);btn('Reset modifiers').click();assert(!named('Poison').checked);assert.equal(named('Strength').value,'0');assert.equal(edits.length,1);btn('Cancel edit').click();assert.equal(edits.length,1);
+editWeapon().click();named('To-hit').value='51';btn('Apply changes').click();assert.equal(edits.length,1);assert(feedback.textContent.includes('whole-number'));
+profile.weapon.toHit=7;refresh(true);assert(feedback.textContent.includes('previous edit discarded'));btn('Apply changes').click();assert.equal(edits.length,1);
+editWeapon().click();refresh(false);btn('Apply changes').click();assert.equal(edits.length,1);refresh(true);assert.equal(named('Strength').value,'0');
+console.log('PASS grouped checkbox labels, load current modifiers, in-place edit request, reset/cancel, invalid drafts, stale selection and inactive guard');
 // The three arena-only sections must be collapsed and inert outside the arena.
 Element.prototype.insertBefore=function(child,before){const i=this.children.indexOf(before);assert(i>=0);this.children.splice(i,0,child);};
 const originalAppend=Element.prototype.append;

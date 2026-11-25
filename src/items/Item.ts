@@ -1,3 +1,4 @@
+import { normalizeEquipmentProperties, type EquipmentProperties } from "./EquipmentProperties";
 import { calculateItemValue, calculateSellValue } from "./ItemValuation";
 
 import { EquipmentSlot } from "./EquipmentSlot";
@@ -26,6 +27,7 @@ export enum ConsumableEffect {
 }
 
 export interface ItemOptions {
+    equipmentProperties?: EquipmentProperties;
     effect?: ConsumableEffect;
     baseValue?: number;
     damage?: DiceRoll;
@@ -48,6 +50,7 @@ export interface ItemOptions {
 
 export class Item {
     public quantity = 1;
+    public equipmentProperties?: EquipmentProperties;
     public equipmentKnown: boolean;
     public cursed: boolean;
     public equipmentSensed: boolean;
@@ -77,6 +80,9 @@ export class Item {
     ) {
         this.name = name;
         this.type = type;
+        const properties = normalizeEquipmentProperties(options.equipmentProperties);
+        if (properties && type === ItemType.Consumable) throw new Error("Consumables cannot grant equipment properties.");
+        this.equipmentProperties = properties;
         this.effect = options.effect;
         this.baseValue = options.baseValue;
         this.damage = options.damage;

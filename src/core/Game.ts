@@ -1,4 +1,6 @@
 import { Application, Container, Graphics, Text, type Ticker } from "pixi.js";
+import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot } from "../items/EquipmentSlot";
+import { normalizeEquipmentProperties } from "../items/EquipmentProperties";
 import { ARENA_ITEMS, exportArenaProfile, applyArenaProfile, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
 import { CombatTelemetry } from "../systems/CombatTelemetry";
 import { statIndex } from "../systems/WarriorStartingAttributes";
@@ -253,6 +255,8 @@ export class Game {
         if(item.type===ItemType.Consumable){item.quantity=quantity;this.player.addItem(item);}else{
             if(gear){
                 if([gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
+                const extra=normalizeEquipmentProperties(gear.equipmentProperties);
+                item.equipmentProperties=normalizeEquipmentProperties({flags:[...(item.equipmentProperties?.flags??[]),...(extra?.flags??[])],statBonuses:{...item.equipmentProperties?.statBonuses,...extra?.statBonuses}});
                 item.toHit+=gear.toHit;
                 if(item.damage)item.damage={...item.damage,bonus:item.damage.bonus+gear.toDamage};
                 if(item.type===ItemType.Armor)item.defense+=gear.toAC;
@@ -263,6 +267,28 @@ export class Game {
             if(equip&&!this.player.equipItem(item)){this.refreshArenaInventory();throw new Error("Item added to backpack; cursed equipment cannot be replaced.");}
         }
         this.refreshArenaInventory();this.arenaTelemetry?.record({kind:"give-item",id,quantity:item.quantity,equip,...(gear?{gear:{...gear}}:{})});
+    }
+    /** Test-only in-place editing. Unlike a grant, these are the actual final
+     * hit/damage bonuses and AC bonus above original base AC, not extra rolls. */
+    public editArenaEquipment(slot:EquipmentSlot, gear:ArenaGearOptions):void {
+        if(!this.isArena || this.isGameOver) throw new Error("Enter or reset the arena first.");
+        const item=slot===EquipmentSlot.MainHand?this.player.equippedWeapon:
+            EQUIPPABLE_ARMOR_SLOTS.includes(slot as typeof EQUIPPABLE_ARMOR_SLOTS[number])?this.player.getEquippedArmor(slot as typeof EQUIPPABLE_ARMOR_SLOTS[number]):undefined;
+        if(!item)throw new Error("No equipment in that slot.");
+        if(!gear||[gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
+        if((!item.damage&&gear.toDamage!==0)||(item.type!==ItemType.Armor&&gear.toAC!==0))throw new Error("Modifier does not apply to this item.");
+        const properties=normalizeEquipmentProperties(gear.equipmentProperties);
+        const before=this.exportArenaPlayer();
+        item.originalMagicBaseValue ??= item.baseValue??item.value;
+        item.toHit=gear.toHit;
+        if(item.damage)item.damage={...item.damage,bonus:gear.toDamage};
+        if(item.type===ItemType.Armor)item.defense=item.originalBaseDefense+gear.toAC;
+        item.equipmentProperties=properties;
+        item.equipmentKnown=gear.known;item.cursed=gear.cursed;item.equipmentSensed=false;
+        const after=this.exportArenaPlayer();
+        const snapshot=(profile:ArenaProfile)=>slot===EquipmentSlot.MainHand?profile.weapon:profile.armour.find(i=>i.equipmentSlot===slot);
+        this.refreshArenaInventory();
+        this.arenaTelemetry?.record({kind:"edit-equipment",slot,before:snapshot(before),after:snapshot(after)});
     }
     private refreshArenaInventory():void {
         this.hud.updateInventory(this.player.inventory,this.player.equippedWeapon,this.player.equippedArmor,this.player.equippedArmorSlots);
@@ -279,7 +305,7 @@ export class Game {
     }
     public arenaState() {
         if (!this.isArena) throw new Error("Arena only.");
-        const p=this.player; return {depth:this.depth, player:{x:p.x,y:p.y,hp:p.health,maxHP:p.maxHealth,level:p.level,xp:p.experience,stats:{...p.currentStats},defenses:{...p.statusDefenses},weapon:p.equippedWeapon?.name??null}, monsters:this.monsters.map(m=>({type:m.type,x:m.x,y:m.y,hp:m.health,maxHP:m.maxHealth,sleep:m.originalSleep})), dead:this.isGameOver};
+        const p=this.player; return {depth:this.depth, player:{x:p.x,y:p.y,hp:p.health,maxHP:p.maxHealth,level:p.level,xp:p.experience,stats:{...p.currentStats},effectiveStats:Object.fromEntries(Object.keys(p.currentStats).map(k=>[k,p.effectiveStat(k as keyof Player["currentStats"])])),defenses:{...p.effectiveStatusDefenses},weapon:p.equippedWeapon?.name??null}, monsters:this.monsters.map(m=>({type:m.type,x:m.x,y:m.y,hp:m.health,maxHP:m.maxHealth,sleep:m.originalSleep})), dead:this.isGameOver};
     }
     private arenaStatus = "";
     private observeArenaStatus(): void {
@@ -866,7 +892,7 @@ export class Game {
         } else if (result.worldAction === "darkness") {
             // Current renderer has no permanent-light field; the original scroll
             // also blinds an unresistant player. Keep this risk, defer terrain light.
-            if (!this.player.statusDefenses.blindnessResistance) {
+            if (!this.player.effectiveStatusDefenses.blindnessResistance) {
                 this.player.blindnessRemainingMs += (4 + Math.floor(Math.random() * 5)) * 10 * ORIGINAL_ENERGY_STEP_MS;
                 observed = true;
             }
@@ -1308,7 +1334,8 @@ export class Game {
         const attackLabel = weaponDamage
             ? `${Math.max(0, weaponDamage.count + this.player.attackPower + (weaponDamage.bonus ?? 0))}–${Math.max(0, weaponDamage.count * weaponDamage.sides + this.player.attackPower + (weaponDamage.bonus ?? 0))}`
             : `${this.player.attackPower + 1}`;
-        this.hud.setCombatStats(this.player.equippedWeapon?.equipmentKnown===false?"?":attackLabel, Object.values(this.player.equippedArmorSlots).some(i=>i?.equipmentKnown===false)?"?":this.player.defensePower);
+        const unknownGear=this.player.wornEquipment().some(i=>!i.equipmentKnown);
+        this.hud.setCombatStats(unknownGear?"?":attackLabel, unknownGear?"?":this.player.defensePower);
         this.hud.setGold(this.player.gold);
     }
 

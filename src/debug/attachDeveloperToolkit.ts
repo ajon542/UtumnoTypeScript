@@ -101,6 +101,7 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
             profile:()=>arena.currentGame.exportArenaPlayer(),
             configure:(level,hp,stats,defenses)=>arena.currentGame.configureArenaPlayer(level,hp,stats,defenses),
             give:(id,qty,equip,gear)=>arena.currentGame.giveArenaItem(id,qty,equip,gear),
+            editEquipment:(slot,gear)=>arena.currentGame.editArenaEquipment(slot,gear),
             load:s=>{const n=arena.loadScenario(s);refreshAdapter();return n;},
             telemetry:()=>arena.currentGame.arenaTelemetry!.export(),
             resetStats:()=>{arena.currentGame.arenaTelemetry!.reset();updateArenaStats();},

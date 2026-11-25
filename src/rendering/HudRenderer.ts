@@ -1,3 +1,4 @@
+import { equipmentPropertyLabels } from "../items/EquipmentProperties";
 import { ARMOR_SLOTS, EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
 import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
@@ -537,6 +538,10 @@ export class HudRenderer extends Container {
                 this.invText(`Base AC: ${item.originalBaseDefense} | Enchantment: ${bonus >= 0 ? "+" : ""}${bonus}`,
                     36, INVENTORY_LAYOUT.footerSpeed.y, INVENTORY_LAYOUT.footerSpeed.size, 0xcbb69b);
             }
+            if (item.type !== ItemType.Consumable && item.equipmentKnown) {
+                const properties=equipmentPropertyLabels(item.equipmentProperties).join(", ");
+                if(properties)this.invText(properties.length>75?properties.slice(0,72)+"...":properties,36,498,10,0x9de1a3);
+            }
             if (this.selectedEquipment) {
                 const slot = this.selectedEquipment;
                 this.invButton(this.identifyingTarget ? "IDENTIFY" : "UNEQUIP", 515, 448, 110, 44, () => this.onEquipmentUnequip?.(slot), !this.identifyingTarget || !item.equipmentKnown, true);
@@ -569,6 +574,7 @@ export class HudRenderer extends Container {
             return;
         }
         const summary = characterSummary(player);
+        const unknownGear=player.wornEquipment().some(i=>!i.equipmentKnown);
         const gold = 0xffd58a, light = 0xf1d4a0, muted = 0xcbb69b, red = 0xf18b83;
         this.invText("HUMAN WARRIOR", 34, 95, 20, gold);
         this.invText(`Level ${player.level}  •  ${this.characterDepth > 0 ? `Dungeon depth ${this.characterDepth}` : "Town"}`, 34, 124, 14, muted);
@@ -580,8 +586,8 @@ export class HudRenderer extends Container {
             this.inventoryWindow.addChild(new Graphics().roundRect(29, y - 4, 312, 28, 3).fill(index % 2 ? 0x29221d : 0x342820));
             this.invText(stat.key.toUpperCase(), 37, y, 15, light);
             this.invText(stat.name, 84, y, 15, muted);
-            this.invText(formatCharacterStat(stat.current), 239, y, 16, stat.drained ? red : light, true);
-            this.invText(formatCharacterStat(stat.maximum), 311, y, 16, light, true);
+            this.invText(unknownGear?"?":formatCharacterStat(stat.current), 239, y, 16, stat.drained ? red : light, true);
+            this.invText(unknownGear?"?":formatCharacterStat(stat.maximum), 311, y, 16, light, true);
         });
         this.invText("Red = drained attribute", 34, 389, 13, red);
         this.invText("COMBAT STATISTICS", 379, 95, 17, gold);
@@ -589,10 +595,10 @@ export class HudRenderer extends Container {
         const unknownWeapon=player.equippedWeapon?.equipmentKnown===false;
         const unknownArmour=Object.values(player.equippedArmorSlots).some(i=>i?.equipmentKnown===false);
         const stats: [string, string, number?][] = [
-            ["Avg. damage / hit*", unknownWeapon?"?":summary.averageDamage.toFixed(1)],
-            ["Attacks / sec*", summary.attacksPerSecond.toFixed(2)],
+            ["Avg. damage / hit*", unknownGear?"?":summary.averageDamage.toFixed(1)],
+            ["Attacks / sec*", unknownGear?"?":summary.attacksPerSecond.toFixed(2)],
             ["Melee to-hit bonus", unknownWeapon||unknownArmour?"?":signed(summary.meleeToHit), summary.temporaryToHit],
-            ["Armour class", unknownArmour?"?":String(summary.armorClass), summary.temporaryArmor],
+            ["Armour class", unknownGear?"?":String(summary.armorClass), summary.temporaryArmor],
             ["Maximum HP", String(summary.maxHealth), summary.temporaryMaxHealth],
             ["Hit chance (AC 10)*", unknownWeapon||unknownArmour?"?":`${(summary.hitChance * 100).toFixed(1)}%`],
             ["Movement actions / sec*", summary.movementRate.toFixed(2)],
@@ -614,6 +620,9 @@ export class HudRenderer extends Container {
             this.invText(effect.label, 379 + (index % 2) * 194, 321 + Math.floor(index / 2) * 18,
                 13, effect.harmful ? red : 0x9de1a3);
         });
+        const properties=summary.equipmentEffects;
+        const propertyLine=properties.join(", ");
+        this.invText(properties.length ? `Gear: ${propertyLine.length>85?propertyLine.slice(0,82)+"…":propertyLine}` : "Gear: no known magical properties",34,410,12,muted);
         this.invText(`Health: ${player.health} / ${player.maxHealth}     XP: ${player.experience} / ${player.experienceToNextLevel}     Gold: ${player.gold}`, 34, 441, 16, light);
         this.invText("* Base damage excludes criticals; hit chance uses a reference enemy (AC 10).", 34, 470, 13, muted);
         this.invText("Rates are nominal; actual attacks and movement depend on conditions and targets.", 34, 487, 13, muted);

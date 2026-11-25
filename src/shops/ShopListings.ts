@@ -13,7 +13,7 @@ function listingKey(item: Item): string {
         damage ? [damage.count, damage.sides, damage.bonus] : null,
         item.defense, item.strength, item.equipmentSlot ?? null,
         item.visualId ?? null, item.toHit, item.attackIntervalMs ?? null,
-        item.originalKindId ?? null, item.originalBaseDefense, item.originalBaseToHit, item.originalBaseToDamage, item.originalArtifact, item.equipmentKnown, item.equipmentSensed, item.cursed, item.originalMagicBaseValue, item.value, item.sellValue
+        item.originalKindId ?? null, item.originalBaseDefense, item.originalBaseToHit, item.originalBaseToDamage, item.originalArtifact, item.equipmentKnown, item.equipmentSensed, item.cursed, item.originalMagicBaseValue, item.equipmentProperties, item.value, item.sellValue
     ]);
 }
 

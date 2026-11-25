@@ -63,12 +63,12 @@ export class ConsumableSystem {
                 return outcome("You feel sick!", player.poisonRemainingMs > previous);
             }
             case ConsumableEffect.Blindness: {
-                if (player.statusDefenses.blindnessResistance) return outcome("Nothing happens.", false);
+                if (player.effectiveStatusDefenses.blindnessResistance) return outcome("Nothing happens.", false);
                 player.blindnessRemainingMs += turnsMs(100 + randint0(100,rng));
                 return outcome("Darkness surrounds you!");
             }
             case ConsumableEffect.Confusion: {
-                if (player.statusDefenses.confusionResistance) return outcome("Nothing happens.", false);
+                if (player.effectiveStatusDefenses.confusionResistance) return outcome("Nothing happens.", false);
                 player.confusionRemainingMs += turnsMs(15 + randint0(20,rng));
                 return outcome("You feel confused!");
             }
@@ -132,7 +132,7 @@ export class ConsumableSystem {
             case ConsumableEffect.Clumsiness: {
                 const strength = item.effect === ConsumableEffect.Weakness;
                 const adjective = strength ? "weak" : "clumsy";
-                const sustained = strength ? player.statusDefenses.strengthSustain : player.statusDefenses.dexteritySustain;
+                const sustained = strength ? player.effectiveStatusDefenses.strengthSustain : player.effectiveStatusDefenses.dexteritySustain;
                 if (sustained) return outcome(`You feel ${adjective} for a moment, but the feeling passes.`);
                 const observed = player.applyOriginalStatDrain(strength ? "STR" : "DEX", rng);
                 return outcome(observed ? `You feel very ${adjective}.` : "You feel no different.", observed);

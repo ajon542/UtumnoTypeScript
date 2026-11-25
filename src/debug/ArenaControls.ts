@@ -1,5 +1,6 @@
 import { MONSTER_DEFINITIONS, type MonsterType } from "../data/MonsterConfig";
 
+import type { EquipmentSlot } from "../items/EquipmentSlot";
 import type { ArenaProfile, ArenaGearOptions } from "../systems/ArenaProfile";
 import { buildArenaItemBrowser } from "./ArenaItemBrowser";
 import type { ArenaScenario } from "./ArenaSession";
@@ -15,6 +16,7 @@ export interface ArenaControls {
     profile():ArenaProfile;
     configure(level:number,hp:number|null,stats:Partial<ArenaProfile["stats"]>,defenses:Partial<ArenaProfile["defenses"]>):void;
     give(id:string,qty:number,equip:boolean,gear?:ArenaGearOptions):void;
+    editEquipment(slot:EquipmentSlot,gear:ArenaGearOptions):void;
     load(s:ArenaScenario):number;
     telemetry():ReturnType<CombatTelemetry["export"]>;
     resetStats():void;
@@ -72,6 +74,7 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
     const refreshItems=buildArenaItemBrowser(itemSection,itemNotice,{
         give:(id,qty,equip,gear)=>controls.give(id,qty,equip,gear),
         profile:()=>controls.profile(),
+        edit:(slot,gear)=>controls.editEquipment(slot,gear),
         onChange:()=>{refresh();onChange();}
     });
     const logSection=heading("Scenario and telemetry");

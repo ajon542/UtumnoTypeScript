@@ -81,7 +81,7 @@ export function tryOriginalMonsterSpell(
         const spec = originalProjectionSpell(spell as ProjectionSpell, monster.health, levelNumber,
             race.originalFlags?.includes("POWERFUL") ?? false, random);
         const geometry = resolveOriginalMonsterProjection(level, monster, player, monsters, spec, random);
-        report({raw:spec.damage, element:spec.element, shape:spec.shape, impact:geometry.impact, playerHit:geometry.cells.some(c=>c.x===player.x&&c.y===player.y), distance:geometry.cells.find(c=>c.x===player.x&&c.y===player.y)?.distance??null, defenses:{...player.statusDefenses}, fireOppositionMs:player.fireOppositionRemainingMs, coldOppositionMs:player.coldOppositionRemainingMs});
+        report({raw:spec.damage, element:spec.element, shape:spec.shape, impact:geometry.impact, playerHit:geometry.cells.some(c=>c.x===player.x&&c.y===player.y), distance:geometry.cells.find(c=>c.x===player.x&&c.y===player.y)?.distance??null, defenses:{...player.effectiveStatusDefenses}, fireOppositionMs:player.fireOppositionRemainingMs, coldOppositionMs:player.coldOppositionRemainingMs});
         console.log(`[UTUMNO][BALANCE][MONSTER][SPELL] ${race.name ?? MonsterType[monster.type]} | ${spell} | Depth ${levelNumber} | Player ${player.health}/${player.maxHealth}`);
         return true;
     }

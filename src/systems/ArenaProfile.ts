@@ -1,3 +1,4 @@
+import type { EquipmentProperties } from "../items/EquipmentProperties";
 import { Item, ItemType, ConsumableEffect, type ItemOptions } from "../items/Item";
 import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot } from "../items/EquipmentSlot";
 import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createBaseOriginalWeapon, createBaseOriginalArmor } from "../data/OriginalEquipment";
@@ -23,7 +24,7 @@ export const ARENA_ITEMS = [
     {id:"starting:torch",label:"Supply — Torch",create:()=>new Item("Torch",ItemType.Consumable,{baseValue:2})}
 ].filter(k=>k.create()!=null);
 
-export interface ArenaGearOptions { toHit:number; toDamage:number; toAC:number; known:boolean; cursed:boolean; }
+export interface ArenaGearOptions { toHit:number; toDamage:number; toAC:number; known:boolean; cursed:boolean; equipmentProperties?:EquipmentProperties; }
 
 interface ItemSnapshot extends ItemOptions { name:string; type:ItemType; quantity:number; knowledge:"known"|"tried"|"unknown"; }
 const itemSnapshot=(item:Item, knowledge:ItemIdentification):ItemSnapshot=>({
@@ -31,7 +32,7 @@ const itemSnapshot=(item:Item, knowledge:ItemIdentification):ItemSnapshot=>({
     effect:item.effect,baseValue:item.baseValue,damage:item.damage?{...item.damage}:undefined,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot,
     visualId:item.visualId,toHit:item.toHit,attackIntervalMs:item.attackIntervalMs,originalKindId:item.originalKindId,originalBaseToHit:item.originalBaseToHit,
     originalBaseToDamage:item.originalBaseToDamage,originalBaseDefense:item.originalBaseDefense,originalArtifact:item.originalArtifact,
-    ...(item.type===ItemType.Consumable?{}:{equipmentKnown:item.equipmentKnown,cursed:item.cursed,equipmentSensed:item.equipmentSensed,originalMagicBaseValue:item.originalMagicBaseValue})
+    ...(item.type===ItemType.Consumable?{}:{equipmentKnown:item.equipmentKnown,cursed:item.cursed,equipmentSensed:item.equipmentSensed,originalMagicBaseValue:item.originalMagicBaseValue,equipmentProperties:item.equipmentProperties})
 });
 export function exportArenaProfile(p:Player, knowledge:ItemIdentification) {
     return {version:1,level:p.level,hp:Math.min(p.health,p.maxHealth-p.temporaryMaxHealthBonus),hpProgression:Array.from({length:50},(_,i)=>p.maxHealthAtLevel(i+1)),
@@ -62,7 +63,7 @@ function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowled
 /** Validate and reconstruct before mutating the active test character. This is a
  * loadout, not a save game: timers, movement and in-progress combat are excluded. */
 export function applyArenaProfile(p:Player, knowledge:ItemIdentification, raw:ArenaProfile):void {
-    if(!raw||raw.version!==1||!Array.isArray(raw.inventory)||raw.inventory.length>250||!Array.isArray(raw.armour)||raw.armour.length>6||!Array.isArray(raw.hpProgression)||raw.hpProgression.length!==50||!raw.stats||!raw.defenses)throw new Error("Invalid arena profile.");
+    if(!raw||raw.version!==1||!Array.isArray(raw.inventory)||raw.inventory.length>250||!Array.isArray(raw.armour)||raw.armour.length>EQUIPPABLE_ARMOR_SLOTS.length||!Array.isArray(raw.hpProgression)||raw.hpProgression.length!==50||!raw.stats||!raw.defenses)throw new Error("Invalid arena profile.");
     const level=checkInt(raw.level,1,50,"level"),gold=checkInt(raw.gold,0,1000000000,"gold"),xp=checkInt(raw.xp,0,1000000000,"XP"),fraction=checkInt(raw.xpFraction,0,65535,"XP fraction");
     const progression=raw.hpProgression.map((v,i)=>checkInt(v,i?raw.hpProgression[i-1]+1:19,i?raw.hpProgression[i-1]+19:19,"HP progression"));
     const hp=checkInt(raw.hp,1,progression[level-1],"HP");

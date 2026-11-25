@@ -1,3 +1,4 @@
+import { EQUIPMENT_FLAGS, EQUIPMENT_STATS, equipmentPropertyLabels, type EquipmentFlag } from "../items/EquipmentProperties";
 import { ARENA_ITEMS, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
 import { EquipmentSlot } from "../items/EquipmentSlot";
 import { ItemType, type Item } from "../items/Item";
@@ -42,6 +43,7 @@ function describeItem(item: Item): string {
 interface ItemBrowserActions {
     give(id: string, quantity: number, equip: boolean, gear?:ArenaGearOptions): void;
     profile(): ArenaProfile;
+    edit(slot:EquipmentSlot,gear:ArenaGearOptions):void;
     onChange(): void;
 }
 
@@ -52,7 +54,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
     root.style.cssText = "display:grid;gap:10px;margin:10px 0";
     panel.append(root);
     const loadout = document.createElement("div");
-    loadout.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:5px;font-size:12px;color:#c4e6ae";
+    loadout.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:5px;font-size:12px;color:#c4e6ae";
     const loadoutTitle = document.createElement("div"); loadoutTitle.textContent = "Current equipment";
     loadoutTitle.style.cssText = "font-size:12px;color:#f2c879;font-weight:bold";
     root.append(loadoutTitle, loadout);
@@ -75,12 +77,49 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
     const quantity = document.createElement("input"); quantity.type = "number"; quantity.min = "1"; quantity.max = "99"; quantity.step = "1"; quantity.value = "1";
     quantity.style.cssText = "width:60px;background:#0c131c;color:white;border:1px solid #8a754f;padding:5px;font:inherit";
     quantityLabel.append(quantity); options.append(equipLabel, quantityLabel); root.append(options);
-    const custom=document.createElement("details"); const summary=document.createElement("summary"); summary.textContent="Custom gear modifiers (relative to base)"; custom.append(summary);
-    const modifiers=document.createElement("div");modifiers.style.cssText="display:flex;flex-wrap:wrap;gap:10px";custom.append(modifiers);
-    const field=(name:string)=>{const label=document.createElement("label");label.textContent=name+" ";const n=document.createElement("input");n.type="number";n.min="-50";n.max="50";n.value="0";n.style.cssText="width:60px";label.append(n);modifiers.append(label);return n;};
-    const hit=field("To-hit"),damage=field("To-damage"),ac=field("AC bonus");
-    const check=(name:string)=>{const label=document.createElement("label");label.textContent=name+" ";const c=document.createElement("input");c.type="checkbox";label.append(c);modifiers.append(label);return c;};
-    const unknown=check("Unidentified"),curse=check("Cursed");root.append(custom,feedback);
+    const custom=document.createElement("details"); const summary=document.createElement("summary"); custom.append(summary);
+    const modifiers=document.createElement("div");modifiers.style.cssText="display:grid;gap:10px;margin-top:8px";custom.append(modifiers);
+    const help=document.createElement("p");help.style.cssText="font-size:12px;color:#aab2c0;margin:0;line-height:1.5";modifiers.append(help);
+    const group=(title:string)=>{const section=document.createElement("fieldset");section.style.cssText="min-width:0;margin:0;padding:10px;border:1px solid #535d67;border-radius:4px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px";const legend=document.createElement("legend");legend.textContent=title;legend.style.cssText="color:#f2c879;font-weight:bold;font-size:12px";section.append(legend);modifiers.append(section);return section;};
+    const field=(parent:HTMLElement,name:string)=>{const label=document.createElement("label");label.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px";label.textContent=name;const n=document.createElement("input");n.type="number";n.min="-50";n.max="50";n.step="1";n.value="0";n.style.cssText="width:60px;background:#0c131c;color:white;border:1px solid #8a754f;padding:5px;font:inherit";n.setAttribute("aria-label",name);label.append(n);parent.append(label);return n;};
+    const numeric=group("Enchantments");const hit=field(numeric,"To-hit"),damage=field(numeric,"To-damage"),ac=field(numeric,"AC bonus");
+    const check=(parent:HTMLElement,name:string)=>{const label=document.createElement("label");label.style.cssText="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px";const c=document.createElement("input");c.type="checkbox";c.style.cssText="margin:0;flex-shrink:0;accent-color:#f2c879";c.setAttribute("aria-label",name);const text=document.createElement("span");text.textContent=name;label.append(c,text);parent.append(label);return c;};
+    const knowledgeGroup=group("Item state");const unknown=check(knowledgeGroup,"Unidentified"),curse=check(knowledgeGroup,"Cursed");
+    const statsGroup=group("Attribute modifiers");const statFields=EQUIPMENT_STATS.map(k=>field(statsGroup,({str:"Strength",dex:"Dexterity",con:"Constitution",int:"Intelligence",wis:"Wisdom",chr:"Charisma"})[k]));
+    const flagGroups: Array<[string,Array<[EquipmentFlag,string]>]> = [
+        ["Elemental resistance",[["RES_ACID","Acid"],["RES_ELEC","Electricity"],["RES_FIRE","Fire"],["RES_COLD","Cold"],["RES_POIS","Poison"]]],
+        ["Elemental immunity",[["IM_ACID","Acid immunity"],["IM_ELEC","Electricity immunity"],["IM_FIRE","Fire immunity"],["IM_COLD","Cold immunity"]]],
+        ["Other resistances",[["RES_LITE","Light"],["RES_DARK","Darkness"],["RES_BLIND","Blindness"],["RES_CONF","Confusion"],["RES_FEAR","Fear"],["RES_DISEN","Disenchantment"]]],
+        ["Special abilities",[["FREE_ACT","Free Action"],["SEE_INVIS","See Invisible"],["FEATHER","Feather Fall"]]],
+        ["Attribute sustains",[["SUST_STR","Sustain Strength"],["SUST_DEX","Sustain Dexterity"],["SUST_CON","Sustain Constitution"],["SUST_INT","Sustain Intelligence"],["SUST_WIS","Sustain Wisdom"],["SUST_CHR","Sustain Charisma"]]]
+    ];
+    const flagFields=new Map<EquipmentFlag,HTMLInputElement>();
+    for(const [title,flags] of flagGroups){const section=group(title);for(const [flag,label] of flags)flagFields.set(flag,check(section,label));}
+    type Worn=NonNullable<ArenaProfile["weapon"]>;
+    let editing:{slot:EquipmentSlot;signature:string;item:Worn}|undefined;
+    const getWorn=(profile:ArenaProfile,slot:EquipmentSlot)=>slot===EquipmentSlot.MainHand?profile.weapon:profile.armour.find(i=>i.equipmentSlot===slot);
+    const setFields=(item?:Worn)=>{
+        hit.value=String(item?.toHit??0);damage.value=String(item?.damage?.bonus??0);ac.value=String(item?.type===ItemType.Armor?(item.defense??0)-(item.originalBaseDefense??item.defense??0):0);
+        unknown.checked=item?.knowledge!==undefined&&item.knowledge!=="known";curse.checked=item?.cursed??false;
+        EQUIPMENT_STATS.forEach((k,i)=>statFields[i].value=String(item?.equipmentProperties?.statBonuses?.[k]??0));
+        for(const [flag,c] of flagFields)c.checked=item?.equipmentProperties?.flags?.includes(flag)??false;
+    };
+    const readFields=():ArenaGearOptions=>{
+        const number=(field:HTMLInputElement)=>{const n=Number(field.value);if(!field.value.trim()||!Number.isInteger(n)||Math.abs(n)>50)throw new Error("Enter whole-number modifiers from -50 to +50.");return n;};
+        const flags=EQUIPMENT_FLAGS.filter(f=>flagFields.get(f)?.checked);
+        const statBonuses=Object.fromEntries(EQUIPMENT_STATS.map((k,i)=>[k,number(statFields[i])]));
+        return {toHit:number(hit),toDamage:number(damage),toAC:number(ac),known:!unknown.checked,cursed:curse.checked,equipmentProperties:flags.length||Object.values(statBonuses).some(v=>v!==0)?{flags,statBonuses}:undefined};
+    };
+    const editorButtons=document.createElement("div");editorButtons.style.cssText="display:flex;flex-wrap:wrap;gap:8px";modifiers.append(editorButtons);
+    const actionButton=(label:string,fn:()=>void)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.style.cssText=BUTTON_STYLE;b.addEventListener("click",fn);editorButtons.append(b);return b;};
+    const resetModifiers=actionButton("Reset modifiers",()=>{if(!active)return;setFields();feedback.textContent="Draft modifiers reset. No equipment changed.";});
+    const endEdit=()=>{editing=undefined;setFields();custom.open=false;};
+    const applyEdit=actionButton("Apply changes",()=>{if(!active||!editing)return;try{
+        const current=getWorn(actions.profile(),editing.slot);if(!current||JSON.stringify(current)!==editing.signature)throw new Error("Equipment changed. Cancel and select the item again.");
+        const name=editing.item.name;actions.edit(editing.slot,readFields());endEdit();feedback.textContent=`Updated ${name}.`;actions.onChange();
+    }catch(error){feedback.textContent=error instanceof Error?error.message:String(error);}});
+    const cancelEdit=actionButton("Cancel edit",()=>{if(!active)return;endEdit();feedback.textContent="Edit cancelled. No equipment changed.";renderLoadout();render();});
+    root.append(custom,feedback);
     const results = document.createElement("div"); results.style.cssText = "display:grid;gap:4px"; root.append(results);
     const navigation = document.createElement("div"); navigation.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px";
     const previous = document.createElement("button"), next = document.createElement("button");
@@ -94,13 +133,14 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         loadout.replaceChildren();
         if (!active) { loadout.textContent = "Enter the arena to configure equipment."; return; }
         const profile = actions.profile();
-        const slots: Array<[string, string | undefined]> = [["Weapon", profile.weapon?.name]];
-        for (const [slot, label] of Object.entries(SLOT_CATEGORY)) {
-            slots.push([label!, profile.armour.find(item => item.equipmentSlot === slot)?.name]);
-        }
-        for (const [label, name] of slots) {
-            const cell = document.createElement("span"); cell.textContent = `${label}: ${name ?? "Empty"}`;
-            cell.style.cssText = "overflow-wrap:anywhere"; loadout.append(cell);
+        if(editing&&JSON.stringify(getWorn(profile,editing.slot))!==editing.signature){endEdit();feedback.textContent="Equipment changed; previous edit discarded.";}
+        const slots: Array<[string,EquipmentSlot]> = [["Weapon",EquipmentSlot.MainHand],...Object.entries(SLOT_CATEGORY).map(([slot,label])=>[label!,slot as EquipmentSlot] as [string,EquipmentSlot])];
+        for (const [label, slot] of slots) {
+            const item=getWorn(profile,slot);
+            const cell=document.createElement("div");cell.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere";
+            const name=document.createElement("span");name.textContent=`${label}: ${item?.name??"Empty"}`;cell.append(name);
+            if(item){const edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.setAttribute("aria-label",`Edit ${label}: ${item.name}`);edit.style.cssText=BUTTON_STYLE+";font-size:11px;padding:3px 6px;flex-shrink:0";edit.addEventListener("click",()=>{if(!active)return;const current=getWorn(actions.profile(),slot);if(!current)return;editing={slot,signature:JSON.stringify(current),item:current};setFields(current);custom.open=true;feedback.textContent="Editing equipped item. Apply changes to update it, or Cancel edit.";render();});cell.append(edit);}
+            loadout.append(cell);
         }
     }
     function render(): void {
@@ -116,6 +156,12 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         });
         search.disabled = equip.disabled = quantity.disabled = !active;
         custom.inert=!active; if(!active)custom.open=false;
+        summary.textContent=editing?`Edit equipped: ${editing.item.name}`:"Create new gear — custom modifiers (relative to base)";
+        help.textContent=editing?"Editing the worn item directly. Fields are its final to-hit, to-damage and AC bonus above base AC. Apply changes to update this item only.":"Choose modifiers first, then Equip or Add an item below. These settings affect new items only. To change worn gear, use Edit above.";
+        for(const [element,display] of [[categories,"flex"],[search,"block"],[options,"flex"],[results,"grid"],[navigation,"flex"]] as const)element.style.display=editing?"none":display;
+        applyEdit.style.display=cancelEdit.style.display=editing?"":"none";
+        applyEdit.disabled=cancelEdit.disabled=resetModifiers.disabled=!active;
+        damage.disabled=!!editing&&!editing.item.damage;ac.disabled=!!editing&&editing.item.type!==ItemType.Armor;
         search.placeholder = category === "All" ? "Search all items…" : `Search ${category.toLowerCase()}…`;
         results.replaceChildren();
         if (!matching.length) results.textContent = "No matching items. Try All or change your search.";
@@ -124,7 +170,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
             const details = document.createElement("div"); details.style.cssText = "min-width:0;overflow-wrap:anywhere";
             const name = document.createElement("div"); name.textContent = entry.item.name + (entry.label.includes("(adapter)") ? " (adapter)" : ""); details.append(name);
             const meta = document.createElement("div"); meta.style.cssText = "font-size:11px;color:#aab2c0";
-            meta.textContent = [entry.category, describeItem(entry.item)].filter(Boolean).join(" · "); details.append(meta);
+            meta.textContent = [entry.category, describeItem(entry.item), ...equipmentPropertyLabels(entry.item.equipmentProperties)].filter(Boolean).join(" · "); details.append(meta);
             const grant = document.createElement("button"); grant.type = "button"; grant.style.cssText = BUTTON_STYLE + ";flex-shrink:0";
             const gear = entry.item.type !== ItemType.Consumable;
             grant.textContent = gear && equip.checked ? "Equip" : "Add";
@@ -133,7 +179,9 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
                 if (!active) return;
                 const amount = gear ? 1 : Number(quantity.value);
                 try {
-                    const config=gear&&(Number(hit.value)!==0||Number(damage.value)!==0||Number(ac.value)!==0||unknown.checked||curse.checked)?{toHit:Number(hit.value),toDamage:Number(damage.value),toAC:Number(ac.value),known:!unknown.checked,cursed:curse.checked}:undefined;
+                    if(editing)return;
+                    const draft=gear?readFields():undefined;
+                    const config=draft&&(draft.toHit!==0||draft.toDamage!==0||draft.toAC!==0||!draft.known||draft.cursed||draft.equipmentProperties)?draft:undefined;
                     actions.give(entry.id, amount, gear && equip.checked,config);
                     feedback.textContent = gear && equip.checked ? `Equipped ${entry.item.name}.` : `Added ${amount} × ${entry.item.name}.`;
                 } catch (error) { feedback.textContent = error instanceof Error ? error.message : String(error); }
@@ -144,5 +192,5 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         count.textContent = `${matching.length} items · Page ${page + 1} of ${pages}`;
         previous.disabled = !active || page === 0; next.disabled = !active || page + 1 >= pages;
     }
-    return enabled => { active = enabled; renderLoadout(); render(); };
+    return enabled => { if(!enabled&&active)endEdit();active = enabled; renderLoadout(); render(); };
 }

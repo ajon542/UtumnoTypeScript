@@ -1,3 +1,4 @@
+import { EQUIPMENT_DEFENSE_FLAGS, equipmentAdjustedStat, type EquipmentFlag, type EquipmentStat } from "../items/EquipmentProperties";
 import type { CombatObserver } from "../systems/CombatTelemetry";
 import { EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot } from "../items/EquipmentSlot";
 import { Entity } from "./Entity";
@@ -38,8 +39,35 @@ export class Player extends Entity {
         chr: modifiedStat(WARRIOR_BASE_STATS.chr, WARRIOR_CLASS_BONUS.chr)
     };
     public readonly baseStats = { ...WARRIOR_BASE_STATS };
-    public strengthIndex = WARRIOR_STARTING_STR_INDEX;
-    public dexterityIndex = WARRIOR_STARTING_DEX_INDEX;
+    private intrinsicStrengthIndex = WARRIOR_STARTING_STR_INDEX;
+    private intrinsicDexterityIndex = WARRIOR_STARTING_DEX_INDEX;
+    public get strengthIndex(): number { return this.equipmentStatBonus("str") ? statIndex(this.effectiveStat("str")) : this.intrinsicStrengthIndex; }
+    public set strengthIndex(value: number) { this.intrinsicStrengthIndex = value; }
+    public get dexterityIndex(): number { return this.equipmentStatBonus("dex") ? statIndex(this.effectiveStat("dex")) : this.intrinsicDexterityIndex; }
+    public set dexterityIndex(value: number) { this.intrinsicDexterityIndex = value; }
+
+    public wornEquipment(): Item[] {
+        return [this.equippedWeapon, ...Object.values(this.equippedArmorSlots)].filter((i): i is Item=>!!i);
+    }
+    public equipmentStatBonus(stat: EquipmentStat, knownOnly = false): number {
+        return this.wornEquipment().reduce((n,i)=>n+(!knownOnly||i.equipmentKnown?(i.equipmentProperties?.statBonuses?.[stat]??0):0),0);
+    }
+    public effectiveStat(stat: EquipmentStat): number {
+        return equipmentAdjustedStat(this.currentStats[stat],this.equipmentStatBonus(stat));
+    }
+    public hasEquipmentFlag(flag: EquipmentFlag, knownOnly = false): boolean {
+        return this.wornEquipment().some(i=>(!knownOnly||i.equipmentKnown)&&i.equipmentProperties?.flags?.includes(flag));
+    }
+    /** Read effective defenses on demand, so even removal/import cannot leave stale buffs. */
+    public get effectiveStatusDefenses(): Player["statusDefenses"] {
+        const d={...this.statusDefenses};
+        for(const item of this.wornEquipment()) for(const flag of item.equipmentProperties?.flags??[]) {
+            const key=EQUIPMENT_DEFENSE_FLAGS[flag as keyof typeof EQUIPMENT_DEFENSE_FLAGS];
+            if(key)d[key]=true;
+        }
+        return d;
+    }
+
 
     /** Real-time status durations in milliseconds; applied by original AngbandPlus attacks. */
     public poisonRemainingMs = 0;
@@ -76,7 +104,7 @@ export class Player extends Entity {
         return (this.heroismRemainingMs > 0 ? 10 : 0) + (this.berserkRemainingMs > 0 ? 30 : 0);
     }
     public get resistsFear(): boolean {
-        return this.statusDefenses.fearResistance || this.heroismRemainingMs > 0 || this.berserkRemainingMs > 0;
+        return this.effectiveStatusDefenses.fearResistance || this.heroismRemainingMs > 0 || this.berserkRemainingMs > 0;
     }
     private syncBuffHealth(previousBonus: number): void {
         const difference = this.temporaryMaxHealthBonus - previousBonus;
@@ -106,11 +134,11 @@ export class Player extends Entity {
         this.cutSeverity = Math.min(1000, this.cutSeverity + Math.max(0, Math.floor(amount)));
     }
     public applyOriginalPoisonTurns(turns: number): void {
-        if (this.statusDefenses.poisonResistance || this.statusDefenses.poisonOpposition) return;
+        if (this.effectiveStatusDefenses.poisonResistance || this.effectiveStatusDefenses.poisonOpposition) return;
         this.poisonRemainingMs += Math.max(0, turns) * 10 * ORIGINAL_ENERGY_STEP_MS;
     }
     public applyOriginalSleepTurns(turns: number): void {
-        if (this.statusDefenses.freeAction) return;
+        if (this.effectiveStatusDefenses.freeAction) return;
         this.paralysisRemainingMs += Math.max(0, turns) * 10 * ORIGINAL_ENERGY_STEP_MS;
     }
 
@@ -149,8 +177,7 @@ export class Player extends Entity {
         return directions[Math.min(7, Math.floor(Math.max(0, random()) * 8))];
     }
     private poisonTickMs = 0;
-    /** Original-style status defenses. No equipment currently grants these flags;
-     * the equipment-property integration is a separate milestone. */
+    /** Intrinsic / developer defenses only; combat reads effectiveStatusDefenses. */
     public statusDefenses = {
         freeAction: false, featherFall: false, poisonResistance: false, poisonOpposition: false,
         savingThrowPercent: 0, blindnessResistance: false, confusionResistance: false, fearResistance: false,
@@ -164,7 +191,7 @@ export class Player extends Entity {
     /** Injectable for deterministic browser/headless regression tests. */
     public setStatusRandomSource(random: () => number): void { this.statusRoll = random; }
     private resistsStatus(effect: "POISON" | "PARALYZE"): boolean {
-        const defenses = this.statusDefenses;
+        const defenses = this.effectiveStatusDefenses;
         if (effect === "POISON" && (defenses.poisonResistance || defenses.poisonOpposition)) {
             console.log("[UTUMNO][BALANCE][PLAYER][STATUS][RESIST] POISON | Reason resistance");
             return true;
@@ -187,7 +214,7 @@ export class Player extends Entity {
      * One save per spell (not per animation frame); original spell durations
      * use max(current, old+new), represented in 500ms world-tick units. */
     public resistOriginalSpell(spell: "SCARE" | "BLIND" | "CONF" | "CAUSE_1" | "SLOW"): boolean {
-        const d = this.statusDefenses;
+        const d = this.effectiveStatusDefenses;
         if ((spell === "SLOW" && d.freeAction) ||
             (spell === "SCARE" && this.resistsFear) ||
             (spell === "BLIND" && d.blindnessResistance) ||
@@ -206,7 +233,7 @@ export class Player extends Entity {
      * only fear has a saving throw. Duration is randint(monster level)+10 or +3. */
     public applyOriginalMeleeCondition(effect: "BLIND" | "CONFUSE" | "TERRIFY", level: number, random: () => number = Math.random): void {
         if (this.isDead) return;
-        const defenses = this.statusDefenses;
+        const defenses = this.effectiveStatusDefenses;
         if (effect === "BLIND" && defenses.blindnessResistance) return;
         if (effect === "CONFUSE" && defenses.confusionResistance) return;
         if (effect === "TERRIFY" && (this.resistsFear ||
@@ -221,7 +248,7 @@ export class Player extends Entity {
      * or acid erosion of an enchantment; HP resistance/immunity is source-derived. */
     public takeOriginalElementalDamage(element: "ACID" | "ELEC" | "FIRE" | "COLD", incoming: number): number {
         const prefix = element.toLowerCase() as "acid" | "elec" | "fire" | "cold";
-        const defenses = this.statusDefenses;
+        const defenses = this.effectiveStatusDefenses;
         if (incoming <= 0 || defenses[`${prefix}Immunity`]) return 0;
         let damage = Math.max(0, Math.floor(incoming));
         if (defenses[`${prefix}Resistance`]) damage = Math.floor((damage + 2) / 3);
@@ -236,9 +263,9 @@ export class Player extends Entity {
      * STR/DEX indices are refreshed immediately for combat and AC calculations. */
     public applyOriginalStatDrain(stat: "STR" | "DEX" | "CON" | "INT" | "WIS" | "CHR", random: () => number = Math.random): boolean {
         const key = stat.toLowerCase() as keyof typeof this.currentStats;
-        if ((stat === "STR" && this.statusDefenses.strengthSustain) ||
-            (stat === "DEX" && this.statusDefenses.dexteritySustain) ||
-            (stat === "CON" && this.statusDefenses.constitutionSustain)) return false;
+        if ((stat === "STR" && this.effectiveStatusDefenses.strengthSustain) ||
+            (stat === "DEX" && this.effectiveStatusDefenses.dexteritySustain) ||
+            (stat === "CON" && this.effectiveStatusDefenses.constitutionSustain) || this.hasEquipmentFlag(`SUST_${stat}` as EquipmentFlag)) return false;
         let current = this.currentStats[key];
         if (current <= 3) return false;
         if (current <= 18) current--;
@@ -309,7 +336,7 @@ export class Player extends Entity {
     /** spells1.cpp: uniformly pick one of eight original equipment slots;
      * unsupported bow position consumes its chance harmlessly. */
     public applyOriginalDisenchantment(random: () => number = Math.random): boolean {
-        if (this.statusDefenses.disenchantResistance) return false;
+        if (this.effectiveStatusDefenses.disenchantResistance) return false;
         const slot = 1 + Math.min(7, Math.floor(Math.max(0, random()) * 8));
         const item = slot === 1 ? this.equippedWeapon :
             slot === 3 ? this.equippedArmorSlots[EquipmentSlot.Chest] :

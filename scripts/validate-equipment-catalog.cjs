@@ -12,8 +12,8 @@ const source = new Map(baseKinds.map(k => [k.id,k]));
 const armor = id => ORIGINAL_ARMOR_KINDS.find(k => k.sourceId === id);
 const {EquipmentSlot, ArenaSession, ItemType} = modules;
 const ids = [...ORIGINAL_WEAPON_KINDS,...ORIGINAL_ARMOR_KINDS].map(k=>k.sourceId);
-const newIds = [98,99,100,122,123,128,129,130,131];
-assert.equal(ids.length,84); assert.equal(new Set(ids).size,ids.length);
+const newIds = [98,99,100,122,123,124,128,129,130,131];
+assert.equal(ids.length,85); assert.equal(new Set(ids).size,ids.length);
 for(const kind of ORIGINAL_ARMOR_KINDS){
     const raw = source.get(kind.sourceId);
     const [ac,,hit,,toAC] = raw.fields.P[0].split(':').map(Number);
@@ -32,8 +32,8 @@ for(const kind of ORIGINAL_WEAPON_KINDS){
     assert.equal(item.originalKindId,kind.sourceId);
 }
 assert(newIds.every(id=>armor(id)&&ORIGINAL_OBJECT_KINDS.some(k=>k.id===id)));
-assert(!armor(124)&&!armor(499)&&!armor(400));
-console.log('PASS 84 canonical equipment factories, exact source numeric fields, nine new kinds, deferred magical/artifact kinds');
+assert(armor(124)&&!armor(499)&&!armor(400));
+console.log('PASS 85 canonical equipment factories, exact source numeric fields, ten added kinds, deferred magical/artifact kinds');
 for(const id of [90,118,119,120,122]){
     const k=armor(id),item=createBaseOriginalArmor(k);
     for(let i=0;i<k.toAC;i++)assert(item.disenchantOriginalBonuses(()=>0.99));
@@ -54,7 +54,7 @@ for(let i=0;i<2500;i++){
     const selected=selectOriginalObjectKind(75,random(seed));
     const item=loot.generateOriginalAllocatedItem(75,random(seed));
     if(newIds.includes(selected?.id)){assert.equal(item?.originalKindId,selected.id);seen.add(selected.id);}
-    if(selected?.id===124||selected?.id===400)assert.equal(item,null);
+    if(selected?.id===400)assert.equal(item,null);
 }
 assert.deepEqual([...seen].sort((a,b)=>a-b),newIds);
 for(const shop of SHOP_DEFINITIONS){
@@ -63,7 +63,7 @@ for(const shop of SHOP_DEFINITIONS){
         assert(entry);assert.deepEqual(item,entry.create());
     }
 }
-console.log('PASS all nine new kinds reached through allocation, no replacement of unsupported magical kinds, shops and arena share base factories');
+console.log('PASS all ten added kinds reached through allocation, no replacement of unsupported magical kinds, shops and arena share base factories');
 const runtime=createRuntime(42);let arena;
 try{
     const p=runtime.game.player;

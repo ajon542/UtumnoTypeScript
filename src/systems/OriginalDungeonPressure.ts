@@ -159,20 +159,20 @@ export class OriginalDungeonPressure {
         const harm = (amount: number): void => this.player.takeDamage(amount);
         switch (kind) {
             case "TRAP_DOOR":
-                if (!this.player.statusDefenses.featherFall) harm(dice(2, 8, this.random));
+                if (!this.player.effectiveStatusDefenses.featherFall) harm(dice(2, 8, this.random));
                 descend = true;
                 break;
             case "OPEN_PIT":
-                if (!this.player.statusDefenses.featherFall) harm(dice(2, 6, this.random));
+                if (!this.player.effectiveStatusDefenses.featherFall) harm(dice(2, 6, this.random));
                 break;
             case "SPIKED_PIT":
             case "POISON_PIT": {
-                if (this.player.statusDefenses.featherFall) break;
+                if (this.player.effectiveStatusDefenses.featherFall) break;
                 let amount = dice(2, 6, this.random);
                 if (r0(2, this.random) === 0) {
                     amount *= 2;
                     this.player.applyOriginalCut(r1(amount, this.random));
-                    if (kind === "POISON_PIT" && !this.player.statusDefenses.poisonResistance && !this.player.statusDefenses.poisonOpposition) {
+                    if (kind === "POISON_PIT" && !this.player.effectiveStatusDefenses.poisonResistance && !this.player.effectiveStatusDefenses.poisonOpposition) {
                         this.player.applyOriginalPoisonTurns(r1(amount * 2, this.random));
                         amount *= 2;
                     }
@@ -227,17 +227,17 @@ export class OriginalDungeonPressure {
                 break;
             }
             case "GAS_BLIND":
-                if (!this.player.statusDefenses.blindnessResistance) this.player.applyOriginalSpellStatus("BLIND", 25 + r0(50, this.random));
+                if (!this.player.effectiveStatusDefenses.blindnessResistance) this.player.applyOriginalSpellStatus("BLIND", 25 + r0(50, this.random));
                 break;
             case "GAS_CONFUSE":
-                if (!this.player.statusDefenses.confusionResistance) this.player.applyOriginalSpellStatus("CONF", 10 + r0(20, this.random));
+                if (!this.player.effectiveStatusDefenses.confusionResistance) this.player.applyOriginalSpellStatus("CONF", 10 + r0(20, this.random));
                 break;
             case "GAS_POISON":
-                if (!this.player.statusDefenses.poisonResistance && !this.player.statusDefenses.poisonOpposition)
+                if (!this.player.effectiveStatusDefenses.poisonResistance && !this.player.effectiveStatusDefenses.poisonOpposition)
                     this.player.applyOriginalPoisonTurns(10 + r0(20, this.random));
                 break;
             case "GAS_SLEEP":
-                if (!this.player.statusDefenses.freeAction) this.player.applyOriginalSleepTurns(5 + r0(10, this.random));
+                if (!this.player.effectiveStatusDefenses.freeAction) this.player.applyOriginalSleepTurns(5 + r0(10, this.random));
                 break;
         }
         const damage = Math.max(0, hpBefore - this.player.health);

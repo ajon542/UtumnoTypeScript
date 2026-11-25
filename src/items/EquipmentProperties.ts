@@ -1,0 +1,43 @@
+/** Supported source property names. Unsupported flags must not silently grant abilities. */
+export const EQUIPMENT_DEFENSE_FLAGS = {
+    RES_ACID: "acidResistance", RES_ELEC: "elecResistance", RES_FIRE: "fireResistance", RES_COLD: "coldResistance",
+    RES_POIS: "poisonResistance", RES_LITE: "lightResistance", RES_DARK: "darkResistance",
+    RES_BLIND: "blindnessResistance", RES_CONF: "confusionResistance", RES_FEAR: "fearResistance", RES_DISEN: "disenchantResistance",
+    IM_ACID: "acidImmunity", IM_ELEC: "elecImmunity", IM_FIRE: "fireImmunity", IM_COLD: "coldImmunity",
+    FREE_ACT: "freeAction", SEE_INVIS: "seeInvisible", FEATHER: "featherFall",
+    SUST_STR: "strengthSustain", SUST_DEX: "dexteritySustain", SUST_CON: "constitutionSustain",
+} as const;
+export const EQUIPMENT_FLAGS = [...Object.keys(EQUIPMENT_DEFENSE_FLAGS), "SUST_INT", "SUST_WIS", "SUST_CHR"] as readonly EquipmentFlag[];
+export type EquipmentFlag = keyof typeof EQUIPMENT_DEFENSE_FLAGS | "SUST_INT" | "SUST_WIS" | "SUST_CHR";
+export const EQUIPMENT_STATS = ["str", "dex", "con", "int", "wis", "chr"] as const;
+export type EquipmentStat = typeof EQUIPMENT_STATS[number];
+export interface EquipmentProperties {
+    readonly flags?: readonly EquipmentFlag[];
+    readonly statBonuses?: Readonly<Partial<Record<EquipmentStat, number>>>;
+}
+/** Validate, normalize and copy at the item/arena boundary. No shared mutable arrays. */
+export function normalizeEquipmentProperties(raw: unknown): EquipmentProperties | undefined {
+    if (raw === undefined) return undefined;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid equipment properties.");
+    const p = raw as EquipmentProperties;
+    if (Object.keys(p).some(k=>k!=="flags"&&k!=="statBonuses")) throw new Error("Unsupported equipment property field.");
+    if (p.flags !== undefined && (!Array.isArray(p.flags) || p.flags.some(f=>!EQUIPMENT_FLAGS.includes(f)))) throw new Error("Unsupported equipment flag.");
+    if (p.statBonuses !== undefined && (!p.statBonuses || typeof p.statBonuses!=="object" || Array.isArray(p.statBonuses) || Object.entries(p.statBonuses).some(([k,v])=>!EQUIPMENT_STATS.includes(k as EquipmentStat)||!Number.isInteger(v)||Math.abs(v)>50))) throw new Error("Invalid equipment attribute bonus (-50 to +50).");
+    const flags = EQUIPMENT_FLAGS.filter(f=>p.flags?.includes(f));
+    const statBonuses: Partial<Record<EquipmentStat,number>> = {};
+    for (const k of EQUIPMENT_STATS) if (p.statBonuses?.[k]) statBonuses[k]=p.statBonuses[k];
+    if (!flags.length&&!Object.keys(statBonuses).length) return undefined;
+    return Object.freeze({flags:Object.freeze(flags),statBonuses:Object.freeze(statBonuses)});
+}
+export function equipmentPropertyLabels(p?: EquipmentProperties): string[] {
+    const names: string[] = (p?.flags??[]).map(f=>f.replace(/^RES_/,"Resist ").replace(/^IM_/,"Immune ").replace(/^SUST_/,"Sustain ").replace("FREE_ACT","Free Action").replace("SEE_INVIS","See Invisible").replace("FEATHER","Feather Fall"));
+    for (const k of EQUIPMENT_STATS) { const v=p?.statBonuses?.[k]??0; if(v)names.push(`${k.toUpperCase()} ${v>0?"+":""}${v}`); }
+    return names;
+}
+/** Original modify_stat_value: clamp partial exceptional values to 18 on a
+ * negative step; normal stats never go below 3. Runtime stat cap is 18/220. */
+export function equipmentAdjustedStat(base: number, bonus: number): number {
+    let v=base;
+    for(let i=0;i<Math.abs(bonus);i++) v=bonus>0?(v<18?v+1:v+10):(v>=28?v-10:v>18?18:Math.max(3,v-1));
+    return Math.min(238,Math.max(3,v));
+}
