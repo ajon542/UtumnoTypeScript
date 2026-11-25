@@ -14,7 +14,7 @@ export class GroundItemRendererManager {
     public setLevel(level: DungeonLevel): void { this.level = level; this.updateVisibility(level); }
     public updateVisibility(level: DungeonLevel): void {
         for (const [item, renderer] of this.renderers) {
-            renderer.visible = level.getTile(item.x, item.y)?.visibility === VisibilityState.Visible;
+            renderer.visible = item.isDetected || level.getTile(item.x, item.y)?.visibility === VisibilityState.Visible;
         }
     }
 
@@ -23,7 +23,7 @@ export class GroundItemRendererManager {
         renderer.zIndex = groundItem.y;
         this.renderers.set(groundItem, renderer);
         this.world.addChild(renderer);
-        renderer.visible = this.level?.getTile(groundItem.x, groundItem.y)?.visibility === VisibilityState.Visible;
+        renderer.visible = groundItem.isDetected || this.level?.getTile(groundItem.x, groundItem.y)?.visibility === VisibilityState.Visible;
     }
 
     public remove(groundItem: GroundItem): void {

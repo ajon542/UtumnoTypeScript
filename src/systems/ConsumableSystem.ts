@@ -2,7 +2,9 @@ import { Player } from "../entities/Player";
 import { ConsumableEffect, Item, ItemType } from "../items/Item";
 import { ORIGINAL_ENERGY_STEP_MS } from "./OriginalEnergy";
 
-export type ConsumableWorldAction = "phase" | "teleport" | "light" | "darkness" | "identify";
+import type { ExplorationScrollAction } from "./ExplorationScrolls";
+
+export type ConsumableWorldAction = "phase" | "teleport" | "light" | "darkness" | "identify" | ExplorationScrollAction;
 export interface OriginalUseResult {
     readonly consumed: boolean;
     readonly observed: boolean;
@@ -92,6 +94,11 @@ export class ConsumableSystem {
             case ConsumableEffect.Teleport: return { consumed: true, observed: true, message: "You are transported elsewhere!", worldAction: "teleport" };
             case ConsumableEffect.Light: return { consumed: true, observed: false, message: "The scroll sheds bright light.", worldAction: "light" };
             case ConsumableEffect.Darkness: return { consumed: true, observed: false, message: "Darkness falls around you.", worldAction: "darkness" };
+            case ConsumableEffect.MagicMapping: return { consumed: true, observed: true, message: "A map forms in your mind.", worldAction: "mapping" };
+            case ConsumableEffect.DetectTreasure: return { consumed: true, observed: false, message: "", worldAction: "detectTreasure" };
+            case ConsumableEffect.DetectObjects: return { consumed: true, observed: false, message: "", worldAction: "detectObjects" };
+            case ConsumableEffect.DetectTraps: return { consumed: true, observed: false, message: "", worldAction: "detectTraps" };
+            case ConsumableEffect.LocateDoorsStairs: return { consumed: true, observed: false, message: "", worldAction: "locateStairs" };
             case ConsumableEffect.TownPortal: return { consumed: false, observed: false, message: "" };
             default: return { consumed: false, observed: false, message: "This item cannot be used yet." };
         }

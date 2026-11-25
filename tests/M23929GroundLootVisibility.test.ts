@@ -1,6 +1,8 @@
 import { DungeonLevel } from "../src/dungeon/DungeonLevel";
 import { VisibilityState } from "../src/dungeon/Tile";
 import { GroundItem } from "../src/entities/GroundItem";
+import { TreasureChest } from "../src/entities/TreasureChest";
+import { TreasureChestRendererManager } from "../src/rendering/TreasureChestRendererManager";
 import { GroundItemRendererManager } from "../src/rendering/GroundItemRendererManager";
 
 // No WebGL environment needed: verify the world sprite's visibility contract.
@@ -37,6 +39,31 @@ describe("M2.39.29 floor loot respects fog of war", () => {
         manager.updateVisibility(level);
         expect((children[0] as { visible: boolean }).visible).toBe(false);
         manager.clear();
+        expect(children).toHaveLength(0);
+    });
+
+    test("magic detection exposes only the marked pile or chest, then removal clears its sprite", () => {
+        const children: unknown[] = [];
+        const world = {
+            addChild: (renderer: unknown) => { children.push(renderer); },
+            removeChild: (renderer: unknown) => { children.splice(children.indexOf(renderer), 1); }
+        };
+        const level = new DungeonLevel(8, 8, 1);
+        const loot = new GroundItemRendererManager(world as never);
+        const chests = new TreasureChestRendererManager(world as never);
+        loot.setLevel(level);
+        const detected = new GroundItem(2, 2, { gold: 10, items: [] });
+        const other = new GroundItem(2, 2, { gold: 20, items: [] });
+        const chest = new TreasureChest(3, 3);
+        loot.add(detected); loot.add(other); chests.add(chest, level);
+        const vis = () => children.map(renderer => (renderer as {visible: boolean}).visible);
+        expect(vis()).toEqual([false, false, false]);
+        detected.detectedGold = true; chest.detected = true;
+        loot.updateVisibility(level); chests.updateVisibility(level);
+        expect(vis()).toEqual([true, false, true]);
+        loot.remove(detected); chests.remove(chest);
+        expect(vis()).toEqual([false]);
+        loot.clear();
         expect(children).toHaveLength(0);
     });
 });

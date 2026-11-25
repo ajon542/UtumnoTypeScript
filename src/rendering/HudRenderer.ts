@@ -38,6 +38,11 @@ export class HudRenderer extends Container {
             case ConsumableEffect.Teleport: return "Teleports far across the dungeon";
             case ConsumableEffect.Light: return "Illuminates nearby surroundings";
             case ConsumableEffect.Darkness: return "Creates darkness and may blind you";
+            case ConsumableEffect.MagicMapping: return "Maps nearby terrain (20 tiles)";
+            case ConsumableEffect.DetectTreasure: return "Reveals nearby gold (15 tiles)";
+            case ConsumableEffect.DetectObjects: return "Reveals nearby items and chests";
+            case ConsumableEffect.DetectTraps: return "Reveals nearby hidden traps";
+            case ConsumableEffect.LocateDoorsStairs: return "Locates nearby stairs";
             case ConsumableEffect.TownPortal: return "Returns you to town";
             default: return "Supplies (effects not yet implemented)";
         }

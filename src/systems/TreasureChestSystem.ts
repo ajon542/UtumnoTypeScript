@@ -20,6 +20,10 @@ export class TreasureChestSystem {
         return this.chests.map(chest => ({x: chest.x, y: chest.y}));
     }
 
+    public listChests(): readonly TreasureChest[] {
+        return this.chests;
+    }
+
     public clear(): void {
         this.chests = [];
         this.renderers.clear();

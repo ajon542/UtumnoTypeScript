@@ -8,7 +8,12 @@ const POTION_COLORS = [
 ];
 const SCROLL_TITLES = [
     "EPLURIBUS", "ASHKNAZ", "MELENKURION", "TIRINDE", "VEK TAHA", "NEBULON",
-    "KHAN BERIL", "SARNATH", "DORIATH", "TUMMIR", "KRYPTOS", "VOR UNDA"
+    "KHAN BERIL", "SARNATH", "DORIATH", "TUMMIR", "KRYPTOS", "VOR UNDA",
+    "AZUR NETH", "ULMOR", "THAL ENIR", "KAR VESH", "BARA TUL", "ORINDA",
+    "ZEH MUR", "GARATH", "VEN ORU", "NIM TAL", "FAR ESH", "TOR IKH",
+    "SEL MAR", "HUR KAN", "BEL ONIR", "RATH UR", "KEL VOR", "DUNATH",
+    "ESH TIR", "MON KAL", "ZAN UTH", "NARIL", "GOL NEM", "URD TAL",
+    "TAR VEL", "SIR ON", "MAR KETH", "VAL NOR", "ETH DUN", "YAR THUL"
 ];
 
 function shuffle<T>(items: readonly T[], rng: () => number): T[] {

@@ -96,6 +96,14 @@ export class OriginalDungeonPressure {
         return added;
     }
 
+    /** Detection assigns the original trap type without triggering its effect. */
+    public revealTrap(trap: OriginalTrap): boolean {
+        if (trap.removed || trap.known) return false;
+        if (!trap.kind) trap.kind = ORIGINAL_TRAP_KINDS[r0(ORIGINAL_TRAP_KINDS.length, this.random)];
+        trap.known = true;
+        return true;
+    }
+
     public triggerAt(x: number, y: number): OriginalTrapOutcome | null {
         const trap = this.traps.get(`${x},${y}`);
         if (!trap || trap.removed) return null;

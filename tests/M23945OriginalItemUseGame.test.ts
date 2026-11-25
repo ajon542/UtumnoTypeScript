@@ -6,6 +6,9 @@ jest.mock("pixi.js", () => ({
 }));
 
 import { Game } from "../src/core/Game";
+import { DungeonLevel } from "../src/dungeon/DungeonLevel";
+import { GroundItem } from "../src/entities/GroundItem";
+import { VisibilityState } from "../src/dungeon/Tile";
 import { Player } from "../src/entities/Player";
 import { createOriginalConsumable, originalConsumableKind } from "../src/data/OriginalConsumables";
 import { ItemIdentification } from "../src/systems/ItemIdentification";
@@ -24,6 +27,10 @@ const make = () => {
     game.playerActionClock = new PlayerActionClock();
     game.consumableSystem = new ConsumableSystem();
     game.itemIdentification = new ItemIdentification(() => 0.3);
+    game.level = new DungeonLevel(40, 40, 5);
+    game.groundItemSystem = { listItems: () => [] };
+    game.treasureChestSystem = { listChests: () => [] };
+    game.originalPressure = null;
     game.visibilitySystem = { update: jest.fn() };
     game.dungeonRenderer = { updateVisibility: jest.fn() };
     game.updateMonsterVisibility = jest.fn();
@@ -92,5 +99,54 @@ describe("M2.39.45 original Game item-action and Identify selection", () => {
         expect(game.player.inventory).toHaveLength(2);
         expect(game.playerActionClock.waitMs).toBe(0);
         expect(game.pendingIdentificationScroll).toBeUndefined();
+    });
+
+    test("mapping uses one action, identifies the kind and refreshes fog", () => {
+        const game = make(), scroll = item(189);
+        game.player.addItem(scroll);
+        game.handleKeyDown({key:"1"});
+        expect(game.player.inventory).toHaveLength(0);
+        expect(game.itemIdentification.isKnown(scroll)).toBe(true);
+        expect(game.playerActionClock.waitMs).toBe(game.playerActionClock.moveActionMs);
+        expect(game.level.getTile(12, 2).visibility).toBe(VisibilityState.Explored);
+        expect(game.dungeonRenderer.updateVisibility).toHaveBeenCalled();
+        expect(game.updateMonsterVisibility).toHaveBeenCalled();
+    });
+
+    test("no-result detection consumes a scroll but leaves its kind tried", () => {
+        const game = make(), scroll = item(192);
+        game.player.addItem(scroll);
+        game.handleKeyDown({key:"1"});
+        expect(game.player.inventory).toHaveLength(0);
+        expect(game.itemIdentification.wasTried(scroll)).toBe(true);
+        expect(game.itemIdentification.isKnown(scroll)).toBe(false);
+        expect(game.playerActionClock.waitMs).toBe(game.playerActionClock.moveActionMs);
+    });
+
+    test("successful treasure detection identifies the kind but does not collect or identify loot", () => {
+        const game = make(), scroll = item(192), mystery = item(237);
+        const pile = new GroundItem(12, 2, { gold: 7, items: [mystery] });
+        game.groundItemSystem.listItems = () => [pile];
+        game.player.addItem(scroll);
+        const gold = game.player.gold;
+        game.handleKeyDown({key:"1"});
+        expect(game.itemIdentification.isKnown(scroll)).toBe(true);
+        expect(game.itemIdentification.isKnown(mystery)).toBe(false);
+        expect(pile.detectedGold).toBe(true);
+        expect(pile.detectedObjects).toBe(false);
+        expect(game.player.gold).toBe(gold);
+        expect(game.player.inventory).toHaveLength(0);
+    });
+
+    test("blind player cannot read any new exploration scroll", () => {
+        for (const id of [189, 192, 193, 194, 197]) {
+            const game = make(), scroll = item(id);
+            game.player.blindnessRemainingMs = 2000;
+            game.player.addItem(scroll);
+            game.handleKeyDown({key:"1"});
+            expect(game.player.inventory).toEqual([scroll]);
+            expect(game.playerActionClock.waitMs).toBe(0);
+            expect(game.itemIdentification.isKnown(scroll)).toBe(false);
+        }
     });
 });

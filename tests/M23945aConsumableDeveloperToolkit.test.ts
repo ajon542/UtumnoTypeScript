@@ -19,9 +19,9 @@ describe("M2.39.45a actual consumables in developer toolkit", () => {
         return {player, knowledge, adapter, updateInventory};
     };
 
-    test("all real 16 potion and scroll types are selectable", () => {
+    test("all real 21 potion and scroll types are selectable", () => {
         const {adapter} = create();
-        expect(adapter.getTestableItems()).toHaveLength(16);
+        expect(adapter.getTestableItems()).toHaveLength(21);
         expect(adapter.getTestableItems().some(kind => kind.name === "Scroll of Identify")).toBe(true);
     });
 

@@ -21,6 +21,7 @@ import { DebugSystem } from "../systems/DebugSystem";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { PlayerNavigationSystem } from "../systems/PlayerNavigationSystem";
 import { ConsumableSystem } from "../systems/ConsumableSystem";
+import { applyExplorationScroll, isExplorationScrollAction } from "../systems/ExplorationScrolls";
 import { ItemIdentification } from "../systems/ItemIdentification";
 import { visuallyCrosses, GridPosition } from "../systems/MovementTransit";
 import { originalConsumableKind } from "../data/OriginalConsumables";
@@ -625,10 +626,18 @@ export class Game {
         if (!result.consumed) return;
         this.playerActionClock.tryMove();
         let observed = result.observed;
+        let message = result.message;
         if (result.worldAction === "phase" || result.worldAction === "teleport") {
             observed = this.teleportWithinDungeon(result.worldAction === "phase" ? 10 : 100);
         } else if (result.worldAction === "light") {
             observed = this.lightNearbyTiles();
+        } else if (isExplorationScrollAction(result.worldAction)) {
+            const exploration = applyExplorationScroll(result.worldAction, this.level, this.player,
+                this.groundItemSystem.listItems(), this.treasureChestSystem.listChests(), this.originalPressure);
+            observed = exploration.observed;
+            message = exploration.message;
+            this.dungeonRenderer.updateVisibility();
+            this.updateMonsterVisibility();
         } else if (result.worldAction === "darkness") {
             // Current renderer has no permanent-light field; the original scroll
             // also blinds an unresistant player. Keep this risk, defer terrain light.
@@ -646,7 +655,7 @@ export class Game {
         else this.itemIdentification.markTried(item);
         this.player.removeItem(item);
         this.hud.hideInventory(); // One use = one world action, no paused-menu action spam
-        this.hud.showItemNotice(`${result.message} ${observed ? this.itemIdentification.displayName(item) : "(tried)"}`);
+        this.hud.showItemNotice(`${message} ${observed ? this.itemIdentification.displayName(item) : "(tried)"}`);
         console.log(`[UTUMNO][ITEM][USE] ${item.name} | Observed ${observed} | HP ${this.player.health}/${this.player.maxHealth}`);
         if (this.player.isDead) this.gameOver();
     }
@@ -952,7 +961,7 @@ export class Game {
     }
 
     /** Previously triggered traps remain visible in revealed/explored tiles.
-     * They are deliberately hidden until triggered, like the original game. */
+     * They remain hidden until triggered or magically detected. */
     private refreshTrapMarkers(): void {
         if (!this.originalPressure) return;
         for (const [key, trap] of this.originalPressure.traps) {

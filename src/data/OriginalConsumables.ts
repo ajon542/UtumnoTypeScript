@@ -28,7 +28,12 @@ export const ORIGINAL_CONSUMABLE_KINDS: readonly OriginalConsumableKind[] = [
     { id: 181, name: "Scroll of Light", category: "scroll", effect: ConsumableEffect.Light, value: 15 },
     { id: 185, name: "Scroll of Phase Door", category: "scroll", effect: ConsumableEffect.PhaseDoor, value: 15 },
     { id: 186, name: "Scroll of Teleportation", category: "scroll", effect: ConsumableEffect.Teleport, value: 40 },
-    { id: 208, name: "Scroll of Darkness", category: "scroll", effect: ConsumableEffect.Darkness, value: 0 }
+    { id: 208, name: "Scroll of Darkness", category: "scroll", effect: ConsumableEffect.Darkness, value: 0 },
+    { id: 189, name: "Scroll of Magic Mapping", category: "scroll", effect: ConsumableEffect.MagicMapping, value: 40 },
+    { id: 192, name: "Scroll of Treasure Detection", category: "scroll", effect: ConsumableEffect.DetectTreasure, value: 15 },
+    { id: 193, name: "Scroll of Object Detection", category: "scroll", effect: ConsumableEffect.DetectObjects, value: 15 },
+    { id: 194, name: "Scroll of Trap Detection", category: "scroll", effect: ConsumableEffect.DetectTraps, value: 35 },
+    { id: 197, name: "Scroll of Door/Stair Location", category: "scroll", effect: ConsumableEffect.LocateDoorsStairs, value: 35 }
 ];
 
 const KIND_MAP = new Map(ORIGINAL_CONSUMABLE_KINDS.map(kind => [kind.id, kind]));

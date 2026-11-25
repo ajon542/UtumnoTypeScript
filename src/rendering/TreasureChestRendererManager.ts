@@ -19,7 +19,7 @@ export class TreasureChestRendererManager {
             TILE_SIZE * 1.5
         );
         renderer.zIndex = chest.y;
-        renderer.visible = level.getTile(chest.x, chest.y)?.visibility === VisibilityState.Visible;
+        renderer.visible = chest.detected || level.getTile(chest.x, chest.y)?.visibility === VisibilityState.Visible;
         this.renderers.set(chest, renderer);
         this.world.addChild(renderer);
     }
@@ -34,7 +34,7 @@ export class TreasureChestRendererManager {
 
     public updateVisibility(level: DungeonLevel): void {
         for (const [chest, renderer] of this.renderers) {
-            renderer.visible = level.getTile(chest.x, chest.y)?.visibility === VisibilityState.Visible;
+            renderer.visible = chest.detected || level.getTile(chest.x, chest.y)?.visibility === VisibilityState.Visible;
         }
     }
 
