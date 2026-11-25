@@ -2,11 +2,22 @@
 """Check the documented level export contract and seeded generation behavior."""
 import argparse
 import json
+import os
+import sys
 import subprocess
 import tempfile
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
+
+
+def status_print(message, *, file=sys.stdout, **kwargs):
+    colour = file.isatty() and 'NO_COLOR' not in os.environ and os.environ.get('TERM') != 'dumb'
+    if colour and message.startswith(('PASS ', 'FAIL ')):
+        label, rest = message.split(' ', 1)
+        code = '32' if label == 'PASS' else '31'
+        message = f'\x1b[{code}m{label}\x1b[0m {rest}'
+    print(message, file=file, **kwargs)
 
 
 SEEDS = [0, 17, 31, 223, 991, 86753, 1234567, 4294967295] + list(range(712301, 712313))
@@ -136,7 +147,7 @@ def compare(expected, actual, label):
                 if level.get(field) != other.get(field)
             ]
             raise AssertionError(f'{label}: {key} differs in {fields}')
-    print(f'PASS {label}: {len(expected)} levels', flush=True)
+    status_print(f'PASS {label}: {len(expected)} levels', flush=True)
 
 
 def check_layout_variation(levels):
@@ -150,7 +161,7 @@ def check_layout_variation(levels):
         require(
             len(layouts) == len(DEPTHS), f'Layout collision across depths for seed {seed}'
         )
-    print('PASS seed and depth layout variation', flush=True)
+    status_print('PASS seed and depth layout variation', flush=True)
 
 
 def check_snapshot_integrity(levels):
@@ -160,7 +171,7 @@ def check_snapshot_integrity(levels):
         for index, count in enumerate(counts):
             totals[index] += count
     require(all(total > 0 for total in totals), f'Missing content across batch: {totals}')
-    print(
+    status_print(
         f'PASS snapshot integrity: {len(levels)} levels; monsters/chests/loot/traps={totals}',
         flush=True,
     )
@@ -195,8 +206,13 @@ def main():
         check_layout_variation(original)
         check_snapshot_integrity(original)
 
-    print('PASS schema and headless generation checks. Runtime/F9 behavior is not verified by this script.')
+    status_print('PASS schema and headless generation checks. Runtime/F9 behavior is not verified by this script.')
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception:
+        if sys.stderr.isatty():
+            status_print('FAIL seeded generation validation', file=sys.stderr, flush=True)
+        raise

@@ -111,12 +111,26 @@ export class Game {
     private trapAlertRemainingMs = 0;
     private trapAlertText = "";
     public readonly arenaTelemetry?: CombatTelemetry;
+    private arenaGodMode = false;
+    private arenaBetweenRounds = false;
+    public get playerHudHeight(): number { return this.hud.topBarHeight; }
+    /** Freeze gameplay, not rendering visibility, while the developer series waits. */
+    public setArenaBetweenRounds(waiting: boolean): void {
+        if (!this.isArena) throw new Error("Arena only.");
+        this.arenaBetweenRounds = waiting;
+        this.input.clear();
+    }
+    public setArenaGodMode(enabled: boolean): void {
+        if (!this.isArena) throw new Error("God mode is arena-only.");
+        if (this.isGameOver && enabled) throw new Error("Reset the arena before enabling god mode.");
+        this.arenaGodMode = enabled;
+    }
     private arenaRandom?: () => number;
     private runArenaRandom<T>(action: () => T): T { return this.arenaRandom ? withRandomSource(this.arenaRandom, action) : action(); }
     private suspended = false;
     private disposed = false;
     private readonly onTick = (ticker: Ticker): void => {
-        if (this.suspended || this.disposed) return;
+        if (this.suspended || this.disposed || this.arenaBetweenRounds) return;
         this.runArenaRandom(() => this.updateRealtime(ticker.deltaMS));
         this.hud.updateLootNotification(ticker.deltaMS);
     };
@@ -138,8 +152,9 @@ export class Game {
         this.hud.setItemIdentification(this.itemIdentification);
         this.shopSystem.setItemIdentification(this.itemIdentification);
         this.hud.onInventoryAction = (key: string) => this.runArenaRandom(() => this.handleKeyDown(new KeyboardEvent("keydown", { key })));
-        this.hud.onRefuelItem = item => this.runArenaRandom(() => this.refuelFromInventory(item));
+        this.hud.onRefuelItem = item => { if (!this.arenaBetweenRounds) this.runArenaRandom(() => this.refuelFromInventory(item)); };
         this.hud.onEquipmentUnequip = slot => {
+            if (this.arenaBetweenRounds) return;
             const item = slot === "weapon" ? this.player.equippedWeapon : this.player.getEquippedArmor(slot);
             if (!item) return;
             if (this.pendingIdentificationScroll) { this.identifySelectedItem(item); return; }
@@ -159,7 +174,7 @@ export class Game {
             // original square. Never change the sprite direction unless the
             // actual movement vector changes as well.
             ([dx, dy]) => this.runArenaRandom(() => this.redirectPlayerStep(dx, dy)),
-            () => !this.suspended && !this.disposed,
+            () => !this.suspended && !this.disposed && !this.arenaBetweenRounds,
             (x, y) => {
                 if (!this.hud.isPlayerBarAt(x, y)) return false;
                 const tab = this.hud.playerMenuAt(x, y);
@@ -728,6 +743,7 @@ export class Game {
     }
 
     private handleKeyDown(event: Pick<KeyboardEvent, "key" | "repeat">): void {
+        if (this.arenaBetweenRounds) return;
         if (!this.isGameOver && this.player.isParalyzed) return;
         if (this.isGameOver) {
             if (event.key === "Enter") {
@@ -1326,6 +1342,14 @@ export class Game {
 
     private gameOver(): void {
         if (this.isGameOver) {
+            return;
+        }
+        // Preserve the real damage calculation and telemetry. Only suppress the
+        // final death transition for an explicitly protected arena character.
+        if (this.isArena && this.arenaGodMode) {
+            this.player.health = this.player.maxHealth;
+            this.arenaTelemetry?.record({kind:"god-mode-rescue", hp:this.player.health});
+            this.updateHud();
             return;
         }
         this.isGameOver = true;

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 // M2.26 orchestration only: no game rules, no mutation of validator internals.
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'..');

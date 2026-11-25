@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+if (require.main === module) require('./console-status.cjs').installValidationConsole(__filename);
 
 const assert = require('node:assert/strict');
 const { createGame, isUnique, quiet, MONSTER_DEFINITIONS } = require('./headless_game.cjs');

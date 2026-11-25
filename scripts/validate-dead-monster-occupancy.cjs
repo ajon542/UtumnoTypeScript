@@ -1,4 +1,5 @@
 /* M2.23.6 regression: corpse occupancy must not alter living-monster movement. */
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const fs=require('fs'),path=require('path'),ts=require('typescript');const root=path.resolve(__dirname,'..');
 require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
 const {MonsterSystem}=require(path.join(root,'src/systems/MonsterSystem.ts'));

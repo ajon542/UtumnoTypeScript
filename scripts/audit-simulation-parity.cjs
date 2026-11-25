@@ -1,6 +1,7 @@
 /* Read-only M2.2 parity gate: checks actual game wiring and exercises shared systems.
  * It deliberately does NOT certify a simulator that bypasses gameplay mechanics.
  */
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'..'),src=p=>fs.readFileSync(path.join(root,'src',p),'utf8');
 const game=src('core/Game.ts'),sim=fs.readFileSync(path.join(root,'scripts/simulate-dungeon.cjs'),'utf8');

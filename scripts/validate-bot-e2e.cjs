@@ -1,5 +1,6 @@
 /* End-to-end validation of the SAME dungeon simulator entrypoint.
    Tests trace invariants and replay. Does not certify real-time or human parity. */
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const out=path.resolve(root,'simulation-results','bot-e2e-validation');

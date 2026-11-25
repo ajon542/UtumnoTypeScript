@@ -1,4 +1,5 @@
 'use strict';
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const assert = require('node:assert/strict');
 const { createRuntime } = require('./survival/headless-runtime.cjs');
 const ts = require('typescript'), fs = require('fs');

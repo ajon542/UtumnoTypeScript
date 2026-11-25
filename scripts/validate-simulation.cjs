@@ -1,6 +1,7 @@
 /* Balance Lab validation harness: verifies reproducibility and recorded invariants.
  * Does NOT certify parity with browser gameplay or human behaviour.
  */
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),os=require('node:os'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..'),script=path.join(root,'scripts','simulate-dungeon.cjs');
 const args={};for(let i=2;i<process.argv.length;i++){if(process.argv[i].startsWith('--'))args[process.argv[i].slice(2)]=process.argv[++i];}

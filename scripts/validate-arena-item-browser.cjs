@@ -1,3 +1,4 @@
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const assert=require('node:assert/strict');
 const fs=require('fs'),path=require('path'),ts=require('typescript');
 const root=path.resolve(__dirname,'..');
@@ -51,18 +52,37 @@ named('Fire brand').checked=true;named('Slay Orc').checked=true;btn('Apply chang
 editWeapon().click();assert(named('Fire brand').checked);assert(named('Slay Orc').checked);btn('Cancel edit').click();
 const editArmor=panel.all().find(x=>x.tag==='button'&&x.attrs['aria-label']?.startsWith('Edit Cloaks:'));assert(editArmor);editArmor.click();assert(named('Fire brand').disabled);assert(named('Slay Orc').disabled);btn('Cancel edit').click();
 console.log('PASS weapon brand/slay groups, editor persistence and armour restriction');
-// The three arena-only sections must be collapsed and inert outside the arena.
+// The four arena-only sections must be collapsed and inert outside the arena.
 Element.prototype.insertBefore=function(child,before){const i=this.children.indexOf(before);assert(i>=0);this.children.splice(i,0,child);};
 const originalAppend=Element.prototype.append;
 Element.prototype.append=function(...cs){for(const c of cs){if(c.parent){const i=c.parent.children.indexOf(c);if(i>=0)c.parent.children.splice(i,1);}c.parent=this;}originalAppend.apply(this,cs);};
 const {buildArenaControls}=require(path.join(root,'src/debug/ArenaControls.ts'));
-const controlsPanel=new Element('div');let active=false;
-const refreshControls=buildArenaControls(controlsPanel,{active:()=>active,profile:()=>profile,enter:()=>{active=true;},exit:()=>{active=false;}});
-const sections=controlsPanel.children.filter(x=>x.tag==='details');assert.equal(sections.length,3);
+const controlsPanel=new Element('div');let active=false,report=null,god=false;const seriesCalls=[];
+const refreshControls=buildArenaControls(controlsPanel,{active:()=>active,profile:()=>profile,seriesReport:()=>report,godMode:()=>god,setGodMode:value=>{god=value;},copyNormal:()=>{active=true;seriesCalls.push("copy");},startSeries:(mode,depth,seed,encounters,timeout,cooldown)=>{seriesCalls.push({mode,depth,seed,encounters:[...encounters],timeout,cooldown});report={mode,running:true,phase:"combat",remainingMs:0,round:1,total:encounters.length,victories:0,defeats:0,timeouts:0,results:[]};},stopSeries:()=>{report.running=false;report.phase="stopped";},enter:()=>{active=true;},exit:()=>{active=false;report=null;}});
+const sections=controlsPanel.children.filter(x=>x.tag==='details');assert.equal(sections.length,4);
 assert(sections.every(s=>s.inert&&s.open===false));
 const controlButton=label=>controlsPanel.all().find(x=>x.tag==='button'&&x.textContent===label);
 assert(!controlButton('Enter arena').disabled);assert(!controlButton('Export scenario').disabled);
 assert(!sections.some(s=>s.all().includes(controlButton('Export scenario'))));
-controlButton('Enter arena').click();assert(sections.every(s=>!s.inert));sections.forEach(s=>s.open=true);
+controlButton('Enter arena').click();assert(sections.every(s=>!s.inert));assert(sections[0].open);sections.forEach(s=>s.open=true);
 controlButton('Exit arena').click();assert(sections.every(s=>s.inert&&s.open===false));
 console.log('PASS arena-only sections disabled and collapsed outside arena; normal-character export remains available');
+
+assert(!controlButton('Copy normal character').disabled);controlButton('Copy normal character').click();assert.equal(seriesCalls[0],'copy');
+const monsterSelect=controlsPanel.all().find(x=>x.tag==='select'&&x.children.some(c=>c.textContent.includes('Giant white mouse')))||controlsPanel.all().find(x=>x.tag==='select');monsterSelect.value=monsterSelect.children[0].value;
+controlButton('Add selected encounter to gauntlet').click();controlButton('Add selected encounter to gauntlet').click();controlButton('Start gauntlet').click();assert.equal(seriesCalls.at(-1).mode,'gauntlet');assert.equal(seriesCalls.at(-1).encounters.length,2);assert.equal(seriesCalls.at(-1).cooldown,5);assert(controlButton('Spawn').disabled);assert(controlButton('Reset statistics').disabled);controlButton('Stop series').click();assert(!controlButton('Spawn').disabled);
+const cooldown=controlsPanel.all().find(x=>x.tag==='label'&&x.textContent.includes('Between-round cooldown')).children[0];cooldown.value='3';controlButton('Start repeated encounters').click();assert.equal(seriesCalls.at(-1).mode,'repeat');assert.equal(seriesCalls.at(-1).encounters.length,10);assert.equal(seriesCalls.at(-1).cooldown,3);assert(cooldown.disabled);report.phase='cooldown';report.remainingMs=2500;refreshControls();assert(controlsPanel.textContent.includes('NEXT ROUND IN 2.5s'));report.phase='finished';report.running=false;refreshControls();assert(controlsPanel.textContent.includes('Series finished.'));assert(!controlsPanel.textContent.includes('Repeated encounters ready.'));assert(!cooldown.disabled);report.phase='combat';report.running=true;refreshControls();assert(controlButton('Copy normal character').disabled);controlButton('Exit arena').click();assert(!active);
+console.log('PASS copy shortcut, gauntlet queue, repeat controls and running-series guards');
+
+// Banner geometry must not change when combat transitions to cooldown or finishes.
+const {updateArenaBanner}=require(path.join(root,'src/debug/ArenaBanner.ts'));
+const banner=new Element('div');
+const series={mode:'repeat',round:9,total:10,victories:8,defeats:0,timeouts:0,phase:'combat',results:[],remainingMs:0};
+for(const width of [1200,850,640,320]) {
+    const layout=()=>[banner.style.width,banner.style.maxWidth,banner.style.height,banner.style.fontSize,banner.textContent.split('\n').length];
+    updateArenaBanner(banner,width,true,series);const initial=layout();assert(banner.textContent.includes('FIGHT'));assert(banner.textContent.includes('GOD MODE'));
+    updateArenaBanner(banner,width,true,{...series,phase:'cooldown',victories:9,remainingMs:3300,results:[{outcome:'victory'}]});assert.deepEqual(layout(),initial);assert(banner.textContent.includes('VICTORY · NEXT ROUND IN 3.3s'));
+    for(const phase of ['finished','stopped','error']){updateArenaBanner(banner,width,true,{...series,phase,round:10,victories:10,results:[{outcome:'victory'}]});assert.deepEqual(layout(),initial);assert(banner.textContent.includes(phase.toUpperCase()));}
+    updateArenaBanner(banner,width,false,null);assert.deepEqual(layout(),initial);assert(banner.textContent.includes('SINGLE ENCOUNTER'));
+}
+console.log('PASS consistent banner width, height, typography and line count across combat, cooldown and completion');

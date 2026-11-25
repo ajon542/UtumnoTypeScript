@@ -1,4 +1,5 @@
 'use strict';
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const assert=require('node:assert/strict');
 const {createRuntime,modules}=require('./survival/headless-runtime.cjs');
 const {EQUIPMENT_DEFENSE_FLAGS,EQUIPMENT_FLAGS,equipmentAdjustedStat,normalizeEquipmentProperties}=require('../src/items/EquipmentProperties.ts');

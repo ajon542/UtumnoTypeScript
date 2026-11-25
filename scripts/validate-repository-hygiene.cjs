@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 // Enforce the repository layout for all future patch deliveries.
 const fs = require('node:fs');
 const path = require('node:path');

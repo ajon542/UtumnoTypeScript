@@ -1,6 +1,7 @@
 /* M2.13: compare full simulator checkpoint traces under identical seeds.
  * This is a replay/state-integrity test, NOT independent Game.updateRealtime parity.
  */
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'..'),dir=path.join(root,'simulation-results','state-parity-validation');
 fs.mkdirSync(dir,{recursive:true});

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /** M2.39.46d original-only integration smoke test. Not a renderer or full-suite substitute. */
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

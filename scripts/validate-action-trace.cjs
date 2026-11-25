@@ -1,6 +1,7 @@
 /* M2.22 — audit decisions produced by the REAL simulator, not fabricated actions.
    A trace-integrity prerequisite for future headless Game action replay.
    Does NOT certify simulator-vs-Game parity. */
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const fs=require('fs'),path=require('path'),cp=require('child_process');
 const root=path.resolve(__dirname,'..');
 const args=process.argv;

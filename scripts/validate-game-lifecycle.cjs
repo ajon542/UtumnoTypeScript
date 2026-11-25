@@ -1,6 +1,7 @@
 /* M2.18: lifecycle contract, stair and visibility validation.
  * Tests real LevelGenerationSystem, MonsterSpawner, TreasureChestSystem.
  * Does not instantiate rendered Game.loadLevel. */
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const root=path.resolve(__dirname,'..'),ts=require('typescript');
 require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);

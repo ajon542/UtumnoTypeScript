@@ -1,3 +1,4 @@
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const {wireDungeonLifecycle}=require('./validation/game-lifecycle-fixture.cjs');
 /* M2.19: Execute actual Game.loadLevel with headless renderer adapters.
    Real level generation, monsters, visibility, movement, loot and chest systems.

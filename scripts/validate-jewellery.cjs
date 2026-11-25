@@ -1,4 +1,5 @@
 'use strict';
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const assert=require('node:assert/strict');
 const {createRuntime,modules}=require('./survival/headless-runtime.cjs');
 const {ORIGINAL_JEWELLERY_KINDS:kinds,createOriginalJewellery:create}=require('../src/data/OriginalJewellery.ts');

@@ -1,9 +1,10 @@
-import type { Application } from "pixi.js";
+import type { Application, Ticker } from "pixi.js";
 import type { Game } from "../core/Game";
 import { RoomType } from "../dungeon/Room";
 import { TILE_SIZE } from "../core/GameConfig";
 import { DeveloperToolkit } from "./DeveloperToolkit";
 import { ArenaSession } from "./ArenaSession";
+import { updateArenaBanner } from "./ArenaBanner";
 import { GameAdapter } from "./GameAdapter";
 import { getOriginalMonsterCoverage } from "../data/OriginalMonsterCapabilities";
 
@@ -12,12 +13,22 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
     const arena = new ArenaSession(game, app);
     let adapter = new GameAdapter(game);
     const banner = document.createElement("div");
-    banner.textContent = "COMBAT ARENA  ·  TEST CHARACTER  ·  F9 to exit";
-    banner.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:8999;pointer-events:none;padding:7px 14px;background:#17241ded;color:#e3d39b;border:1px solid #ad9563;border-radius:4px;font:600 12px monospace;display:none";
+    banner.textContent = "COMBAT ARENA  ·  TEST CHARACTER  ·  F9 for controls";
+    banner.style.cssText = "position:fixed;top:0;left:50%;transform:translateX(-50%);max-width:calc(100vw - 24px);box-sizing:border-box;text-align:center;white-space:pre;overflow:hidden;z-index:8999;pointer-events:none;padding:7px 14px;background:#17241ded;color:#e3d39b;border:1px solid #ad9563;border-radius:4px;font:600 12px/16px monospace;display:none";
     document.body.append(banner);
-    const liveStats=document.createElement("pre");liveStats.style.cssText="position:fixed;top:44px;right:12px;z-index:8999;pointer-events:none;padding:10px;background:#0c131ce8;color:#e4eadf;border:1px solid #8a754f;border-radius:5px;font:12px monospace;display:none";document.body.append(liveStats);
+    const liveStats=document.createElement("pre");liveStats.style.cssText="position:fixed;top:0;right:12px;margin:0;z-index:8999;pointer-events:none;padding:10px;background:#0c131ce8;color:#e4eadf;border:1px solid #8a754f;border-radius:5px;font:12px monospace;display:none";document.body.append(liveStats);
     let statsEnabled=false;
-    const updateArenaStats=()=>{const stats=arena.active&&statsEnabled?arena.currentGame.arenaTelemetry?.summary():null;liveStats.style.display=stats?"block":"none";if(stats)liveStats.textContent=`ARENA STATS\nTime: ${(stats.elapsedMs/1000).toFixed(1)}s\nDealt: ${stats.damageDealt} (${stats.dealtPerSecond.toFixed(1)} DPS)\nReceived: ${stats.damageReceived} (${stats.receivedPerSecond.toFixed(1)} DPS)\nPlayer hits/misses: ${stats.playerHits}/${stats.playerMisses}\nMonster hits/misses: ${stats.monsterHits}/${stats.monsterMisses}\nSpells: ${Object.values(stats.spells).reduce((a,b)=>a+b,0)}\nMonster actions: ${stats.counts["monster-energy-action"]??0}`;};
+    const updateArenaStats=()=>{
+        if(!arena.active){liveStats.style.display="none";return;}
+        const rect=app.canvas.getBoundingClientRect();
+        const top=rect.top+arena.currentGame.playerHudHeight*rect.height/Math.max(1,app.screen.height)+8;
+        banner.style.top=`${top}px`;banner.style.left=`${rect.left+rect.width/2}px`;
+        updateArenaBanner(banner, rect.width, arena.godModeEnabled, arena.seriesReport());
+        liveStats.style.top=`${top+banner.offsetHeight+8}px`;
+        const stats=statsEnabled?arena.currentGame.arenaTelemetry?.summary():null;
+        liveStats.style.display=stats?"block":"none";
+        if(stats)liveStats.textContent=`ARENA STATS\nTime: ${(stats.elapsedMs/1000).toFixed(1)}s\nDealt: ${stats.damageDealt} (${stats.dealtPerSecond.toFixed(1)} DPS)\nReceived: ${stats.damageReceived} (${stats.receivedPerSecond.toFixed(1)} DPS)\nPlayer hits/misses: ${stats.playerHits}/${stats.playerMisses}\nMonster hits/misses: ${stats.monsterHits}/${stats.monsterMisses}\nSpells: ${Object.values(stats.spells).reduce((a,b)=>a+b,0)}\nMonster actions: ${stats.counts["monster-energy-action"]??0}`;
+    };
     const refreshAdapter=()=>{adapter=new GameAdapter(arena.currentGame);banner.style.display=arena.active?"block":"none";updateArenaStats();};
     const coverage = getOriginalMonsterCoverage();
     const overlay = document.createElement("div");
@@ -105,9 +116,18 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
             load:s=>{const n=arena.loadScenario(s);refreshAdapter();return n;},
             telemetry:()=>arena.currentGame.arenaTelemetry!.export(),
             resetStats:()=>{arena.currentGame.arenaTelemetry!.reset();updateArenaStats();},
-            showStats:show=>{statsEnabled=show;updateArenaStats();}
+            showStats:show=>{statsEnabled=show;updateArenaStats();},
+            copyNormal:(depth,seed)=>{arena.copyNormal(depth,seed);refreshAdapter();},
+            godMode:()=>arena.godModeEnabled,
+            setGodMode:enabled=>{arena.setGodMode(enabled);updateArenaStats();},
+            seriesReport:()=>arena.seriesReport(),
+            startSeries:(mode,depth,seed,encounters,timeout,cooldown)=>{arena.startSeries(mode,depth,seed,encounters,timeout,cooldown);refreshAdapter();},
+            stopSeries:()=>{arena.stopSeries();updateArenaStats();},
+            restartSeries:()=>{arena.restartSeries();refreshAdapter();}
         }
     );
+    const advanceSeries=(ticker:Ticker)=>{if(arena.updateSeries(ticker.deltaMS)){refreshAdapter();}};
+    app.ticker.add(advanceSeries);
     app.ticker.add(updateLabels);
     app.ticker.add(updateArenaStats);
     let wasRunning = false;
@@ -163,6 +183,7 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         window.removeEventListener("keyup", onKeyUp, true);
         window.removeEventListener("blur", onBlur, true);
         if (toolkit.isOpen && wasRunning) app.ticker.start();
+        app.ticker.remove(advanceSeries);
         app.ticker.remove(updateLabels);
         app.ticker.remove(updateArenaStats);liveStats.remove();
         arena.exit();

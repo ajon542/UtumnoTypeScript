@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /* Architecture guardrails, deliberately read-only. This does not certify parity. */
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');

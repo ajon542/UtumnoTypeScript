@@ -17,6 +17,7 @@
     "simulate:levels": "node scripts/simulate-levels.cjs",
     "simulate:survival": "node scripts/simulate-survival.cjs",
     "simulate:arena": "node scripts/simulate-arena.cjs",
+    "validate:arena-series": "node scripts/validate-arena-series.cjs",
     "validate:arena-simulation": "node scripts/validate-arena-simulation.cjs",
     "validate:lighting": "node scripts/validate-lighting.cjs",
     "validate:jewellery": "node scripts/validate-jewellery.cjs",

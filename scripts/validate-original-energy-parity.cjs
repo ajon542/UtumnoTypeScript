@@ -1,3 +1,4 @@
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const game=fs.readFileSync(path.join(root,'src/core/Game.ts'),'utf8');

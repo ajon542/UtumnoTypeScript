@@ -1,4 +1,5 @@
 'use strict';
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 const assert = require('node:assert/strict');
 const {createRuntime, modules} = require('./survival/headless-runtime.cjs');
 const {ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createBaseOriginalWeapon, createBaseOriginalArmor, createOriginalArmorKind} = require('../src/data/OriginalEquipment.ts');

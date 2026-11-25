@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+if (require.main === module) require('./validation/console-status.cjs').installValidationConsole(__filename);
 // M2.26: read-only, bounded-memory comparison of two extracted simulator output directories.
 const fs=require('node:fs');
 const path=require('node:path');
