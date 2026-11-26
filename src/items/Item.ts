@@ -1,3 +1,4 @@
+import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
 import { ORIGINAL_EGO_BY_ID, isOriginalEgoSupported, originalEgoTickets } from "../data/OriginalEgos";
 import { assertWeaponDamageProperties, normalizeEquipmentProperties, type EquipmentProperties } from "./EquipmentProperties";
@@ -47,6 +48,7 @@ export interface ItemOptions {
     originalBaseDefense?: number;
     originalArtifact?: boolean;
     originalArtifactId?: number;
+    activationTimeout?: number;
     originalEgoId?: number;
     equipmentKnown?: boolean;
     cursed?: boolean;
@@ -81,6 +83,8 @@ export class Item {
     public readonly originalBaseDefense: number;
     public readonly originalArtifact: boolean;
     public readonly originalArtifactId?: number;
+    /** Remaining source world turns, not milliseconds. */
+    public activationTimeout?: number;
     public readonly originalEgoId?: number;
 
     constructor(
@@ -121,6 +125,9 @@ export class Item {
             if(!artifact||!this.originalArtifact||artifact.kindId!==this.originalKindId||type===ItemType.Consumable||options.originalEgoId!==undefined)throw new Error("Invalid original artifact item.");
             this.originalArtifactId=artifact.id;
         }
+        const activation=originalArtifactActivation(this.originalArtifactId);
+        if(options.activationTimeout!==undefined&&(!activation||!Number.isSafeInteger(options.activationTimeout)||options.activationTimeout<0||options.activationTimeout>activation.recharge+Math.max(0,activation.extraRecharge-1)))throw new Error("Invalid artifact activation timeout.");
+        if(activation)this.activationTimeout=options.activationTimeout??0;
         if(options.originalEgoId!==undefined){
             const ego=ORIGINAL_EGO_BY_ID.get(options.originalEgoId);
             if(!ego||!isOriginalEgoSupported(ego)||this.originalArtifact||type===ItemType.Consumable||this.originalKindId===undefined||options.originalMagicBaseValue===undefined||

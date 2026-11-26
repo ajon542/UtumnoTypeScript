@@ -1,3 +1,4 @@
+import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
 import { ORIGINAL_EGO_BY_ID } from "../data/OriginalEgos";
 import { lightDescription } from "../data/OriginalLight";
@@ -181,7 +182,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
             const details = document.createElement("div"); details.style.cssText = "min-width:0;overflow-wrap:anywhere";
             const name = document.createElement("div"); name.textContent = ((entry.item.originalEgoId!==undefined||entry.item.originalArtifactId!==undefined)?entry.item.equipmentLabel:entry.item.name) + (entry.label.includes("(adapter)") ? " (adapter)" : ""); details.append(name);
             const meta = document.createElement("div"); meta.style.cssText = "font-size:11px;color:#aab2c0";
-            meta.textContent = [entry.category, describeItem(entry.item), ...equipmentPropertyLabels(entry.item.equipmentProperties)].filter(Boolean).join(" · "); details.append(meta);
+            meta.textContent = [entry.category, describeItem(entry.item), ...equipmentPropertyLabels(entry.item.equipmentProperties), originalArtifactActivation(entry.item.originalArtifactId)?.label].filter(Boolean).join(" · "); details.append(meta);
             const grant = document.createElement("button"); grant.type = "button"; grant.style.cssText = BUTTON_STYLE + ";flex-shrink:0";
             const gear = entry.item.type !== ItemType.Consumable;
             grant.textContent = gear && equip.checked ? "Equip" : "Add";

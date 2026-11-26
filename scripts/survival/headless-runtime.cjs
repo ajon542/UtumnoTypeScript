@@ -107,6 +107,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = fal
     const ticks = [];
     const app = { stage: new DisplayObject(), canvas: new EventTargetStub(),
         screen: { width: 1024, height: 768 }, ticker: { add: callback => ticks.push(callback), remove: callback => { const i=ticks.indexOf(callback); if(i>=0)ticks.splice(i,1); } } };
+    app.canvas.style = {};
     let game;
     function dispose() {
         if (!activeRuntime || global.window !== window) return;

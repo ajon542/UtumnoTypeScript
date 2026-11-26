@@ -65,6 +65,11 @@ export class Player extends Entity {
             const key=EQUIPMENT_DEFENSE_FLAGS[flag as keyof typeof EQUIPMENT_DEFENSE_FLAGS];
             if(key)d[key]=true;
         }
+        if(this.acidOppositionRemainingMs>0)d.acidOpposition=true;
+        if(this.elecOppositionRemainingMs>0)d.elecOpposition=true;
+        if(this.poisonOppositionRemainingMs>0)d.poisonOpposition=true;
+        if(this.fireOppositionRemainingMs>0)d.fireOpposition=true;
+        if(this.coldOppositionRemainingMs>0)d.coldOpposition=true;
         return d;
     }
 
@@ -86,6 +91,10 @@ export class Player extends Entity {
     public hasteRemainingMs = 0;
     public get isHasted(): boolean { return this.hasteRemainingMs > 0; }
     // Temporary elemental opposition is independent of equipment/innate defenses.
+    public acidOppositionRemainingMs = 0;
+    public elecOppositionRemainingMs = 0;
+    public poisonOppositionRemainingMs = 0;
+    private artifactRechargeElapsedMs = 0;
     public fireOppositionRemainingMs = 0;
     public coldOppositionRemainingMs = 0;
     // Source xtra1.cpp: separate heroism and berserk timers; blessing and
@@ -157,6 +166,7 @@ export class Player extends Entity {
         this.blindnessRemainingMs = this.confusionRemainingMs = this.fearRemainingMs = 0;
         this.slowRemainingMs = this.hasteRemainingMs = 0;
         this.fireOppositionRemainingMs = this.coldOppositionRemainingMs = 0;
+        this.acidOppositionRemainingMs = this.elecOppositionRemainingMs = this.poisonOppositionRemainingMs = 0;
         const previousBonus = this.temporaryMaxHealthBonus;
         this.heroismRemainingMs = this.berserkRemainingMs = this.blessingRemainingMs = 0;
         this.syncBuffHealth(previousBonus);
@@ -394,6 +404,17 @@ export class Player extends Entity {
         this.fearRemainingMs = Math.max(0, this.fearRemainingMs - dt);
         this.slowRemainingMs = Math.max(0, this.slowRemainingMs - dt);
         this.hasteRemainingMs = Math.max(0, this.hasteRemainingMs - dt);
+        this.artifactRechargeElapsedMs += dt;
+        const worldTurnMs=10*ORIGINAL_ENERGY_STEP_MS;
+        const elapsedTurns=Math.floor(this.artifactRechargeElapsedMs/worldTurnMs);
+        if(elapsedTurns){
+            this.artifactRechargeElapsedMs-=elapsedTurns*worldTurnMs;
+            // player.cpp Process: equipment only; backpack never recharges.
+            for(const item of this.wornEquipment())if(item.activationTimeout) item.activationTimeout=Math.max(0,item.activationTimeout-elapsedTurns);
+        }
+        this.acidOppositionRemainingMs = Math.max(0,this.acidOppositionRemainingMs-dt);
+        this.elecOppositionRemainingMs = Math.max(0,this.elecOppositionRemainingMs-dt);
+        this.poisonOppositionRemainingMs = Math.max(0,this.poisonOppositionRemainingMs-dt);
         this.fireOppositionRemainingMs = Math.max(0, this.fireOppositionRemainingMs - dt);
         this.coldOppositionRemainingMs = Math.max(0, this.coldOppositionRemainingMs - dt);
         const previousBuffHealth = this.temporaryMaxHealthBonus;
@@ -406,7 +427,7 @@ export class Player extends Entity {
             while (this.cutTickMs >= 10 * ORIGINAL_ENERGY_STEP_MS && this.cutSeverity > 0 && !this.isDead) {
                 this.cutTickMs -= 10 * ORIGINAL_ENERGY_STEP_MS;
                 const bleeding = this.cutSeverity > 200 ? 3 : this.cutSeverity > 100 ? 2 : 1;
-                this.health = Math.max(0, this.health - bleeding);
+                this.applyHealthDamage(bleeding, "bleeding");
                 this.cutSeverity = Math.max(0, this.cutSeverity - 1);
                 console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][CUT] Damage ${bleeding} | HP ${this.health}/${this.maxHealth}`);
             }
@@ -418,7 +439,7 @@ export class Player extends Entity {
             this.poisonTickMs += active;
             while (this.poisonTickMs >= 1000 && !this.isDead) {
                 this.poisonTickMs -= 1000;
-                this.health = Math.max(0, this.health - 1);
+                this.applyHealthDamage(1, "poison");
                 console.log(`[UTUMNO][BALANCE][PLAYER][STATUS][POISON_TICK] HP ${this.health}/${this.maxHealth}`);
             }
         } else this.poisonTickMs = 0;
@@ -471,14 +492,25 @@ export class Player extends Entity {
     }
 
     public combatObserver?: CombatObserver;
-    public takeDamage(amount: number): void {
+    /** Optional runtime protection, installed only on a test Arena character. */
+    public damageProtection?: () => boolean;
+
+    private applyHealthDamage(amount: number, source: "direct" | "bleeding" | "poison"): number {
         const healthBefore = this.health;
         // AngbandPlus AC affects the to-hit roll, not raw damage after a hit.
         const damage = Math.max(0, Math.floor(amount));
+        const protectedDamage = damage > 0 && this.damageProtection?.() === true;
+        if (!protectedDamage) this.health = Math.max(0, this.health - damage);
+        const hpLost = healthBefore - this.health;
+        this.combatObserver?.({kind:"player-damage", source, incoming:amount, calculatedDamage:damage,
+            damagePrevented:protectedDamage ? damage : 0, hpLost, before:healthBefore, after:this.health});
+        if (protectedDamage) console.log(`[UTUMNO][ARENA][GOD MODE] Prevented ${damage} damage (${source}) | HP ${healthBefore} -> ${this.health}/${this.maxHealth}`);
+        return damage;
+    }
 
-        this.health = Math.max(0, this.health - damage);
-        this.combatObserver?.({kind:"player-damage", incoming:amount, hpLost:healthBefore-this.health, before:healthBefore, after:this.health});
-        
+    public takeDamage(amount: number): void {
+        const healthBefore = this.health;
+        const damage = this.applyHealthDamage(amount, "direct");
         console.log(
             `[UTUMNO][BALANCE][PLAYER][DAMAGE] Incoming ${amount} | Defense ${this.defensePower} | Damage ${damage} | HP ${healthBefore} -> ${this.health}/${this.maxHealth}`
         );

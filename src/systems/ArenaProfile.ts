@@ -53,6 +53,7 @@ const itemSnapshot=(item:Item, knowledge:ItemIdentification):ItemSnapshot=>({
     ...(item.additionalDamage?{additionalDamage:item.additionalDamage}:{}),visualId:item.visualId,toHit:item.toHit,attackIntervalMs:item.attackIntervalMs,originalKindId:item.originalKindId,originalBaseToHit:item.originalBaseToHit,
     originalBaseToDamage:item.originalBaseToDamage,originalBaseDefense:item.originalBaseDefense,originalArtifact:item.originalArtifact,
     ...(item.originalArtifactId!==undefined?{originalArtifactId:item.originalArtifactId}:{}),
+    ...(item.activationTimeout!==undefined?{activationTimeout:item.activationTimeout}:{}),
     ...(item.originalEgoId!==undefined?{originalEgoId:item.originalEgoId}:{}),
     ...(item.type===ItemType.Consumable?{}:{equipmentKnown:item.equipmentKnown,cursed:item.cursed,equipmentSensed:item.equipmentSensed,originalMagicBaseValue:item.originalMagicBaseValue,equipmentProperties:item.equipmentProperties})
 });

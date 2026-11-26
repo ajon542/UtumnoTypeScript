@@ -27,7 +27,7 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
         liveStats.style.top=`${top+banner.offsetHeight+8}px`;
         const stats=statsEnabled?arena.currentGame.arenaTelemetry?.summary():null;
         liveStats.style.display=stats?"block":"none";
-        if(stats)liveStats.textContent=`ARENA STATS\nTime: ${(stats.elapsedMs/1000).toFixed(1)}s\nDealt: ${stats.damageDealt} (${stats.dealtPerSecond.toFixed(1)} DPS)\nReceived: ${stats.damageReceived} (${stats.receivedPerSecond.toFixed(1)} DPS)\nPlayer hits/misses: ${stats.playerHits}/${stats.playerMisses}\nMonster hits/misses: ${stats.monsterHits}/${stats.monsterMisses}\nSpells: ${Object.values(stats.spells).reduce((a,b)=>a+b,0)}\nMonster actions: ${stats.counts["monster-energy-action"]??0}`;
+        if(stats)liveStats.textContent=`ARENA STATS\nTime: ${(stats.elapsedMs/1000).toFixed(1)}s\nDealt: ${stats.damageDealt} (${stats.dealtPerSecond.toFixed(1)} DPS)\nReceived: ${stats.damageReceived} (${stats.receivedPerSecond.toFixed(1)} DPS)\nPrevented: ${stats.damagePrevented}\nCalculated incoming: ${stats.calculatedDamageReceived}\nPlayer hits/misses: ${stats.playerHits}/${stats.playerMisses}\nMonster hits/misses: ${stats.monsterHits}/${stats.monsterMisses}\nSpells: ${Object.values(stats.spells).reduce((a,b)=>a+b,0)}\nMonster actions: ${stats.counts["monster-energy-action"]??0}`;
     };
     const refreshAdapter=()=>{adapter=new GameAdapter(arena.currentGame);banner.style.display=arena.active?"block":"none";updateArenaStats();};
     const coverage = getOriginalMonsterCoverage();
@@ -113,9 +113,10 @@ export function attachDeveloperToolkit(game: Game, app: Application): () => void
             configure:(level,hp,stats,defenses)=>arena.currentGame.configureArenaPlayer(level,hp,stats,defenses),
             give:(id,qty,equip,gear)=>arena.currentGame.giveArenaItem(id,qty,equip,gear),
             editEquipment:(slot,gear)=>arena.currentGame.editArenaEquipment(slot,gear),
-            load:s=>{const n=arena.loadScenario(s);refreshAdapter();return n;},
-            telemetry:()=>arena.currentGame.arenaTelemetry!.export(),
-            resetStats:()=>{arena.currentGame.arenaTelemetry!.reset();updateArenaStats();},
+            load:(s,start)=>{const n=arena.loadScenario(s,start);refreshAdapter();return n;},
+            loadPlayer:(p,depth,seed)=>{arena.loadPlayer(p,depth,seed);refreshAdapter();},
+            telemetry:()=>arena.exportCombatLog(),
+            resetStats:()=>{arena.currentGame.resetArenaCombatTelemetry();updateArenaStats();},
             showStats:show=>{statsEnabled=show;updateArenaStats();},
             copyNormal:(depth,seed)=>{arena.copyNormal(depth,seed);refreshAdapter();},
             godMode:()=>arena.godModeEnabled,

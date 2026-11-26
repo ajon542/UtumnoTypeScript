@@ -12,7 +12,7 @@ interface ArenaSeries {
     index:number; running:boolean; phase:"combat"|"cooldown"|"finished"|"stopped"|"error"; cooldownMs:number; remainingMs:number; godMode:boolean; results:ArenaRoundResult[]; error?:string;
 }
 export interface ArenaScenario {
-    version:1; depth:number; seed:number; player:ArenaProfile;
+    version:1; depth:number; seed:number; player:ArenaProfile; godMode?:boolean;
     encounter:{type:MonsterType;quantity:number;distance:number;sleeping:boolean;companions:boolean;startingHP?:number};
 }
 /** The live run is parked, never mutated by the arena. Loadouts are reconstructed. */
@@ -21,7 +21,7 @@ export class ArenaSession {
     private seed: number | undefined;
     private godMode = false;
     private series: ArenaSeries | null = null;
-    public get godModeEnabled(): boolean { return this.godMode; }
+    public get godModeEnabled(): boolean { return this.arena?.arenaGodModeEnabled ?? this.godMode; }
     public get seriesRunning(): boolean { return this.series?.running ?? false; }
     public seriesReport() {
         const s=this.series;
@@ -50,7 +50,7 @@ export class ArenaSession {
         if(!Number.isInteger(cooldownSeconds)||cooldownSeconds<0||cooldownSeconds>60)throw new Error("Cooldown must be 0–60 whole seconds.");
         const profile=this.arena.exportArenaPlayer();if(profile.hp<=0)throw new Error("Reset or copy a living character first.");
         const queue=encounters.map(e=>({...e}));queue.forEach(e=>this.validateEncounter(e));
-        const initial:ArenaScenario={version:1,depth,seed,player:profile,encounter:queue[0]};
+        const initial:ArenaScenario={version:1,depth,seed,player:profile,godMode:this.godModeEnabled,encounter:queue[0]};
         this.startRound(initial);
         this.series={mode,initial,encounters:queue,timeoutMs:timeoutSeconds*1000,index:0,running:true,phase:"combat",cooldownMs:cooldownSeconds*1000,remainingMs:0,godMode:this.godMode,results:[]};
     }
@@ -72,6 +72,7 @@ export class ArenaSession {
             s.remainingMs=Math.max(0,s.remainingMs-(Number.isFinite(deltaMs)?Math.max(0,deltaMs):0));
             return s.remainingMs===0 ? this.advanceRound(s,g) : false;
         }
+        g.resolveArenaGodMode();
         const state=g.arenaState(),stats=g.arenaTelemetry!.summary();
         const outcome=state.dead||state.player.hp<=0?"defeat":!state.monsters.some(m=>m.hp>0)?"victory":stats.elapsedMs>=s.timeoutMs?"timeout":null;
         if(!outcome)return false;
@@ -87,23 +88,23 @@ export class ArenaSession {
         const nextIndex=s.index+1, encounter=s.encounters[nextIndex];
         try {
             if(s.mode==="repeat")this.startRound({...s.initial,seed:(s.initial.seed+nextIndex)>>>0,encounter});
-            else {g.clearArenaMonsters();g.arenaTelemetry!.reset();if(!g.spawnArenaMonsters(encounter.type,encounter.quantity,encounter.distance,encounter.sleeping,encounter.companions,encounter.startingHP))throw new Error("No monsters placed for next wave.");g.setArenaBetweenRounds(false);}
+            else {g.clearArenaMonsters();g.resetArenaCombatTelemetry();if(!g.spawnArenaMonsters(encounter.type,encounter.quantity,encounter.distance,encounter.sleeping,encounter.companions,encounter.startingHP))throw new Error("No monsters placed for next wave.");g.setArenaBetweenRounds(false);}
             s.index=nextIndex;s.phase="combat";s.remainingMs=0;
         } catch(e) {this.arena?.setArenaBetweenRounds(false);s.running=false;s.phase="error";s.remainingMs=0;s.error=e instanceof Error?e.message:String(e);}
         return true;
     }
     private startRound(s:ArenaScenario):void {
-        this.replace(s.depth,s.seed,next=>{next.importArenaPlayer(s.player);next.arenaTelemetry!.reset();const e=s.encounter;if(!next.spawnArenaMonsters(e.type,e.quantity,e.distance,e.sleeping,e.companions,e.startingHP))throw new Error("No monsters placed.");});
+        this.replace(s.depth,s.seed,next=>{next.importArenaPlayer(s.player);next.resetArenaCombatTelemetry();const e=s.encounter;if(!next.spawnArenaMonsters(e.type,e.quantity,e.distance,e.sleeping,e.companions,e.startingHP))throw new Error("No monsters placed.");},s.godMode??this.godMode);
     }
     private validateEncounter(e:ArenaEncounter):void {
         if(!e||!Object.prototype.hasOwnProperty.call(MONSTER_DEFINITIONS,e.type)||typeof e.type!=="number"||typeof e.sleeping!=="boolean"||typeof e.companions!=="boolean"||!Number.isInteger(e.quantity)||e.quantity<1||e.quantity>20||!Number.isInteger(e.distance)||e.distance<1||e.distance>12||(e.startingHP!==undefined&&(!Number.isInteger(e.startingHP)||e.startingHP<1||e.startingHP>100000)))throw new Error("Invalid encounter.");
     }
-    private replace(depth:number,seed:number,setup:(next:Game)=>void):void {
+    private replace(depth:number,seed:number,setup:(next:Game)=>void,godMode=this.godModeEnabled):void {
         if(!Number.isInteger(depth)||depth<1||depth>100||!isValidLevelSeed(seed))throw new Error("Invalid depth or seed.");
         const old=this.arena,parked=old??this.normal;parked.setRuntimeSuspended(true);let next:Game|undefined;
-        try {next=this.create(depth,seed);next.setArenaGodMode(this.godMode);setup(next);}
+        try {next=this.create(depth,seed);next.setArenaGodMode(godMode);setup(next);}
         catch(e){next?.dispose();parked.setRuntimeSuspended(false);throw e;}
-        this.arena=next;this.seed=seed;old?.dispose();
+        this.arena=next;this.seed=seed;this.godMode=godMode;old?.dispose();
     }
     constructor(private readonly normal: Game, private readonly app: Application) {}
     public get currentGame(): Game { return this.arena ?? this.normal; }
@@ -113,7 +114,7 @@ export class ArenaSession {
         if (!Number.isInteger(depth) || depth < 1 || depth > 100) throw new Error("Arena depth must be 1–100.");
         if(seed!==undefined&&!isValidLevelSeed(seed))throw new Error("Seed must be a uint32.");
         this.normal.setRuntimeSuspended(true);
-        try { this.arena=this.create(depth,seed);this.seed=seed; }
+        try { this.arena=this.create(depth,seed);this.arena.setArenaGodMode(this.godMode);this.seed=seed; }
         catch (error) { this.normal.setRuntimeSuspended(false); throw error; }
     }
     private create(depth:number,seed?:number):Game {
@@ -138,12 +139,21 @@ export class ArenaSession {
         if(this.seriesRunning)throw new Error("Stop the series before spawning manually.");
         return this.arena.spawnArenaMonsters(type,quantity,distance,sleeping,companions,startingHP);
     }
-    /** Import into a fresh seeded world, then spawn before any simulated time elapses. */
-    public loadScenario(s:ArenaScenario):number {
+    public exportCombatLog() {
+        if(!this.arena)throw new Error("Enter the arena first.");
+        return {version:1,depth:this.arena.arenaState().depth,seed:this.seed??null,...this.arena.exportArenaCombatLog()};
+    }
+    public loadPlayer(profile:ArenaProfile,depth:number,seed:number):void {
+        if(this.seriesRunning)throw new Error("Stop the series first.");
+        this.replace(depth,seed,next=>next.importArenaPlayer(profile));this.series=null;
+    }
+    /** Import into a fresh seeded world, optionally spawning before time elapses. */
+    public loadScenario(s:ArenaScenario,start=true):number {
         if(!s||s.version!==1||!Number.isInteger(s.depth)||s.depth<1||s.depth>100||!isValidLevelSeed(s.seed)||!s.encounter)throw new Error("Invalid scenario.");
+        if(s.godMode!==undefined&&typeof s.godMode!=="boolean")throw new Error("Invalid God mode setting.");
         const e=s.encounter;if(typeof e.type!=="number"||!Object.prototype.hasOwnProperty.call(MONSTER_DEFINITIONS,e.type)||typeof e.sleeping!=="boolean"||typeof e.companions!=="boolean")throw new Error("Invalid encounter.");
         this.validateEncounter(e);
         if(this.seriesRunning)throw new Error("Stop the series first.");
-        let count=0;this.replace(s.depth,s.seed,next=>{next.importArenaPlayer(s.player);count=next.spawnArenaMonsters(e.type,e.quantity,e.distance,e.sleeping,e.companions,e.startingHP);if(!count)throw new Error("No monsters placed.");});this.series=null;return count;
+        let count=0;this.replace(s.depth,s.seed,next=>{next.importArenaPlayer(s.player);if(start){count=next.spawnArenaMonsters(e.type,e.quantity,e.distance,e.sleeping,e.companions,e.startingHP);if(!count)throw new Error("No monsters placed.");}},s.godMode??this.godModeEnabled);this.series=null;return count;
     }
 }

@@ -1,3 +1,4 @@
+import { originalArtifactActivation } from "./OriginalArtifactActivations";
 import { ORIGINAL_ARTIFACT_KINDS, type OriginalArtifactKind } from './OriginalArtifactCatalog';
 import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS } from './OriginalEquipment';
 import { Item, ItemType } from '../items/Item';
@@ -8,7 +9,7 @@ import { EQUIPMENT_FLAGS, EQUIPMENT_STATS, type EquipmentFlag, type EquipmentSta
 export function unsupportedArtifactCapabilities(a: OriginalArtifactKind): string[] {
     const w=ORIGINAL_WEAPON_KINDS.find(k=>k.sourceId===a.kindId), armor=ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===a.kindId);
     const missing=a.flags.filter(f=>!['SHOW_MODS','HIDE_TYPE','IGNORE_ACID','IGNORE_ELEC','IGNORE_FIRE','IGNORE_COLD'].includes(f)&&
-        !EQUIPMENT_STATS.some(s=>s.toUpperCase()===f)&&(!EQUIPMENT_FLAGS.includes(f as EquipmentFlag)||['SUST_INT','SUST_WIS','SUST_CHR'].includes(f)));
+        !(f==='ACTIVATE'&&originalArtifactActivation(a.id))&&!EQUIPMENT_STATS.some(s=>s.toUpperCase()===f)&&(!EQUIPMENT_FLAGS.includes(f as EquipmentFlag)||['SUST_INT','SUST_WIS','SUST_CHR'].includes(f)));
     if(a.id<16||a.flags.includes('INSTA_ART'))missing.push('special artifact');
     if(!w&&!armor)missing.push('unsupported base kind');
     if(armor&&a.damage!==0&&!['Hands','Cloak'].includes(armor.slot))missing.push('non-weapon damage bonus');

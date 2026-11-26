@@ -54,10 +54,15 @@ export class PlayerCombatSystem {
         })();
         console.log(`[UTUMNO][BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${weaponName} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}${accuracy}${breakdown ? formatDamageBreakdown(breakdown) : ""}`);
         if (!monster.isDead) return false;
+        this.awardKill(player,monster,depth);
+        return true;
+    }
+
+    /** The same XP and loot path for melee and player-origin projections. */
+    public awardKill(player:Player,monster:Monster,depth:number):void {
         this.observer?.({kind:"player-kill", monster:monster.type});
         const xpAwarded = player.gainMonsterExperience(monster.originalExperienceNumerator ?? monster.experienceReward);
         console.log(`[UTUMNO][BALANCE][MONSTER][KILL] Depth ${depth} | ${MonsterType[monster.type]} | Max HP ${monster.maxHealth} | Hits ${monster.hitsTaken} | XP +${xpAwarded} | Fraction ${player.experienceFraction}/65536 | Total XP ${player.experience}/${player.experienceToNextLevel}`);
         this.groundItems.drop(monster, depth);
-        return true;
     }
 }

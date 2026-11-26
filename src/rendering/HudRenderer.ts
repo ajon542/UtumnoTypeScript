@@ -1,3 +1,4 @@
+import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { equipmentPropertyLabels } from "../items/EquipmentProperties";
 import { lightDescription, lightKind, OIL_KIND_ID } from "../data/OriginalLight";
 import { ARMOR_SLOTS, EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot, isJewellerySlot, isRingSlot } from "../items/EquipmentSlot";
@@ -99,6 +100,7 @@ export class HudRenderer extends Container {
     private selectedInventoryTab: InventoryTab = "inventory";
     private characterDepth = 0;
     private selectedEquipment: "weapon" | ArmorSlot | null = null;
+    public onArtifactActivate?: (item:Item) => void;
     public onEquipmentUnequip?: (slot: "weapon" | ArmorSlot) => void;
     private readonly itemIconCache = new Map<string, Texture>();
 
@@ -552,6 +554,14 @@ export class HudRenderer extends Container {
                 const slot = this.selectedEquipment;
                 this.invButton(this.identifyingTarget ? "IDENTIFY" : "UNEQUIP", 515, 448, 110, 44, () => this.onEquipmentUnequip?.(slot), !this.identifyingTarget || !item.equipmentKnown, true);
                 if(this.identifyingTarget) this.invButton("CANCEL", 641, 448, 112, 44, () => this.onInventoryAction?.("Escape"));
+                else if(item.equipmentKnown){
+                    const activation=originalArtifactActivation(item.originalArtifactId);
+                    if(activation){
+                        this.invText(activation.label,515,493,10,0xe0c392);
+                        if(item.activationTimeout)this.invText(`Charging: ${item.activationTimeout} turns`,641,458,12,0xe0c392);
+                        else this.invButton("ACTIVATE",641,448,112,44,()=>this.onArtifactActivate?.(item),true,true);
+                    }
+                }
             } else {
                 const eligibleTarget = !this.identifyingTarget || Boolean(this.itemKnowledge && !this.itemKnowledge.isKnown(item));
                 this.invButton(this.identifyingTarget ? "IDENTIFY" : item.type === ItemType.Consumable ? (item.originalKindId===OIL_KIND_ID?"REFUEL":"USE") : "EQUIP", 515, 448, 110, 44,

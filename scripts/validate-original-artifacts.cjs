@@ -15,9 +15,9 @@ const {EquipmentSlot,ArenaSession}=modules;
 const get=id=>ORIGINAL_ARTIFACT_BY_ID.get(id);
 assert.equal(ORIGINAL_ARTIFACT_KINDS.length,113);assert.equal(ORIGINAL_ARTIFACT_BY_ID.size,113);
 const supported=ORIGINAL_ARTIFACT_KINDS.filter(isOriginalArtifactSupported);
-assert.deepEqual(supported.map(a=>a.id),[31,37,47,52,62,64,65,80,81,94,100,105,106,113,118]);
+assert.deepEqual(supported.map(a=>a.id),[31,37,44,47,52,54,55,56,57,59,62,64,65,66,67,68,80,81,94,100,104,105,106,113,116,118]);
 for(const a of ORIGINAL_ARTIFACT_KINDS.filter(a=>!isOriginalArtifactSupported(a))){assert(unsupportedArtifactCapabilities(a).length);assert.throws(()=>createOriginalArtifact(a),/Unsupported/);}
-assert(unsupportedArtifactCapabilities(get(66)).includes('ACTIVATE'));
+assert(unsupportedArtifactCapabilities(get(69)).includes('ACTIVATE'));
 for(const a of supported){
  const item=createOriginalArtifact(a);assert.equal(item.originalArtifactId,a.id);assert(item.originalArtifact);assert.equal(item.originalEgoId,undefined);assert(!item.equipmentKnown);assert.equal(item.value,a.cost);assert.equal(item.toHit,a.hit);assert.equal(item.defense,a.ac+a.toAC);
  assert(!item.equipmentLabel.includes(a.suffix));assert.equal(item.equipmentFeeling,'special');item.equipmentSensed=true;assert(item.equipmentLabel.includes('{special}'));assert(!item.equipmentLabel.includes(a.suffix));
@@ -25,13 +25,14 @@ for(const a of supported){
  assert.deepEqual(cloneStockItem(item),item);assert.equal(ARENA_ITEMS.find(x=>x.id===`artifact:${a.id}`).create().originalArtifactId,a.id);
  if(item.damage){assert.deepEqual([item.damage.count,item.damage.sides,item.damage.bonus],[...a.dice,a.damage]);}
 }
-console.log('PASS source catalogue, 15 complete passive artifacts, capability gating, exact fixed stats, identity, sensing, valuation and clones');
+console.log('PASS source catalogue, 26 complete supported artifacts, capability gating, exact fixed stats, identity, sensing, valuation and clones');
 const registry=new OriginalArtifactRegistry();const zero=()=>0,high=()=>.99999;
 assert.equal(registry.roll(43,0,2,true,()=>{throw Error('town RNG');}),undefined);
 assert.equal(registry.roll(43,20,1,false,()=>{throw Error('power RNG');}),undefined);
 assert.equal(registry.roll(43,20,2,false,high),undefined);
 let item=registry.roll(43,20,2,false,zero);assert.equal(item.originalArtifactId,65);assert(registry.has(65));assert.throws(()=>registry.reserve(65),/Duplicate/);
-assert.equal(registry.roll(43,20,2,true,zero),undefined); // next original candidate has an unavailable activation: no reroll
+for(const id of [66,67,68])assert.equal(registry.roll(43,20,2,true,zero).originalArtifactId,id);
+assert.equal(registry.roll(43,20,2,true,zero),undefined); // Rilia is gated: no reroll
 registry.preserveAbandoned(item);assert(!registry.has(65));item=registry.roll(43,20,2,false,zero);item.equipmentKnown=true;registry.preserveAbandoned(item);assert(registry.has(65));registry.reset();assert(!registry.has(65));
 let rolls=[.9,.9,.9,0];assert.equal(registry.roll(95,10,2,true,()=>rolls.shift()??.9).originalArtifactId,37);
 registry.reset();assert.equal(registry.roll(95,1,2,false,high),undefined);assert.equal(registry.roll(95,1,2,false,zero).originalArtifactId,37);

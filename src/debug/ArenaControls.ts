@@ -4,7 +4,6 @@ import type { EquipmentSlot } from "../items/EquipmentSlot";
 import type { ArenaProfile, ArenaGearOptions } from "../systems/ArenaProfile";
 import { buildArenaItemBrowser } from "./ArenaItemBrowser";
 import type { ArenaScenario, ArenaEncounter, ArenaSeriesMode, ArenaSession } from "./ArenaSession";
-import type { CombatTelemetry } from "../systems/CombatTelemetry";
 
 export interface ArenaControls {
     active(): boolean;
@@ -17,8 +16,9 @@ export interface ArenaControls {
     configure(level:number,hp:number|null,stats:Partial<ArenaProfile["stats"]>,defenses:Partial<ArenaProfile["defenses"]>):void;
     give(id:string,qty:number,equip:boolean,gear?:ArenaGearOptions):void;
     editEquipment(slot:EquipmentSlot,gear:ArenaGearOptions):void;
-    load(s:ArenaScenario):number;
-    telemetry():ReturnType<CombatTelemetry["export"]>;
+    load(s:ArenaScenario,start?:boolean):number;
+    loadPlayer(profile:ArenaProfile,depth:number,seed:number):void;
+    telemetry():ReturnType<ArenaSession["exportCombatLog"]>;
     resetStats():void;
     showStats(show:boolean):void;
     copyNormal(depth:number,seed:number):void;
@@ -69,6 +69,7 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
     const monsterHP=number("Monster starting HP (0 = normal)",0,0,100000);
     const sleeping=document.createElement("input");sleeping.type="checkbox";row("Original starting sleep",sleeping);
     const companions=document.createElement("input");companions.type="checkbox";row("Include original groups/escorts",companions);
+    const god=document.createElement("input");god.type="checkbox";row("God mode (prevent all HP damage)",god);
     const encounterSection=section;
     const heading=(text:string)=>{const d=document.createElement("details");d.style.cssText="margin:14px 0;padding:10px;border:1px solid #535d67;border-radius:5px";const h=document.createElement("summary");h.textContent=text;h.style.cssText="cursor:pointer;color:#f2c879;font-weight:bold";d.append(h);panel.append(d);section=d;return d;};
     const seriesSection=heading("3 · Repeated encounters / gauntlet");
@@ -76,7 +77,6 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
     const repetitions=number("Repeat count",10,1,100);
     const timeout=number("Round timeout (seconds)",120,1,3600);
     const cooldown=number("Between-round cooldown (seconds)",5,0,60);
-    const god=document.createElement("input");god.type="checkbox";row("God mode (restore full HP on lethal damage)",god);
     const queue:ArenaEncounter[]=[];
     const queueText=document.createElement("p");queueText.style.cssText="white-space:pre-wrap;font-size:12px";seriesSection.append(queueText);
     const seriesText=document.createElement("pre");seriesText.style.cssText="white-space:pre-wrap;font-size:12px;overflow-wrap:anywhere";seriesSection.append(seriesText);
@@ -97,8 +97,8 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
         onChange:()=>{refresh();onChange();}
     });
     const logSection=heading("Scenario and telemetry");
-    const scenarioText=document.createElement("textarea");scenarioText.rows=5;scenarioText.placeholder="Paste an exported scenario JSON here to import";scenarioText.style.cssText="width:100%;box-sizing:border-box;background:#0c131c;color:white;font:12px monospace";section.append(scenarioText);
-    const file=document.createElement("input");file.type="file";file.accept=".json,application/json";file.addEventListener("change",async()=>{try{const f=file.files?.[0];if(f){if(f.size>1000000)throw new Error("Scenario exceeds 1 MB.");scenarioText.value=await f.text();transferNotice.textContent="Scenario file loaded. Click Import & start scenario.";}}catch(e){transferNotice.textContent=String(e);}finally{file.value="";}});const fileRow=row("Load scenario file",file);
+    const scenarioText=document.createElement("textarea");scenarioText.rows=5;scenarioText.placeholder="Paste a scenario or player profile JSON here";scenarioText.style.cssText="width:100%;box-sizing:border-box;background:#0c131c;color:white;font:12px monospace";section.append(scenarioText);
+    const file=document.createElement("input");file.type="file";file.accept=".json,application/json";file.addEventListener("change",async()=>{try{const f=file.files?.[0];if(f){if(f.size>1000000)throw new Error("Scenario exceeds 1 MB.");scenarioText.value=await f.text();transferNotice.textContent="JSON loaded. Choose Import configuration, Import & start, or Import player.";}}catch(e){transferNotice.textContent=String(e);}finally{file.value="";}});const fileRow=row("Load JSON file",file);
     const live=document.createElement("input");live.type="checkbox";live.addEventListener("change",()=>controls.showStats(live.checked));row("Live stats outside F9",live);
     const buttons=document.createElement("div");buttons.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0";encounterSection.insertBefore(buttons,seriesSection);encounterSection.insertBefore(notice,seriesSection);
     const button=(label:string, action:()=>string, feedback=notice) => {
@@ -123,7 +123,7 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
     playerSection.append(apply,playerNotice);
     const download=(filename:string,data:unknown)=>{const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
     const selectedEncounter=():ArenaEncounter=>({type:Number(monster.value) as MonsterType,quantity:Number(quantity.value),distance:Number(distance.value),sleeping:sleeping.checked,companions:companions.checked,startingHP:Number(monsterHP.value)||undefined});
-    const getScenario=():ArenaScenario=>({version:1,depth:Number(depth.value),seed:Number(seed.value),player:controls.profile(),encounter:selectedEncounter()});
+    const getScenario=():ArenaScenario=>({version:1,depth:Number(depth.value),seed:Number(seed.value),player:controls.profile(),godMode:controls.godMode(),encounter:selectedEncounter()});
     const addWave=button("Add selected encounter to gauntlet",()=>{if(queue.length>=100)throw new Error("Maximum 100 waves.");queue.push(selectedEncounter());return "Wave added.";},seriesNotice);
     const clearQueue=button("Clear gauntlet queue",()=>{queue.length=0;return "Queue cleared.";},seriesNotice);
     const repeat=button("Start repeated encounters",()=>{const n=Number(repetitions.value);if(!Number.isInteger(n)||n<1||n>100)throw new Error("Repeat count must be 1–100.");controls.startSeries("repeat",Number(depth.value),Number(seed.value),Array.from({length:n},selectedEncounter),Number(timeout.value),Number(cooldown.value));notice.textContent="";return "Repeated encounters ready. Close F9 to fight.";},seriesNotice);
@@ -134,10 +134,15 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
     repeat.style.background=gauntlet.style.background="#425a46";
     seriesSection.append(group("Repeated encounters",repeat),group("Gauntlet queue",addWave,clearQueue,queueText,gauntlet),group("Series controls",stop,restart,exportSeries),seriesNotice,seriesText);
     queueText.style.flexBasis="100%";
-    god.addEventListener("change",()=>{try{controls.setGodMode(god.checked);seriesNotice.textContent=god.checked?"God mode enabled; lethal damage still recorded.":"God mode disabled.";}catch(e){seriesNotice.textContent=String(e);}refresh();onChange();});
+    god.addEventListener("change",()=>{try{controls.setGodMode(god.checked);notice.textContent=god.checked?"God mode enabled; incoming damage cannot reduce HP.":"God mode disabled.";}catch(e){notice.textContent=String(e);}refresh();onChange();});
     const exportSetup=button("Export scenario",()=>{const s=getScenario();if(s.player.hp<=0)throw new Error("Export a living character to start a scenario.");scenarioText.value=JSON.stringify(s,null,2);download("utumno-arena-scenario.json",s);return "Scenario saved: current player loadout and selected encounter, not live combat state.";},transferNotice);
-    const load=button("Import & start scenario",()=>{const s=JSON.parse(scenarioText.value) as ArenaScenario;const n=controls.load(s);depth.value=String(s.depth);seed.value=String(s.seed);monster.value=String(s.encounter.type);quantity.value=String(s.encounter.quantity);distance.value=String(s.encounter.distance);sleeping.checked=s.encounter.sleeping;companions.checked=s.encounter.companions;monsterHP.value=String(s.encounter.startingHP??0);playerLevel.value=String(s.player.level);playerHP.value=String(s.player.hp);statKeys.forEach((k,i)=>attributes[i].value=String(s.player.stats[k]));defenseKeys.forEach((k,i)=>resistance[i].checked=s.player.defenses[k]);save.value=String(s.player.defenses.savingThrowPercent);return `Scenario loaded; ${n} monsters spawned. Close F9 to begin.`;},transferNotice);
-    const exportLog=button("Export combat log",()=>{download("utumno-arena-telemetry.json",{version:1,depth:Number(depth.value),seed:Number(seed.value),player:controls.profile(),...controls.telemetry()});return "Combat telemetry exported (player profile is the final state).";},logNotice);
+    const syncPlayer=(p:ArenaProfile)=>{playerLevel.value=String(p.level);playerHP.value=String(p.hp);statKeys.forEach((k,i)=>attributes[i].value=String(p.stats[k]));defenseKeys.forEach((k,i)=>resistance[i].checked=p.defenses[k]);save.value=String(p.defenses.savingThrowPercent);};
+    const importScenario=(start:boolean)=>{const s=JSON.parse(scenarioText.value) as ArenaScenario;const n=controls.load(s,start);depth.value=String(s.depth);seed.value=String(s.seed);monster.value=String(s.encounter.type);quantity.value=String(s.encounter.quantity);distance.value=String(s.encounter.distance);sleeping.checked=s.encounter.sleeping;companions.checked=s.encounter.companions;monsterHP.value=String(s.encounter.startingHP??0);syncPlayer(controls.profile());return start?`Scenario loaded; ${n} monsters spawned. Close F9 to begin.`:`Configuration loaded: level ${s.player.level}, HP ${s.player.hp}, God mode ${controls.godMode()?"ON":"OFF"}. No monsters spawned. Inspect setup, then click Spawn or start a series.`;};
+    const loadConfig=button("Import configuration (no combat)",()=>importScenario(false),transferNotice);
+    const load=button("Import & start scenario",()=>importScenario(true),transferNotice);
+    const importPlayer=button("Import player only",()=>{const p=JSON.parse(scenarioText.value) as ArenaProfile;controls.loadPlayer(p,Number(depth.value),Number(seed.value));syncPlayer(controls.profile());return `Player imported: level ${p.level}, HP ${p.hp}. No monsters spawned.`;},transferNotice);
+    const exportPlayer=button("Export player only",()=>{const p=controls.profile();scenarioText.value=JSON.stringify(p,null,2);download("utumno-arena-player.json",p);return "Standalone player profile exported.";},transferNotice);
+    const exportLog=button("Export combat log",()=>{download("utumno-arena-telemetry.json",controls.telemetry());return "Combat telemetry exported (starting, final and current player profiles).";},logNotice);
     const resetStats=button("Reset statistics",()=>{controls.resetStats();return "Statistics reset; encounter unchanged.";},logNotice);
     logSection.append(exportSetup,load,exportLog,resetStats,logNotice);
     const refresh=()=>{
@@ -152,7 +157,7 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
         if(report?.phase==="combat"&&report.round>1&&/ready|countdown/i.test(seriesNotice.textContent??""))seriesNotice.textContent="Series in progress. Close F9 to fight.";
         god.checked=controls.godMode();
         queueText.textContent=queue.length?queue.map((e,i)=>`${i+1}. ${MONSTER_DEFINITIONS[e.type].name} × ${e.quantity} (distance ${e.distance})`).join("\n"):"Gauntlet queue empty. Select a monster above and add a wave.";
-        seriesText.textContent=report?`${report.mode.toUpperCase()} · ${report.phase==="cooldown"?`NEXT ROUND IN ${(report.remainingMs/1000).toFixed(1)}s (paused in F9)`:report.phase.toUpperCase()} · Round ${report.round}/${report.total}\nWins ${report.victories} | Defeats ${report.defeats} | Timeouts ${report.timeouts}\n${report.results.map(r=>`#${r.round} ${r.outcome} · HP ${r.hp} · ${(r.stats.elapsedMs/1000).toFixed(1)}s · dealt ${r.stats.damageDealt} / received ${r.stats.damageReceived}`).join("\n")}${report.error?`\n${report.error}`:""}`:"No series started.";
+        seriesText.textContent=report?`${report.mode.toUpperCase()} · ${report.phase==="cooldown"?`NEXT ROUND IN ${(report.remainingMs/1000).toFixed(1)}s (paused in F9)`:report.phase.toUpperCase()} · Round ${report.round}/${report.total}\nWins ${report.victories} | Defeats ${report.defeats} | Timeouts ${report.timeouts}\n${report.results.map(r=>`#${r.round} ${r.outcome} · HP ${r.hp} · ${(r.stats.elapsedMs/1000).toFixed(1)}s · dealt ${r.stats.damageDealt} / received ${r.stats.damageReceived}${r.stats.damagePrevented ? ` / prevented ${r.stats.damagePrevented}` : ""}`).join("\n")}${report.error?`\n${report.error}`:""}`:"No series started.";
         copy.disabled=running;god.disabled=!active||running;repeat.disabled=!active||running;gauntlet.disabled=!active||running||!queue.length;addWave.disabled=!active||running;clearQueue.disabled=!active||running;stop.disabled=!running;restart.disabled=!active||!report;exportSeries.disabled=!report;
         repetitions.disabled=timeout.disabled=cooldown.disabled=!active||running;
         state.textContent=active?"ARENA ACTIVE — TEST CHARACTER":"Arena inactive";
@@ -165,11 +170,11 @@ export function buildArenaControls(panel: HTMLElement, controls?: ArenaControls,
             detail.inert=!active||(running&&(detail===playerSection||detail===itemSection));
         }
         for(const control of [spawn,clear,reset,exit,playerLevel,playerHP,...attributes,...resistance,save,apply,exportLog,resetStats,live]) control.disabled=!active;
-        for(const control of [spawn,clear,reset,resetStats,load,apply])control.disabled=running||(!active&&control!==load);
+        for(const control of [spawn,clear,reset,resetStats,load,loadConfig,importPlayer,apply])control.disabled=running||(!active&&control!==load&&control!==loadConfig&&control!==importPlayer);
     };
     // Keep read-only normal-character export and import-start available without opening inactive sections.
     const transfer=document.createElement("div"); transfer.style.cssText="display:grid;gap:8px;margin:12px 0";
-    transfer.append(scenarioText,fileRow,exportSetup,load,transferNotice);
+    transfer.append(scenarioText,fileRow,exportSetup,exportPlayer,loadConfig,load,importPlayer,transferNotice);
     panel.insertBefore(transfer,playerSection);
     refresh();return refresh;
 }

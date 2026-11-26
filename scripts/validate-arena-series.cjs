@@ -19,7 +19,7 @@ try{
  g.player.gold=0;g.player.getEquippedArmor(EquipmentSlot.Light).fuel=1;assert.deepEqual(profile(normal),original);
  assert.throws(()=>arena.copyNormal(0,12345),/depth/);assert.equal(arena.currentGame,g);
  log('PASS direct character copy, equipped fuel and inventory isolation, invalid copy rollback');
- arena.setGodMode(true);g.player.takeDamage(9999);r.tick(2);assert(!g.isGameOver);assert(g.player.health>0);assert.equal(g.arenaTelemetry.summary().counts['god-mode-rescue'],1);assert(g.arenaTelemetry.summary().damageReceived>0);
+ arena.setGodMode(true);const protectedHP=g.player.health;g.player.takeDamage(9999);r.tick(2);assert(!g.isGameOver);assert.equal(g.player.health,protectedHP);assert.equal(g.arenaTelemetry.summary().damagePrevented,9999);assert.equal(g.arenaTelemetry.summary().damageReceived,0);assert.equal(g.arenaTelemetry.summary().calculatedDamageReceived,9999);
  arena.setGodMode(false);g.player.takeDamage(9999);r.tick(2);assert(g.isGameOver);
  arena.copyNormal(10,12345);g=arena.currentGame;
  log('PASS lethal damage telemetry and arena-only god mode, normal death restored');

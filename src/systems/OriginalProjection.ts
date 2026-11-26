@@ -112,7 +112,7 @@ export function applyOriginalProjectionToPlayer(player: Player, element: Project
 /** Source project_m: basic elemental immunity is 1/9 damage for monsters,
  * not player-style total immunity. Non-player damage cannot kill uniques. */
 export function applyOriginalProjectionToMonster(monster: Monster, element: ProjectionElement, raw: number, distance: number,
-    random: () => number = Math.random): number {
+    random: () => number = Math.random, playerOrigin = false): number {
     if (monster.isDead) return 0;
     let damage = Math.floor(raw/(distance+1));
     const race = MONSTER_DEFINITIONS[monster.type];
@@ -124,7 +124,7 @@ export function applyOriginalProjectionToMonster(monster: Monster, element: Proj
         if (race.originalSpells?.includes(`BR_${element}`)) damage = Math.floor(damage*2/(7+randInt(6,random)));
         else if (element === 'LITE' && flags.includes('HURT_LITE')) damage *= 2;
     }
-    if (flags.includes('UNIQUE')) damage = Math.min(damage, Math.max(0,monster.health-1));
+    if (!playerOrigin && flags.includes('UNIQUE')) damage = Math.min(damage, Math.max(0,monster.health-1));
     monster.originalSleep = 0;
     if (damage > 0) monster.takeDamage(damage);
     return damage;

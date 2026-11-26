@@ -77,6 +77,7 @@ export function cloneStockItem(item: Item): Item {
         originalBaseDefense: item.originalBaseDefense,
         equipmentKnown:item.equipmentKnown, cursed:item.cursed, equipmentSensed:item.equipmentSensed, originalMagicBaseValue:item.originalMagicBaseValue,
         equipmentProperties: item.equipmentProperties,
+        activationTimeout:item.activationTimeout,
         originalArtifact: item.originalArtifact, originalArtifactId:item.originalArtifactId, originalEgoId: item.originalEgoId
     });
 }

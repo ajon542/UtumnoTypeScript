@@ -1,3 +1,6 @@
+import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
+import { activateOriginalArtifact } from "../systems/OriginalArtifactActivation";
+import { applyOriginalProjectionToMonster, traceOriginalProjection } from "../systems/OriginalProjection";
 import { Application, Container, Graphics, Text, type Ticker } from "pixi.js";
 import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot, isJewellerySlot, isRingSlot } from "../items/EquipmentSlot";
 import { assertWeaponDamageProperties, normalizeEquipmentProperties } from "../items/EquipmentProperties";
@@ -70,6 +73,11 @@ export class Game {
     private readonly debugSystem = new DebugSystem();
     private readonly consumableSystem = new ConsumableSystem();
     private itemIdentification = new ItemIdentification(Math.random);
+    private pendingArtifactTarget: Item | null = null;
+    private readonly artifactAimText = new Text({text:"", style:{fontFamily:"Arial",fontSize:18,fill:0xffedb3,align:"center",stroke:{color:0x141414,width:5},wordWrap:true}});
+    private readonly artifactOverlay = new Graphics();
+    private artifactFlashMs = 0;
+    private artifactAimError = "";
     private pendingIdentificationScroll: Item | null = null;
     private equipmentSenseElapsedMs = 0;
     private lightElapsedMs = 0;
@@ -113,18 +121,46 @@ export class Game {
     private trapAlertText = "";
     public readonly arenaTelemetry?: CombatTelemetry;
     private arenaGodMode = false;
+    private arenaInitialPlayer: ArenaProfile | null = null;
+    private arenaFinalPlayer: ArenaProfile | null = null;
+    private arenaInitialGodMode: boolean | null = null;
+    public get arenaGodModeEnabled(): boolean { return this.arenaGodMode; }
+    /** Resolve lethal damage before a series observer can classify the round. */
+    public resolveArenaGodMode(): boolean {
+        if (!this.isArena || !this.arenaGodMode || this.isGameOver || !this.player.isDead) return false;
+        this.player.health = this.player.maxHealth;
+        this.arenaTelemetry?.record({kind:"god-mode-rescue",hp:this.player.health,godMode:true});
+        console.log(`[UTUMNO][ARENA][GOD MODE] Lethal damage prevented; HP restored to ${this.player.health}`);
+        this.updateHud();
+        return true;
+    }
+    public resetArenaCombatTelemetry(): void {
+        this.arenaTelemetry?.reset();
+        this.arenaInitialPlayer = this.monsters.some(m=>!m.isDead) ? this.exportArenaPlayer() : null;
+        this.arenaInitialGodMode = this.arenaInitialPlayer ? this.arenaGodMode : null;
+        this.arenaFinalPlayer = null;
+    }
+    public exportArenaCombatLog() {
+        if (!this.arenaTelemetry) throw new Error("Enter the arena first.");
+        return {initialPlayer:this.arenaInitialPlayer, initialGodMode:this.arenaInitialGodMode,
+            player:this.arenaFinalPlayer??this.exportArenaPlayer(), currentPlayer:this.exportArenaPlayer(),
+            godMode:this.arenaGodMode, ...this.arenaTelemetry.export()};
+    }
     private arenaBetweenRounds = false;
     public get playerHudHeight(): number { return this.hud.topBarHeight; }
     /** Freeze gameplay, not rendering visibility, while the developer series waits. */
     public setArenaBetweenRounds(waiting: boolean): void {
         if (!this.isArena) throw new Error("Arena only.");
         this.arenaBetweenRounds = waiting;
+        if(waiting)this.cancelArtifactAim();
         this.input.clear();
     }
     public setArenaGodMode(enabled: boolean): void {
         if (!this.isArena) throw new Error("God mode is arena-only.");
         if (this.isGameOver && enabled) throw new Error("Reset the arena before enabling god mode.");
         this.arenaGodMode = enabled;
+        this.arenaTelemetry?.record({kind:"god-mode-state",enabled});
+        console.log(`[UTUMNO][ARENA][GOD MODE] ${enabled?"ON":"OFF"}`);
     }
     private arenaRandom?: () => number;
     private runArenaRandom<T>(action: () => T): T { return this.arenaRandom ? withRandomSource(this.arenaRandom, action) : action(); }
@@ -150,9 +186,13 @@ export class Game {
         this.app.stage.addChild(this.hud);
         this.monsterStatusText.position.set(16, this.hud.topBarHeight + 8);
         this.app.stage.addChild(this.monsterStatusText);
+        this.artifactAimText.anchor.set(0.5,1);
+        this.artifactAimText.visible=false;
+        this.app.stage.addChild(this.artifactAimText);
         this.hud.setItemIdentification(this.itemIdentification);
         this.shopSystem.setItemIdentification(this.itemIdentification);
         this.hud.onInventoryAction = (key: string) => this.runArenaRandom(() => this.handleKeyDown(new KeyboardEvent("keydown", { key })));
+        this.hud.onArtifactActivate = item => this.runArenaRandom(() => this.beginArtifactActivation(item));
         this.hud.onRefuelItem = item => { if (!this.arenaBetweenRounds) this.runArenaRandom(() => this.refuelFromInventory(item)); };
         this.hud.onEquipmentUnequip = slot => {
             if (this.arenaBetweenRounds) return;
@@ -174,10 +214,11 @@ export class Game {
             // Redirect the in-progress step to another tile adjoining its
             // original square. Never change the sprite direction unless the
             // actual movement vector changes as well.
-            ([dx, dy]) => this.runArenaRandom(() => this.redirectPlayerStep(dx, dy)),
+            ([dx, dy]) => this.runArenaRandom(() => this.pendingArtifactTarget ? false : this.redirectPlayerStep(dx, dy)),
             () => !this.suspended && !this.disposed && !this.arenaBetweenRounds,
             (x, y) => {
                 if (!this.hud.isPlayerBarAt(x, y)) return false;
+                if (this.pendingArtifactTarget) return true;
                 const tab = this.hud.playerMenuAt(x, y);
                 if (tab && !this.player.isParalyzed) {
                     this.input.clear();
@@ -198,10 +239,12 @@ export class Game {
     public setRuntimeSuspended(suspended: boolean): void {
         this.suspended = suspended;
         this.world.visible = this.hud.visible = this.monsterStatusText.visible = !suspended;
+        this.syncArtifactAimUI();
     }
 
     public dispose(): void {
         if (this.disposed) return;
+        this.cancelArtifactAim();
         this.disposed = true;
         this.app.ticker.remove(this.onTick);
         this.input.dispose();
@@ -211,7 +254,8 @@ export class Game {
         this.monsterRenderers.clear();
         this.world.removeChild(this.dungeonRenderer);
         this.dungeonRenderer.destroy({ children: true });
-        this.app.stage.removeChild(this.world, this.hud, this.monsterStatusText);
+        this.app.stage.removeChild(this.world, this.hud, this.monsterStatusText, this.artifactAimText);
+        this.artifactAimText.destroy();
         this.world.destroy({ children: true });
         this.hud.destroy({ children: true });
         this.monsterStatusText.destroy();
@@ -245,12 +289,15 @@ export class Game {
             this.monsters.push(...group); added.push(...group);
         }
         if (startingHP !== undefined) for (const m of added) if (m.type===type) m.health = Math.min(m.maxHealth,startingHP);
+        if (added.length && (!this.arenaInitialPlayer || this.arenaFinalPlayer)) {
+            this.arenaInitialPlayer=this.exportArenaPlayer(); this.arenaInitialGodMode=this.arenaGodMode; this.arenaFinalPlayer=null;
+        }
         const loadout = combatLoadout(this.player, true);
         console.log(`[UTUMNO][ARENA][LOADOUT] Depth ${this.depth} | Level ${this.player.level} | HP ${this.player.health}/${this.player.maxHealth} | Weapon ${loadout.weapon} | Base DMG ${loadout.baseDamage} | Damage Bonus ${loadout.damageBonus} | AC ${loadout.armorClass} | STR ${loadout.strength} | DEX ${loadout.dexterity} | XP ${this.player.experience}/${this.player.experienceToNextLevel}`);
-        this.arenaTelemetry?.record({kind:"spawn", loadout, monster:type, quantity, distance, sleeping, companions, startingHP:startingHP??null, spawned:added.map(m=>({type:m.type,x:m.x,y:m.y,hp:m.health,maxHP:m.maxHealth}))});
+        this.arenaTelemetry?.record({kind:"spawn", godMode:this.arenaGodMode, loadout, monster:type, quantity, distance, sleeping, companions, startingHP:startingHP??null, spawned:added.map(m=>({type:m.type,x:m.x,y:m.y,hp:m.health,maxHP:m.maxHealth}))});
         this.monsterRenderers.add(added,this.level,this.player);
         this.updateMonsterVisibility();
-        console.log(`[UTUMNO][ARENA][SPAWN] ${MONSTER_DEFINITIONS[type].name} | Count ${added.length} | Distance ${distance} | Sleeping ${sleeping} | Companions ${companions}`);
+        console.log(`[UTUMNO][ARENA][SPAWN] ${MONSTER_DEFINITIONS[type].name} | Count ${added.length} | Distance ${distance} | Sleeping ${sleeping} | Companions ${companions} | God mode ${this.arenaGodMode?"ON":"OFF"}`);
         return added.length;
     }
 
@@ -260,6 +307,7 @@ export class Game {
         this.monsterRenderers.clear();
         this.monsters.splice(0);
         this.monsterSpawner.uniqueRegistry.reset();
+        this.cancelArtifactAim();
         this.combatTarget = null;
         this.updateMonsterVisibility();
     }
@@ -267,7 +315,7 @@ export class Game {
     public resetArena(): void {
         if (!this.isArena) throw new Error("Enter the arena first.");
         this.runArenaRandom(() => this.restart());
-        this.arenaTelemetry?.reset();
+        this.resetArenaCombatTelemetry();
     }
 
     public configureArenaPlayer(level:number, hp:number|null, stats:Partial<Player["currentStats"]>, defenses:Partial<Player["statusDefenses"]>): void {
@@ -358,11 +406,16 @@ export class Game {
     private arenaStatus = "";
     private observeArenaStatus(): void {
         if (!this.arenaTelemetry) return; const p=this.player;
-        const status={poison:p.poisonRemainingMs>0, paralysis:p.isParalyzed, blind:p.isBlind, confusion:p.isConfused, fear:p.isAfraid, slow:p.isSlowed, haste:p.isHasted, fireOpposition:p.fireOppositionRemainingMs>0,coldOpposition:p.coldOppositionRemainingMs>0,heroism:p.heroismRemainingMs>0,berserk:p.berserkRemainingMs>0,blessing:p.blessingRemainingMs>0,bleeding:p.cutSeverity>0};
+        const status={poison:p.poisonRemainingMs>0, paralysis:p.isParalyzed, blind:p.isBlind, confusion:p.isConfused, fear:p.isAfraid, slow:p.isSlowed, haste:p.isHasted, fireOpposition:p.fireOppositionRemainingMs>0,coldOpposition:p.coldOppositionRemainingMs>0,acidOpposition:p.acidOppositionRemainingMs>0,elecOpposition:p.elecOppositionRemainingMs>0,poisonOpposition:p.poisonOppositionRemainingMs>0,heroism:p.heroismRemainingMs>0,berserk:p.berserkRemainingMs>0,blessing:p.blessingRemainingMs>0,bleeding:p.cutSeverity>0};
         const serialized=JSON.stringify(status); if (serialized!==this.arenaStatus) { this.arenaStatus=serialized; this.arenaTelemetry.record({kind:"status",status}); }
     }
 
     private updateRealtime(deltaMs: number): void {
+        if(this.artifactFlashMs>0){
+            this.artifactFlashMs=Math.max(0,this.artifactFlashMs-deltaMs);
+            this.artifactOverlay.alpha=this.artifactFlashMs/240;
+            if(!this.artifactFlashMs)this.artifactOverlay.clear();
+        }
         this.playerRenderer.updateTween(deltaMs);
         if (!this.isGameOver && this.activePlayerStep && !this.playerRenderer.isMovementTweenActive) {
             this.activePlayerStep = null;
@@ -388,6 +441,10 @@ export class Game {
         // Inventory and identification are menu decisions in the original
         // turn-based game. Don't let real-time monsters attack while a menu is open.
         if (this.hud.isInventoryOpen || this.shopSystem.isOpen) return;
+        if(this.pendingArtifactTarget){
+            this.syncArtifactAimUI();
+            return;
+        }
         this.arenaTelemetry?.advance(deltaMs);
         this.equipmentSenseElapsedMs += deltaMs;
         while(this.equipmentSenseElapsedMs >= 10*ORIGINAL_ENERGY_STEP_MS) {
@@ -426,6 +483,9 @@ export class Game {
             this.player.isAfraid ? `AFRAID ${Math.ceil(this.player.fearRemainingMs / 1000)}s` : "",
             this.player.isSlowed ? `SLOWED ${Math.ceil(this.player.slowRemainingMs / 1000)}s` : "",
             this.player.isHasted ? `FAST ${Math.ceil(this.player.hasteRemainingMs / 1000)}s` : "",
+            this.player.acidOppositionRemainingMs > 0 ? `RESIST ACID ${Math.ceil(this.player.acidOppositionRemainingMs / 1000)}s` : "",
+            this.player.elecOppositionRemainingMs > 0 ? `RESIST ELEC ${Math.ceil(this.player.elecOppositionRemainingMs / 1000)}s` : "",
+            this.player.poisonOppositionRemainingMs > 0 ? `RESIST POISON ${Math.ceil(this.player.poisonOppositionRemainingMs / 1000)}s` : "",
             this.player.fireOppositionRemainingMs > 0 ? `RESIST FIRE ${Math.ceil(this.player.fireOppositionRemainingMs / 1000)}s` : "",
             this.player.coldOppositionRemainingMs > 0 ? `RESIST COLD ${Math.ceil(this.player.coldOppositionRemainingMs / 1000)}s` : "",
             this.player.heroismRemainingMs > 0 ? `HEROISM ${Math.ceil(this.player.heroismRemainingMs / 1000)}s` : "",
@@ -483,6 +543,7 @@ export class Game {
         };
         this.combatTarget = null;
         this.activePlayerStep = null;
+        this.cancelArtifactAim();
         this.originalPressure = null;
         for (const marker of this.trapMarkers.values()) marker.destroy();
         this.trapMarkers.clear();
@@ -517,6 +578,8 @@ export class Game {
         this.level = generated.level;
         this.player = generated.player;
         if (this.arenaTelemetry) { this.player.combatObserver = this.arenaTelemetry.record; this.arenaStatus=""; }
+        // Bind to the live Arena state, including across resets and scenario imports.
+        this.player.damageProtection = this.isArena ? () => this.arenaGodMode : undefined;
         this.hud.setEquipmentComparisonPlayer(this.player);
         this.updateHud();
         this.updateStairPrompt();
@@ -547,6 +610,10 @@ export class Game {
         this.playerRenderer.zIndex = this.player.y;
         this.world.addChild(this.dungeonRenderer);
         this.world.addChild(this.playerRenderer);
+        if(this.artifactOverlay){
+            this.artifactOverlay.zIndex=100000;
+            this.world.addChild(this.artifactOverlay);
+        }
         this.entrancePromptShopName = "";
         this.entrancePrompt.removeChildren();
         this.entrancePrompt.addChild(this.entrancePromptBackground, this.entrancePromptKey, this.entrancePromptLabel);
@@ -695,6 +762,15 @@ export class Game {
     }
 
     private handleWorldClick(x: number, y: number): boolean {
+        if(this.pendingArtifactTarget){
+            const item=this.pendingArtifactTarget;
+            if(!this.validArtifactTargets().some(m=>m.x===x&&m.y===y)){
+                this.artifactAimError="Click a highlighted monster (Esc cancels).";
+                this.syncArtifactAimUI();return true;
+            }
+            this.cancelArtifactAim();
+            this.finishArtifactActivation(item,{x,y});return true;
+        }
         // A new click always cancels the previous combat target.
         this.combatTarget = null;
         this.input.mouseDestination = null;
@@ -755,6 +831,10 @@ export class Game {
 
     private handleKeyDown(event: Pick<KeyboardEvent, "key" | "repeat">): void {
         if (this.arenaBetweenRounds) return;
+        if(this.pendingArtifactTarget){
+            if(event.key==="Escape"){this.cancelArtifactAim();this.input.clear();this.hud.showItemNotice("Activation cancelled.");}
+            return;
+        }
         if (!this.isGameOver && this.player.isParalyzed) return;
         if (this.isGameOver) {
             if (event.key === "Enter") {
@@ -863,6 +943,90 @@ export class Game {
             }
             return;
         }
+    }
+
+    private validArtifactTargets(): Monster[] {
+        const living=this.monsters.filter(m=>!m.isDead);
+        return living.filter(m=>{
+            if(this.level.getTile(m.x,m.y)?.visibility!==VisibilityState.Visible)return false;
+            const geometry=traceOriginalProjection(this.level,this.player,m,{shape:"bolt",element:"ARROW",damage:0,range:9,radius:0},living);
+            return geometry.impact?.x===m.x&&geometry.impact.y===m.y;
+        });
+    }
+    private syncArtifactAimUI():void {
+        const aiming=!!this.pendingArtifactTarget&&!this.suspended&&!this.disposed;
+        this.artifactAimText.visible=aiming;
+        // Canvas cursor is shared with the parked game; only the active game owns it.
+        if(this.app.canvas.style){
+            if(aiming)this.app.canvas.style.cursor="crosshair";
+            else if(this.pendingArtifactTarget&&this.app.canvas.style.cursor==="crosshair")this.app.canvas.style.cursor="";
+        }
+        if(!aiming)return;
+        const targets=this.validArtifactTargets();
+        this.artifactFlashMs=0;this.artifactOverlay.clear();this.artifactOverlay.alpha=1;
+        for(const m of targets)this.artifactOverlay.rect(m.x*TILE_SIZE-1,m.y*TILE_SIZE-1,TILE_SIZE+2,TILE_SIZE+2).stroke({color:0xffd75e,width:2});
+        this.artifactAimText.style.wordWrapWidth=Math.max(1,this.app.screen.width-32);
+        this.artifactAimText.position.set(this.app.screen.width/2,this.app.screen.height-24);
+        this.artifactAimText.text=`TARGET: ${this.pendingArtifactTarget!.equipmentLabel}\n${this.artifactAimError||(targets.length?"Click a highlighted monster to activate · Esc cancels":"No visible monster in range · Esc cancels")}`;
+    }
+    private cancelArtifactAim():void {
+        if(this.pendingArtifactTarget&&this.app.canvas.style?.cursor==="crosshair")this.app.canvas.style.cursor="";
+        this.pendingArtifactTarget=null;
+        if(this.artifactAimText)this.artifactAimText.visible=false;
+        this.artifactAimError="";this.artifactFlashMs=0;this.artifactOverlay?.clear();
+    }
+    private showArtifactFlash(path:readonly {x:number;y:number}[],element:string):void {
+        const color:Record<string,number>={FIRE:0xff7a30,COLD:0x7edbff,ELEC:0xffff79,ACID:0x8bef60,ARROW:0xf0e0ff};
+        this.artifactOverlay.clear();this.artifactOverlay.alpha=1;
+        for(const p of path)this.artifactOverlay.circle((p.x+0.5)*TILE_SIZE,(p.y+0.5)*TILE_SIZE,3).fill(color[element]??0xffffff);
+        this.artifactFlashMs=240;
+    }
+    private beginArtifactActivation(item:Item):void {
+        if(this.suspended||this.disposed||this.arenaBetweenRounds||this.isGameOver||this.player.isParalyzed||!this.hud.isInventoryOpen||this.pendingIdentificationScroll)return;
+        const definition=originalArtifactActivation(item.originalArtifactId);
+        if(!definition||!item.equipmentKnown||!this.player.isEquipped(item))return;
+        if(!this.playerActionClock.isReady||this.activePlayerStep){this.hud.showItemNotice("Wait until your next action.");return;}
+        this.input.clear();this.combatTarget=null;
+        this.hud.hideInventory();
+        if(definition.effect==='bolt'&&!item.activationTimeout){
+            this.pendingArtifactTarget=item;
+            this.syncArtifactAimUI();
+        }else this.finishArtifactActivation(item);
+    }
+
+    private finishArtifactActivation(item:Item,target?:{x:number;y:number}):void {
+        this.input.clear();this.combatTarget=null;
+        this.monsterStatusText.text="";
+        const hpBefore=this.player.health;
+        const result=activateOriginalArtifact(this.player,item,this.playerActionClock);
+        this.arenaTelemetry?.record({kind:"artifact-activation",artifactId:item.originalArtifactId,outcome:result.outcome,timeout:item.activationTimeout,projection:result.projection,origin:{x:this.player.x,y:this.player.y},target:target??null,hpBefore,hpAfter:this.player.health});
+        this.hud.showItemNotice(result.message);
+        console.log(`[UTUMNO][ITEM][ACTIVATE] ${item.equipmentLabel} | ${result.outcome} | Recharge ${item.activationTimeout??0} turns`);
+        if(result.projection&&target){
+            // Source PROJECT_THRU | PROJECT_STOP: continue along the chosen ray
+            // until the first living monster, wall or original MAX_RANGE.
+            const dx=target.x-this.player.x,dy=target.y-this.player.y;
+            const end={x:this.player.x+dx*9,y:this.player.y+dy*9};
+            const geometry=traceOriginalProjection(this.level,this.player,end,result.projection,this.monsters.filter(m=>!m.isDead));
+            const victim=this.monsters.find(m=>!m.isDead&&geometry.impact?.x===m.x&&geometry.impact.y===m.y);
+            this.showArtifactFlash(geometry.path,result.projection.element);
+            this.arenaTelemetry?.record({kind:"artifact-projection",artifactId:item.originalArtifactId,target,path:geometry.path,impact:geometry.impact,monster:victim?.type??null});
+            if(!victim){this.hud.showItemNotice("Activation fired, but hit no monster.");console.log("[UTUMNO][ITEM][ACTIVATE] Projectile missed.");}
+            if(victim){
+                const before=victim.health;
+                const adjusted=applyOriginalProjectionToMonster(victim,result.projection.element,result.projection.damage,0,Math.random,true);
+                const hpLost=before-victim.health;
+                this.hud.showItemNotice(`${item.equipmentLabel}: ${MONSTER_DEFINITIONS[victim.type].name} takes ${hpLost} damage${adjusted<result.projection.damage?" (resisted)":""}.`);
+                this.arenaTelemetry?.record({kind:"artifact-hit",artifactId:item.originalArtifactId,monster:victim.type,hpLost,before,after:victim.health,element:result.projection.element,raw:result.projection.damage,adjusted});
+                console.log(`[UTUMNO][BALANCE][ARTIFACT][HIT] ${item.equipmentLabel} | ${MonsterType[victim.type]} | ${result.projection.element} | Raw ${result.projection.damage} | Damage ${hpLost} | HP ${before} -> ${victim.health}`);
+                if(hpLost>0)this.monsterRenderers.showHit(victim,this.player.x,this.player.y);
+                if(victim.isDead){
+                    this.playerCombatSystem.awardKill(this.player,victim,this.depth);
+                    this.monsters.splice(this.monsters.indexOf(victim),1);this.monsterRenderers.remove(victim);
+                }
+            }
+        }
+        this.updateHud();this.updateMonsterVisibility();
     }
 
     private cancelIdentification(): void {
@@ -1355,15 +1519,16 @@ export class Game {
         if (this.isGameOver) {
             return;
         }
-        // Preserve the real damage calculation and telemetry. Only suppress the
-        // final death transition for an explicitly protected arena character.
-        if (this.isArena && this.arenaGodMode) {
-            this.player.health = this.player.maxHealth;
-            this.arenaTelemetry?.record({kind:"god-mode-rescue", hp:this.player.health});
-            this.updateHud();
-            return;
+        // Defensive fallback for a protected Arena character already at zero HP.
+        // Ordinary combat damage is intercepted before HP loss in Player.
+        if (this.resolveArenaGodMode()) return;
+        if(this.isArena){
+            this.arenaFinalPlayer=this.exportArenaPlayer();
+            this.arenaTelemetry?.record({kind:"arena-death",godMode:this.arenaGodMode,hp:this.player.health});
+            console.log(`[UTUMNO][ARENA][DEATH] God mode ${this.arenaGodMode?"ON":"OFF"} | HP ${this.player.health}`);
         }
         this.isGameOver = true;
+        this.cancelArtifactAim();
         this.combatTarget = null;
         this.input.clear();
         this.hud.showGameOver(
@@ -1379,6 +1544,7 @@ export class Game {
         this.shopSystem.restockAll();
         this.itemIdentification = new ItemIdentification(Math.random);
         this.pendingIdentificationScroll = null;
+        this.cancelArtifactAim();
         this.equipmentSenseElapsedMs = 0;
         this.lightElapsedMs = 0;
         this.hud.setItemIdentification(this.itemIdentification);
