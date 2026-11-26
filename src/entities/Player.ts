@@ -348,11 +348,12 @@ export class Player extends Entity {
     }
 
     /** spells1.cpp: uniformly pick one of eight original equipment slots;
-     * unsupported bow position consumes its chance harmlessly. */
+     * launcher included; ammunition is not a disenchantment target. */
     public applyOriginalDisenchantment(random: () => number = Math.random): boolean {
         if (this.effectiveStatusDefenses.disenchantResistance) return false;
         const slot = 1 + Math.min(7, Math.floor(Math.max(0, random()) * 8));
         const item = slot === 1 ? this.equippedWeapon :
+            slot === 2 ? this.equippedLauncher :
             slot === 3 ? this.equippedArmorSlots[EquipmentSlot.Chest] :
             slot === 4 ? this.equippedArmorSlots[EquipmentSlot.Cloak] :
             slot === 5 ? this.equippedArmorSlots[EquipmentSlot.OffHand] :
@@ -638,6 +639,14 @@ export class Player extends Entity {
 
     public get equippedLauncher(): Item | undefined { return this.equippedArmorSlots[EquipmentSlot.Launcher]; }
     public get equippedAmmunition(): Item | undefined { return this.equippedArmorSlots[EquipmentSlot.Ammunition]; }
+    /** One missile leaves the quiver even if the equipped stack is cursed. */
+    public consumeEquippedAmmunition(): boolean {
+        const ammo=this.equippedAmmunition;
+        if(!ammo||ammo.quantity<1)return false;
+        if(ammo.quantity>1)ammo.quantity--;
+        else delete this.equippedArmorSlots[EquipmentSlot.Ammunition];
+        return true;
+    }
     public get generalEquipmentToHit(): number {
         const hold = ORIGINAL_LAUNCHER_HOLD[this.strengthIndex];
         const heavyPenalty = this.equippedLauncher ? 2 * Math.min(0, hold - Math.floor(this.equippedLauncher.weight / 10)) : 0;

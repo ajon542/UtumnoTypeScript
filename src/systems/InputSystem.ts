@@ -78,12 +78,13 @@ export class InputSystem {
         onWorldClick?: (x: number, y: number) => boolean,
         onMovementIntent?: (direction: MovementVector) => boolean | void,
         isEnabled: () => boolean = () => true,
-        onHudPointer?: (x: number, y: number) => boolean
+        onHudPointer?: (x: number, y: number) => boolean,
+        aimingRanged: () => boolean = () => false
     ) {
         const onDown = (event: KeyboardEvent): void => {
             if (!isEnabled()) return;
             const key = movementKey(event);
-            if (canMove() && this.isMovementKey(key)) {
+            if (canMove() && !aimingRanged() && this.isMovementKey(key)) {
                 event.preventDefault();
                 this.mouseDestination = null;
                 if (!this.heldMovementKeys.has(key)) {

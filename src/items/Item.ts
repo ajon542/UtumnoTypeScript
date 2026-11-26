@@ -160,7 +160,7 @@ export class Item {
     /** AngbandPlus spells1.cpp apply_disenchant: enchantment to_h, to_d,
      * to_a decrease, but base weapon dice and armour AC never do. */
     public disenchantOriginalBonuses(random: () => number = Math.random): boolean {
-        const toDam = this.damage?.bonus ?? 0;
+        const toDam = this.damage?.bonus ?? (this.type===ItemType.Launcher?this.additionalDamage:0);
         const toHit = this.toHit;
         const toAC = this.defense;
         if (toHit <= 0 && toDam <= 0 && toAC <= this.originalBaseDefense) return false;
@@ -173,8 +173,9 @@ export class Item {
         };
         this.toHit = lower(this.toHit, this.originalBaseToHit);
         if (this.damage) this.damage = { ...this.damage, bonus: lower(toDam, this.originalBaseToDamage) };
+        else if(this.type===ItemType.Launcher)this.additionalDamage=lower(toDam,this.originalBaseToDamage);
         this.defense = lower(this.defense, this.originalBaseDefense);
-        return toHit !== this.toHit || toDam !== (this.damage?.bonus ?? 0) || toAC !== this.defense;
+        return toHit !== this.toHit || toDam !== (this.damage?.bonus ?? (this.type===ItemType.Launcher?this.additionalDamage:0)) || toAC !== this.defense;
     }
 
     public get equipmentFeeling(): string {
@@ -217,7 +218,7 @@ export class Item {
             if (bonus < 0) return 0;
             const extraDice = k.dice && this.damage && this.damage.sides === k.dice[1]
                 ? Math.max(0, this.damage.count - k.dice[0]) * this.damage.sides : 0;
-            return (this.originalMagicBaseValue ?? this.baseValue ?? k.value) + (this.type === ItemType.Ammunition ? 5 : 100) * (bonus + extraDice);
+            return (this.originalMagicBaseValue ?? this.baseValue ?? k.value) + (this.originalEgoId===undefined?0:ORIGINAL_EGO_BY_ID.get(this.originalEgoId)!.cost) + (this.type === ItemType.Ammunition ? 5 : 100) * (bonus + extraDice);
         }
         if (this.originalMagicBaseValue !== undefined) {
             // Source base-kind + ego cost; ordinary numeric valuation remains unchanged.

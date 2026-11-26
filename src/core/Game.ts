@@ -1,3 +1,4 @@
+import { OriginalRangedCombat, projectileTile, type ShotEvent } from "../systems/OriginalRangedCombat";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { illuminateOriginalArea } from "../systems/OriginalIllumination";
 import { activateOriginalArtifact } from "../systems/OriginalArtifactActivation";
@@ -40,7 +41,7 @@ import { ItemIdentification } from "../systems/ItemIdentification";
 import { visuallyCrosses, GridPosition } from "../systems/MovementTransit";
 import { originalConsumableKind } from "../data/OriginalConsumables";
 import { canWalkAt } from "../systems/StairCollision";
-import { InputSystem, movementVectorForKey } from "../systems/InputSystem";
+import { InputSystem, movementKey, movementVectorForKey } from "../systems/InputSystem";
 import { GroundItemSystem } from "../systems/GroundItemSystem";
 import { PlayerCombatSystem } from "../systems/PlayerCombatSystem";
 import { PlayerActionClock } from "../systems/PlayerActionClock";
@@ -74,6 +75,9 @@ export class Game {
     private readonly consumableSystem = new ConsumableSystem();
     private itemIdentification = new ItemIdentification(Math.random);
     private pendingArtifactTarget: Item | null = null;
+    private rangedAim = false;
+    private readonly rangedOverlay = new Graphics();
+    private readonly rangedCombat = new OriginalRangedCombat(event => this.observeRanged(event));
     private readonly artifactAimText = new Text({text:"", style:{fontFamily:"Arial",fontSize:18,fill:0xffedb3,align:"center",stroke:{color:0x141414,width:5},wordWrap:true}});
     private readonly artifactOverlay = new Graphics();
     private artifactFlashMs = 0;
@@ -153,7 +157,7 @@ export class Game {
     public setArenaBetweenRounds(waiting: boolean): void {
         if (!this.isArena) throw new Error("Arena only.");
         this.arenaBetweenRounds = waiting;
-        if(waiting)this.cancelArtifactAim();
+        if(waiting){this.cancelArtifactAim();this.cancelRangedAim();}
         this.input.clear();
     }
     public setArenaGodMode(enabled: boolean): void {
@@ -216,11 +220,11 @@ export class Game {
             // Redirect the in-progress step to another tile adjoining its
             // original square. Never change the sprite direction unless the
             // actual movement vector changes as well.
-            ([dx, dy]) => this.runArenaRandom(() => this.pendingArtifactTarget ? false : this.redirectPlayerStep(dx, dy)),
+            ([dx, dy]) => this.runArenaRandom(() => this.pendingArtifactTarget || this.rangedAim ? false : this.redirectPlayerStep(dx, dy)),
             () => !this.suspended && !this.disposed && !this.arenaBetweenRounds,
             (x, y) => {
                 if (!this.hud.isPlayerBarAt(x, y)) return false;
-                if (this.pendingArtifactTarget) return true;
+                if (this.pendingArtifactTarget || this.rangedAim) return true;
                 const tab = this.hud.playerMenuAt(x, y);
                 if (tab && !this.player.isParalyzed) {
                     this.input.clear();
@@ -228,7 +232,8 @@ export class Game {
                         this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots, tab));
                 }
                 return true;
-            }
+            },
+            () => this.rangedAim
         );
         this.input.hasCombatTarget = () => this.combatTarget !== null;
         this.loadLevel(this.depth);
@@ -242,10 +247,13 @@ export class Game {
         this.suspended = suspended;
         this.world.visible = this.hud.visible = this.monsterStatusText.visible = !suspended;
         this.syncArtifactAimUI();
+        if(this.rangedAim)this.syncRangedAimUI();
     }
 
     public dispose(): void {
         if (this.disposed) return;
+        this.cancelRangedAim();
+        this.rangedCombat.clear();
         this.cancelArtifactAim();
         this.disposed = true;
         this.app.ticker.remove(this.onTick);
@@ -310,6 +318,9 @@ export class Game {
         this.monsters.splice(0);
         this.monsterSpawner.uniqueRegistry.reset();
         this.cancelArtifactAim();
+        this.cancelRangedAim();
+        this.rangedCombat.clear();
+        this.rangedOverlay.clear();
         this.combatTarget = null;
         this.updateMonsterVisibility();
     }
@@ -463,7 +474,7 @@ export class Game {
         this.playerActionClock.update(deltaMs);
         this.input.update(
             deltaMs,
-            !this.shopSystem.isOpen && !this.hud.isInventoryOpen &&
+            !this.shopSystem.isOpen && !this.hud.isInventoryOpen && !this.rangedAim &&
                 this.playerActionClock.isReady,
             key => this.handleMovementKey(key),
             () => this.followAutomaticMovement()
@@ -511,6 +522,7 @@ export class Game {
         while (this.originalMonsterUpdateTimer >= ORIGINAL_ENERGY_STEP_MS && !this.isGameOver) {
             this.originalMonsterUpdateTimer -= ORIGINAL_ENERGY_STEP_MS;
             this.updateMonsters();
+            if(!this.isGameOver)this.stepRangedCombat();
             if (this.originalPressure && !this.isGameOver && !this.isArena) {
                 const added = this.originalPressure.worldStep();
                 if (added.length) {
@@ -519,6 +531,8 @@ export class Game {
                 }
             }
         }
+        this.drawRangedProjectiles();
+        if(this.rangedAim)this.syncRangedAimUI();
         this.monsterRenderers.updateTweens(deltaMs);
         this.observeArenaStatus();
     }
@@ -543,6 +557,9 @@ export class Game {
         this.combatTarget = null;
         this.activePlayerStep = null;
         this.cancelArtifactAim();
+        this.cancelRangedAim();
+        this.rangedCombat.clear();
+        this.rangedOverlay.clear();
         this.originalPressure = null;
         for (const marker of this.trapMarkers.values()) marker.destroy();
         this.trapMarkers.clear();
@@ -613,6 +630,8 @@ export class Game {
         this.playerRenderer.zIndex = this.player.y;
         this.world.addChild(this.dungeonRenderer);
         this.world.addChild(this.playerRenderer);
+        this.rangedOverlay.zIndex=99999;
+        this.world.addChild(this.rangedOverlay);
         if(this.artifactOverlay){
             this.artifactOverlay.zIndex=100000;
             this.world.addChild(this.artifactOverlay);
@@ -765,6 +784,7 @@ export class Game {
     }
 
     private handleWorldClick(x: number, y: number): boolean {
+        if(this.rangedAim){this.fireRangedAt(x,y);return true;}
         if(this.pendingArtifactTarget){
             const item=this.pendingArtifactTarget;
             if(!this.validArtifactTargets().some(m=>m.x===x&&m.y===y)){
@@ -832,8 +852,13 @@ export class Game {
         if (arrivedOrBlocked) this.input.mouseDestination = null;
     }
 
-    private handleKeyDown(event: Pick<KeyboardEvent, "key" | "repeat">): void {
+    private handleKeyDown(event: Pick<KeyboardEvent, "key" | "repeat"> & {code?:string}): void {
         if (this.arenaBetweenRounds) return;
+        if(this.rangedAim){
+            if(event.key==="Escape"||event.key.toLowerCase()==="f")this.cancelRangedAim();
+            else {const direction=movementVectorForKey(movementKey(event));if(direction)this.fireRangedAt(this.player.x+direction[0],this.player.y+direction[1]);}
+            return;
+        }
         if(this.pendingArtifactTarget){
             if(event.key==="Escape"){this.cancelArtifactAim();this.input.clear();this.hud.showItemNotice("Activation cancelled.");}
             return;
@@ -930,6 +955,7 @@ export class Game {
             }
             return;
         }
+        if(event.key.toLowerCase()==="f"&&!event.repeat){this.beginRangedAim();return;}
         if (event.key === "q") {
             this.debugChangeDepth(-1);
             return;
@@ -944,6 +970,62 @@ export class Game {
                 this.updateStairPrompt();
             }
             return;
+        }
+    }
+
+    private beginRangedAim():void {
+        this.syncEncumbrance();
+        const reason=this.rangedCombat.rejection(this.player,this.playerActionClock);
+        if(reason||this.activePlayerStep){this.hud.showItemNotice(reason??"Wait until your next action.");return;}
+        this.input.clear();this.combatTarget=null;this.rangedAim=true;this.syncRangedAimUI();
+    }
+    private syncRangedAimUI():void {
+        if(!this.rangedAim)return;
+        const visible=!this.suspended&&!this.disposed;
+        this.artifactAimText.visible=visible;
+        if(this.app.canvas.style)this.app.canvas.style.cursor=visible?"crosshair":"";
+        this.artifactAimText.style.wordWrapWidth=Math.max(1,this.app.screen.width-32);
+        this.artifactAimText.position.set(this.app.screen.width/2,this.app.screen.height-24);
+        this.artifactAimText.text=`FIRE: ${this.itemIdentification.displayName(this.player.equippedLauncher!)} · ${this.player.equippedAmmunition?.quantity??0} ammo\nClick a direction or use movement keys · Esc cancels`;
+    }
+    private cancelRangedAim():void {
+        if(!this.rangedAim)return;
+        this.rangedAim=false;
+        this.artifactAimText.visible=false;
+        if(this.app.canvas.style?.cursor==="crosshair")this.app.canvas.style.cursor="";
+        this.input?.clear();
+    }
+    private fireRangedAt(x:number,y:number):void {
+        if(!this.level.getTile(x,y)||x===this.player.x&&y===this.player.y)return;
+        this.cancelRangedAim();
+        this.syncEncumbrance();
+        if(!this.rangedCombat.fire(this.player,this.playerActionClock,{x,y})){this.hud.showItemNotice(this.rangedCombat.rejection(this.player,this.playerActionClock)??"Cannot fire.");return;}
+        this.updateHud();this.drawRangedProjectiles();
+    }
+    private observeRanged(event:ShotEvent):void {
+        this.arenaTelemetry?.record(event);
+        console.log(`[UTUMNO][BALANCE][RANGED][${event.kind.slice(7).toUpperCase()}] ${JSON.stringify(event)}`);
+    }
+    private stepRangedCombat():void {
+        if(!this.rangedCombat.active.length)return;
+        this.rangedCombat.worldStep(this.level,this.player,this.monsters,(pos,ammo)=>{
+            this.groundItemSystem.dropLoot(pos.x,pos.y,{gold:0,items:[ammo]});
+        },(monster,hpLost)=>{
+            if(hpLost>0)this.monsterRenderers.showHit(monster,this.player.x,this.player.y);
+            if(monster.isDead){
+                this.playerCombatSystem.awardKill(this.player,monster,this.depth);
+                const index=this.monsters.indexOf(monster);if(index>=0)this.monsters.splice(index,1);
+                this.monsterRenderers.remove(monster);
+            }
+        });
+        this.updateHud();this.updateMonsterVisibility();
+    }
+    private drawRangedProjectiles():void {
+        this.rangedOverlay.clear();
+        for(const shot of this.rangedCombat.active){
+            const p=projectileTile(shot);
+            if(this.player.isBlind||this.level.getTile(p.x,p.y)?.visibility!==VisibilityState.Visible)continue;
+            this.rangedOverlay.circle((shot.x+0.5)*TILE_SIZE,(shot.y+0.5)*TILE_SIZE-shot.z*5,3).fill(0xffdc91);
         }
     }
 
@@ -1574,6 +1656,9 @@ export class Game {
             console.log(`[UTUMNO][ARENA][DEATH] God mode ${this.arenaGodMode?"ON":"OFF"} | HP ${this.player.health}`);
         }
         this.isGameOver = true;
+        this.cancelRangedAim();
+        this.rangedCombat.clear();
+        this.rangedOverlay.clear();
         this.cancelArtifactAim();
         this.combatTarget = null;
         this.input.clear();

@@ -4,7 +4,7 @@ export interface OriginalRangedKind {
     readonly weight: number; readonly family: MissileFamily; readonly multiplier?: number;
     readonly dice?: readonly [number,number];
 }
-/** Original dat/k_info.txt N/I/W/P. Allocation remains gated until firing is playable. */
+/** Original dat/k_info.txt N/I/W/P. Original base kinds; natural allocation enabled in 51c. */
 export const ORIGINAL_RANGED_KINDS: readonly OriginalRangedKind[] = [
     {id:73,name:"Shortbow",depth:3,value:50,weight:30,family:"arrow",multiplier:2},
     {id:74,name:"Longbow",depth:10,value:120,weight:40,family:"arrow",multiplier:3},

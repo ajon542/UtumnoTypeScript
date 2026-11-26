@@ -64,9 +64,11 @@ console.log('PASS racial escort filtering, groups, blocked cells and uniqueness'
   const armor=createOriginalArmorKind(a,7,rng(seed),'great');assert(armor.defense>a.armor);
  }
  let supported=0,unsupported=0;
- for(let seed=1;seed<=100;seed++){
-  const item=loot.generateOriginalAllocatedItem(7,rng(seed),'good');
-  if(item){supported++;assert([ItemType.Weapon,ItemType.Armor].includes(item.type));assert(item.originalArtifactId===1||ORIGINAL_GOOD_KIND_IDS.has(item.originalKindId));}else unsupported++;
+ // Depth 7 good-kind outcomes are now all implemented; sample deeper
+ // allocations to exercise both supported and genuinely deferred kinds.
+ for(let seed=1;seed<=200;seed++){
+  const item=loot.generateOriginalAllocatedItem(75,rng(Math.imul(seed,2654435761)>>>0),'good');
+  if(item){supported++;assert([ItemType.Weapon,ItemType.Armor,ItemType.Launcher,ItemType.Ammunition].includes(item.type));assert(item.originalArtifactId===1||ORIGINAL_GOOD_KIND_IDS.has(item.originalKindId));}else unsupported++;
  }
  assert(supported>0&&unsupported>0); // unsupported categories are not rerolled
  let items=0;for(let seed=1;seed<=30;seed++)withRandom(rng(seed),()=>{const drops=loot.generateLoot(5,MonsterType.Bullroarer);assert.equal(drops.gold,0);items+=drops.items.length;for(const item of drops.items){assert(item.originalArtifactId===1||ORIGINAL_GOOD_KIND_IDS.has(item.originalKindId));assert(item.type!==ItemType.Consumable);}});assert(items>0);

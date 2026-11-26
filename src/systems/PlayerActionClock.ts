@@ -45,6 +45,10 @@ export class PlayerActionClock {
 
     public tryMove(): boolean { return this.trySpend(ORIGINAL_ENERGY_PER_ACTION); }
     public tryStairs(): boolean { return this.trySpend(ORIGINAL_ENERGY_PER_ACTION); }
+    public tryShoot(shotsPerRound:number):boolean {
+        if(!Number.isSafeInteger(shotsPerRound)||shotsPerRound<1||shotsPerRound>100)return false;
+        return this.trySpend(Math.floor(ORIGINAL_ENERGY_PER_ACTION/shotsPerRound));
+    }
 
     public tryAttack(weapon: Item | undefined, strIndex: number, dexIndex: number): boolean {
         return this.trySpend(Math.floor(ORIGINAL_ENERGY_PER_ACTION /

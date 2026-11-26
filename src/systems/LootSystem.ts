@@ -1,3 +1,4 @@
+import { originalRangedKind, createMysteryOriginalRanged, originalMissilePile } from "../data/OriginalRangedKinds";
 import { createOriginalLight } from "../data/OriginalLight";
 import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
 import { ORIGINAL_MONSTER_BY_ID } from "../data/OriginalMonsterCatalog";
@@ -32,10 +33,12 @@ export class LootSystem {
         if(!kind)return null;
         const weapon=ORIGINAL_WEAPON_KINDS.find(k=>k.sourceId===kind.id);
         const armor=ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===kind.id);
-        if(weapon||armor){
+        const ranged=originalRangedKind(kind.id);
+        if(weapon||armor||ranged){
             const power=rollEquipmentPower(depth,quality,rng);
             const artifact=this.artifacts.roll(kind.id,dungeonDepth,power,quality==="great",rng);
             if(artifact)return artifact;
+            if(ranged){const item=createMysteryOriginalRanged(kind.id,depth,rng,quality,power);if(ranged.dice)item.quantity=originalMissilePile(rng);return item;}
             return weapon?createMysteryOriginalWeapon(weapon,depth,rng,quality,power):createMysteryOriginalArmor(armor!,depth,rng,quality,power);
         }
         const jewellery=ORIGINAL_JEWELLERY_KINDS.find(k=>k.id===kind.id);

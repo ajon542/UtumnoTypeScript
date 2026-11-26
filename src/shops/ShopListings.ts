@@ -1,3 +1,4 @@
+import { ORIGINAL_RANGED_KINDS } from "../data/OriginalRangedData";
 import { WeaponEvaluationContext } from "../systems/EquipmentEvaluation";
 import { expectedWeaponDamage, warriorStrengthDamageBonus } from "../systems/OriginalCombatRules";
 import { Item, ItemType } from "../items/Item";
@@ -9,7 +10,7 @@ export function sameShopListingItem(a: Item, b: Item, originalPricing=false): bo
     return listingKey(a,originalPricing) === listingKey(b,originalPricing);
 }
 
-const sourceEquipmentNames = new Map([...ORIGINAL_WEAPON_KINDS,...ORIGINAL_ARMOR_KINDS].map(k=>[k.sourceId,k.name]));
+const sourceEquipmentNames = new Map<number,string>([...ORIGINAL_WEAPON_KINDS.map(k=>[k.sourceId,k.name] as const),...ORIGINAL_ARMOR_KINDS.map(k=>[k.sourceId,k.name] as const),...ORIGINAL_RANGED_KINDS.map(k=>[k.id,k.name] as const)]);
 function listingKey(item: Item, originalPricing: boolean): string {
     const damage = item.damage;
     const sourceName = item.originalKindId===undefined ? undefined : sourceEquipmentNames.get(item.originalKindId);

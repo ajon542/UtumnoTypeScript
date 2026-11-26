@@ -1,4 +1,4 @@
-import { ORIGINAL_RANGED_KINDS, createOriginalRangedItem } from "../data/OriginalRangedKinds";
+import { ORIGINAL_RANGED_KINDS, createOriginalRangedItem, createMysteryOriginalRanged } from "../data/OriginalRangedKinds";
 import { BACKPACK_CAPACITY, MAX_BACKPACK_STACK, validPackStack } from "../items/BackpackRules";
 import { createOriginalLight, ORIGINAL_LIGHT_KINDS } from "../data/OriginalLight";
 import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
@@ -23,9 +23,9 @@ import { ORIGINAL_EGO_KINDS, originalEgoTickets, isOriginalEgoSupported } from "
 const egoExamples=ORIGINAL_EGO_KINDS.flatMap(ego=>{
     if(!isOriginalEgoSupported(ego))return [];
     const power=ego.cost===0?-2:2;
-    const kindId=[43,103,130,125,91,98,95,123].find(id=>originalEgoTickets(id,power).includes(ego.id));
+    const kindId=[43,103,130,125,91,98,95,123,73,78].find(id=>originalEgoTickets(id,power).includes(ego.id));
     if(kindId===undefined)return [];
-    const create=()=>createOriginalEgoExample(kindId,ego.id);
+    const create=()=>{if(kindId>=73&&kindId<=83){const item=createMysteryOriginalRanged(kindId,20,()=>.5,"normal",power,ego);item.equipmentKnown=true;return item;}return createOriginalEgoExample(kindId,ego.id);};
     return [{id:`ego:${kindId}:${ego.id}`,label:`Ego — ${create().equipmentLabel}`,create}];
 });
 /** Stable developer catalogue, no random enchantments. Actual Item factories. */
@@ -93,7 +93,7 @@ function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowled
            raw.originalBaseToHit!==expected.originalBaseToHit||raw.originalBaseToDamage!==expected.originalBaseToDamage||
            raw.originalMagicBaseValue!==expected.originalMagicBaseValue||raw.baseValue!==expected.baseValue||raw.cursed!==expected.cursed||
            raw.damage?.count!==expected.damage?.count||raw.damage?.sides!==expected.damage?.sides||
-           (raw.additionalDamage??0)!==expected.additionalDamage||JSON.stringify(normalized)!==JSON.stringify(expected.equipmentProperties)||
+           (expected.type===ItemType.Launcher?((raw.additionalDamage??0)<0||(raw.additionalDamage??0)>expected.additionalDamage):(raw.additionalDamage??0)!==expected.additionalDamage)||JSON.stringify(normalized)!==JSON.stringify(expected.equipmentProperties)||
            (raw.toHit??0)<0||(raw.toHit??0)>expected.toHit||(raw.defense??0)<expected.originalBaseDefense||(raw.defense??0)>expected.defense||
            (raw.damage?.bonus??0)<0||(raw.damage?.bonus??0)>(expected.damage?.bonus??0))throw new Error("Invalid artifact properties.");
     }

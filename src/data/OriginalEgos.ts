@@ -95,6 +95,8 @@ export const ORIGINAL_EGO_BY_ID = new Map(ORIGINAL_EGO_KINDS.map(k=>[k.id,k]));
 // Full source roll tables (object.cpp a_m_aux_1/2); retain unsupported tickets.
 const repeat=(id:number,n:number)=>Array<number>(n).fill(id);
 const melee=[64,65,72,73,74,75,...repeat(80,2),...repeat(87,2),...repeat(81,2),...repeat(82,2),...repeat(84,3),...repeat(85,3),...repeat(86,3),...repeat(83,3),68,66,69];
+const launchers=[108,109,...repeat(105,4),...repeat(104,4)];
+const missiles=[124,124,124,122,123,112,112,113,113,119,121];
 const body=[...repeat(4,4),...repeat(5,4),...repeat(6,4),...repeat(7,4),8,8,9];
 const shield=[16,17,17,17,18,18,19,19,19,20];
 const gloves=[48,48,48,48,49,49,49,50,50,51];
@@ -124,6 +126,8 @@ function tableFor(kindId:number, power:number):readonly number[] {
     const good=power>1, bad=power< -1;
     if(!good&&!bad)return [];
     if(kindId>=30&&kindId<=72)return good?melee:[];
+    if(kindId>=73&&kindId<=77)return good?launchers:[];
+    if(kindId>=78&&kindId<=83)return good?missiles:[125];
     if(kindId>=91&&kindId<=93)return good?boots:[61,62,63];
     if(kindId===90||(kindId>=94&&kindId<=97))return good?helm:badHead;
     if(kindId>=98&&kindId<=100)return good?crown:badHead;
@@ -138,6 +142,8 @@ export function rollOriginalEgo(kindId:number,depth:number,power:number,rng:()=>
     let id:number|undefined;
     if(kindId>=30&&kindId<=72&&power< -1) {
         if(Math.floor(rng()*128)<Math.max(0,Math.min(127,depth)))id=102;
+    } else if(kindId>=78&&kindId<=83&&power< -1){
+        if(Math.floor(rng()*128)<Math.max(0,Math.min(127,depth)))id=125;
     } else {
         const table=tableFor(kindId,power);
         if(!table.length)return undefined;

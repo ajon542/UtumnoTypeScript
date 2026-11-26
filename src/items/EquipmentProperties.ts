@@ -17,8 +17,8 @@ export type WeaponDamageFlag = keyof typeof WEAPON_DAMAGE_FLAGS;
 export function isWeaponDamageFlag(flag: EquipmentFlag): flag is WeaponDamageFlag {
     return Object.prototype.hasOwnProperty.call(WEAPON_DAMAGE_FLAGS, flag);
 }
-export const EQUIPMENT_FLAGS = [...Object.keys(EQUIPMENT_DEFENSE_FLAGS), "SUST_INT", "SUST_WIS", "SUST_CHR", ...Object.keys(WEAPON_DAMAGE_FLAGS)] as readonly EquipmentFlag[];
-export type EquipmentFlag = keyof typeof EQUIPMENT_DEFENSE_FLAGS | "SUST_INT" | "SUST_WIS" | "SUST_CHR" | WeaponDamageFlag;
+export const EQUIPMENT_FLAGS = [...Object.keys(EQUIPMENT_DEFENSE_FLAGS), "SUST_INT", "SUST_WIS", "SUST_CHR", "XTRA_MIGHT", "XTRA_SHOTS", ...Object.keys(WEAPON_DAMAGE_FLAGS)] as readonly EquipmentFlag[];
+export type EquipmentFlag = keyof typeof EQUIPMENT_DEFENSE_FLAGS | "SUST_INT" | "SUST_WIS" | "SUST_CHR" | "XTRA_MIGHT" | "XTRA_SHOTS" | WeaponDamageFlag;
 export function assertWeaponDamageProperties(p: EquipmentProperties | undefined, isWeapon: boolean): void {
     if (!isWeapon && p?.flags?.some(isWeaponDamageFlag)) throw new Error("Weapon brands and slays can only be applied to weapons.");
 }
@@ -43,7 +43,7 @@ export function normalizeEquipmentProperties(raw: unknown): EquipmentProperties 
     return Object.freeze({flags:Object.freeze(flags),statBonuses:Object.freeze(statBonuses)});
 }
 export function equipmentPropertyLabels(p?: EquipmentProperties): string[] {
-    const names: string[] = (p?.flags??[]).map(f=>isWeaponDamageFlag(f)?WEAPON_DAMAGE_FLAGS[f]:f.replace(/^RES_/,"Resist ").replace(/^IM_/,"Immune ").replace(/^SUST_/,"Sustain ").replace("FREE_ACT","Free Action").replace("SEE_INVIS","See Invisible").replace("FEATHER","Feather Fall"));
+    const names: string[] = (p?.flags??[]).map(f=>isWeaponDamageFlag(f)?WEAPON_DAMAGE_FLAGS[f]:f.replace("XTRA_MIGHT","Extra Might").replace("XTRA_SHOTS","Extra Shots").replace(/^RES_/,"Resist ").replace(/^IM_/,"Immune ").replace(/^SUST_/,"Sustain ").replace("FREE_ACT","Free Action").replace("SEE_INVIS","See Invisible").replace("FEATHER","Feather Fall"));
     for (const k of EQUIPMENT_STATS) { const v=p?.statBonuses?.[k]??0; if(v)names.push(`${k.toUpperCase()} ${v>0?"+":""}${v}`); }
     return names;
 }

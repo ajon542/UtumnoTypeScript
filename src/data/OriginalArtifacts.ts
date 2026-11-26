@@ -1,3 +1,4 @@
+import { originalRangedKind } from "./OriginalRangedData";
 import { originalArtifactActivation } from "./OriginalArtifactActivations";
 import { ORIGINAL_ARTIFACT_KINDS, type OriginalArtifactKind } from './OriginalArtifactCatalog';
 import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS } from './OriginalEquipment';
@@ -14,7 +15,7 @@ export function unsupportedArtifactCapabilities(a: OriginalArtifactKind): string
     const phial=a.id===1&&a.kindId===500;
     if(phial)return missing.filter(f=>f!=='INSTA_ART');
     if(a.id<16||a.flags.includes('INSTA_ART'))missing.push('special artifact');
-    if(!w&&!armor)missing.push('unsupported base kind');
+    if(!w&&!armor&&!originalRangedKind(a.kindId??undefined)?.multiplier)missing.push('unsupported base kind');
     if(armor&&a.damage!==0&&!['Hands','Cloak'].includes(armor.slot))missing.push('non-weapon damage bonus');
     if(w&&(!a.dice[0]||!a.dice[1]))missing.push('invalid weapon dice');
     return missing;
@@ -28,9 +29,11 @@ export function createOriginalArtifact(a:OriginalArtifactKind, known=false):Item
     const flags=a.flags.filter((f):f is EquipmentFlag=>EQUIPMENT_FLAGS.includes(f as EquipmentFlag));
     if(a.id===1)return new Item("Phial",ItemType.Armor,{originalArtifact:true,originalArtifactId:1,originalKindId:500,equipmentSlot:EquipmentSlot.Light,baseValue:a.cost,originalMagicBaseValue:10000,equipmentKnown:known});
     const common={originalArtifact:true,originalArtifactId:a.id,originalKindId:a.kindId!,baseValue:a.cost,
-        originalMagicBaseValue:w?.value??armor!.value,equipmentKnown:known,cursed:a.flags.includes('CURSED'),
+        originalMagicBaseValue:w?.value??armor?.value??originalRangedKind(a.kindId??undefined)!.value,equipmentKnown:known,cursed:a.flags.includes('CURSED'),
         equipmentProperties:{flags,statBonuses},toHit:a.hit,defense:a.ac+a.toAC,originalBaseDefense:a.ac,
         originalBaseToHit:0,originalBaseToDamage:0};
+    const ranged=originalRangedKind(a.kindId??undefined);
+    if(ranged?.multiplier)return new Item(ranged.name,ItemType.Launcher,{...common,equipmentSlot:EquipmentSlot.Launcher,additionalDamage:a.damage});
     return w?new Item(w.name,ItemType.Weapon,{...common,damage:{count:a.dice[0],sides:a.dice[1],bonus:a.damage},attackIntervalMs:Math.max(350,500+Math.floor(a.weight/30))}):
         new Item(armor!.name,ItemType.Armor,{...common,equipmentSlot:EquipmentSlot[armor!.slot as keyof typeof EquipmentSlot],additionalDamage:a.damage});
 }
