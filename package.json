@@ -23,6 +23,7 @@
     "validate:arena-reliability": "node scripts/validate-arena-reliability.cjs",
     "validate:arena-series": "node scripts/validate-arena-series.cjs",
     "validate:arena-simulation": "node scripts/validate-arena-simulation.cjs",
+    "validate:encumbrance": "node scripts/validate-encumbrance.cjs",
     "validate:inventory-weight": "node scripts/validate-inventory-weight.cjs",
     "validate:lighting": "node scripts/validate-lighting.cjs",
     "validate:room-lighting": "node scripts/validate-room-lighting-and-feedback.cjs",

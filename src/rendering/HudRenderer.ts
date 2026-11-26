@@ -612,6 +612,7 @@ export class HudRenderer extends Container {
             this.invText(unknownGear?"?":formatCharacterStat(stat.maximum), 311, y, 16, light, true);
         });
         this.invText("Red = drained attribute", 34, 389, 13, red);
+        const burden = summary.encumbrance;
         this.invText("COMBAT STATISTICS", 379, 95, 17, gold);
         const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
         const unknownWeapon=player.equippedWeapon?.equipmentKnown===false;
@@ -647,7 +648,7 @@ export class HudRenderer extends Container {
         this.invText(properties.length ? `Gear: ${propertyLine.length>85?propertyLine.slice(0,82)+"…":propertyLine}` : "Gear: no known magical properties",34,410,12,muted);
         this.invText(`Health: ${player.health} / ${player.maxHealth}     XP: ${player.experience} / ${player.experienceToNextLevel}     Gold: ${player.gold}`, 34, 441, 16, light);
         this.invText("* Base damage excludes criticals and brands/slays; hit chance uses AC 10.", 34, 470, 13, muted);
-        this.invText("Rates are nominal; actual attacks and movement depend on conditions and targets.", 34, 487, 13, muted);
+        this.invText(`Weight ${(burden.weight/10).toFixed(1)} lb · Slow at ${(burden.firstPenaltyWeight/10).toFixed(1)} lb · Speed ${burden.speed-110 >= 0 ? "+" : ""}${burden.speed-110} · Weight penalty ${burden.penalty}`, 34, 487, 13, burden.penalty ? red : muted);
     }
 
     public get isShopOpen(): boolean {

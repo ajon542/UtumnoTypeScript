@@ -45,7 +45,6 @@ import { GroundItemSystem } from "../systems/GroundItemSystem";
 import { PlayerCombatSystem } from "../systems/PlayerCombatSystem";
 import { PlayerActionClock } from "../systems/PlayerActionClock";
 import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
-import { WARRIOR_BASE_SPEED } from "../systems/OriginalWarriorMelee";
 import { originalMonsterDistance } from "../systems/OriginalMonsterAwareness";
 import { OriginalDungeonPressure } from "../systems/OriginalDungeonPressure";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
@@ -97,6 +96,7 @@ export class Game {
     private readonly groundItemSystem = new GroundItemSystem(new GroundItemRendererManager(this.world));
     private readonly playerCombatSystem = new PlayerCombatSystem(this.groundItemSystem);
     private readonly playerActionClock = new PlayerActionClock();
+    private lastEncumbranceLog = "";
     private originalPressure: OriginalDungeonPressure | null = null;
     private readonly trapMarkers = new Map<string, Graphics>();
     private activePlayerStep: PlayerMoveInProgress | null = null;
@@ -442,6 +442,7 @@ export class Game {
         }
         // Inventory and identification are menu decisions in the original
         // turn-based game. Don't let real-time monsters attack while a menu is open.
+        const burden = this.syncEncumbrance();
         if (this.hud.isInventoryOpen || this.shopSystem.isOpen) return;
         if(this.pendingArtifactTarget){
             this.syncArtifactAimUI();
@@ -457,7 +458,6 @@ export class Game {
             if(sensed.length) this.hud.showItemNotice(`You sense: ${sensed.map(i=>this.itemIdentification.displayName(i)).join(", ")}`);
         }
         this.playerCombatSystem.update(deltaMs);
-        this.playerActionClock.setSpeed(WARRIOR_BASE_SPEED + (this.player.isHasted ? 10 : 0) - (this.player.isSlowed ? 10 : 0));
         this.playerActionClock.update(deltaMs);
         this.input.update(
             deltaMs,
@@ -485,6 +485,7 @@ export class Game {
             this.player.isBlind ? `BLIND ${Math.ceil(this.player.blindnessRemainingMs / 1000)}s` : "",
             this.player.isConfused ? `CONFUSED ${Math.ceil(this.player.confusionRemainingMs / 1000)}s` : "",
             this.player.isAfraid ? `FEARED — Cannot attack (${Math.ceil(this.player.fearRemainingMs / 1000)}s)` : "",
+            burden.penalty > 0 ? `ENCUMBERED (-${burden.penalty} SPEED)` : "",
             this.player.isSlowed ? `SLOWED ${Math.ceil(this.player.slowRemainingMs / 1000)}s` : "",
             this.player.isHasted ? `FAST ${Math.ceil(this.player.hasteRemainingMs / 1000)}s` : "",
             this.player.acidOppositionRemainingMs > 0 ? `RESIST ACID ${Math.ceil(this.player.acidOppositionRemainingMs / 1000)}s` : "",
@@ -1576,6 +1577,7 @@ export class Game {
         this.returnPortalDepth = null;
         this.originalMonsterUpdateTimer = 0;
         this.playerActionClock.reset();
+        this.lastEncumbranceLog = "";
         if (this.isArena) this.playerCombatSystem.resetCooldown();
         this.monsterSpawner.uniqueRegistry.reset();
         this.groundItemSystem.artifacts.reset();
@@ -1583,6 +1585,17 @@ export class Game {
         this.hud.hideLootNotification();
         this.hud.hideGameOver();
         this.loadLevel(this.depth);
+    }
+
+    private syncEncumbrance() {
+        const state = this.player.encumbrance;
+        this.playerActionClock.setSpeed(state.speed);
+        const message = `Weight ${(state.weight/10).toFixed(1)} lb | Reference ${(state.reference/10).toFixed(1)} lb | STR index ${this.player.strengthIndex} | Penalty ${state.penalty} | Speed ${state.speed} | Move ${Math.round(this.playerActionClock.moveActionMs)}ms`;
+        if (message !== this.lastEncumbranceLog) {
+            this.lastEncumbranceLog = message;
+            console.log(`[UTUMNO][BALANCE][PLAYER][ENCUMBRANCE] ${message}`);
+        }
+        return state;
     }
 
     private updateHud(): void {

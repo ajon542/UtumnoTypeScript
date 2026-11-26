@@ -42,7 +42,8 @@ export class PlayerCombatSystem {
         const hit = this.combatSystem.attack(player, monster, this.observer ? detail => { breakdown=detail; } : undefined);
         const damage = healthBefore - monster.health;
         const weaponName = diagnosticWeaponName(player, !!this.observer);
-        this.observer?.({kind:hit?"player-hit":"player-miss", monster:monster.type, weapon:weaponName, weaponBaseName:player.equippedWeapon?.name??"Unarmed", weaponEgoId:player.equippedWeapon?.originalEgoId??null, weaponArtifactId:player.equippedWeapon?.originalArtifactId??null, hpLost:damage, before:healthBefore, after:monster.health, cooldownMs:this.attackCooldown, ...(breakdown?{damageBreakdown:breakdown}:{})});
+        const effectiveInterval = Math.max(this.attackCooldown, warriorAttackIntervalMs(player.equippedWeapon, player.encumbrance.speed, player.strengthIndex, player.dexterityIndex));
+        this.observer?.({kind:hit?"player-hit":"player-miss", monster:monster.type, weapon:weaponName, weaponBaseName:player.equippedWeapon?.name??"Unarmed", weaponEgoId:player.equippedWeapon?.originalEgoId??null, weaponArtifactId:player.equippedWeapon?.originalArtifactId??null, hpLost:damage, before:healthBefore, after:monster.health, cooldownMs:effectiveInterval, ...(breakdown?{damageBreakdown:breakdown}:{})});
         // Diagnostic only: do not alter or add any RNG calls to original melee.
         const accuracy = (() => {
             const armorToHit = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);
@@ -50,7 +51,7 @@ export class PlayerCombatSystem {
             const statToHit = (warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex) + (player.temporaryToHitBonus ?? 0));
             const quality = meleeAttackQuality(player.level, weaponToHit, armorToHit, statToHit);
             const ac = monster.originalArmorClass ?? 0;
-            return ` | Stat To-Hit +${statToHit} | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac, !player.isBlind && originalMonsterDetected(monster, player), statToHit) * 100).toFixed(1)}% | Blows ${warriorBlowsPerRound(player.equippedWeapon, player.strengthIndex, player.dexterityIndex)} | Attack Interval ${Math.round(this.attackCooldown)}ms`;
+            return ` | Stat To-Hit +${statToHit} | Quality ${quality} | Monster AC ${ac} | Expected Hit ${(playerHitChance(player.level, weaponToHit, armorToHit, ac, !player.isBlind && originalMonsterDetected(monster, player), statToHit) * 100).toFixed(1)}% | Blows ${warriorBlowsPerRound(player.equippedWeapon, player.strengthIndex, player.dexterityIndex)} | Attack Interval ${Math.round(effectiveInterval)}ms`;
         })();
         console.log(`[UTUMNO][BALANCE][MONSTER][${hit ? "HIT" : "MISS"}] Depth ${depth} | ${MonsterType[monster.type]} | Weapon ${weaponName} | Damage ${damage} | HP ${healthBefore} -> ${monster.health}/${monster.maxHealth}${accuracy}${breakdown ? formatDamageBreakdown(breakdown) : ""}`);
         if (!monster.isDead) return false;

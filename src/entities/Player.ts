@@ -14,6 +14,7 @@ import { DiceSystem } from "../systems/DiceSystem";
 import { originalXpThreshold, ORIGINAL_XP_FRACTION_SCALE, ORIGINAL_PLAYER_EXP_THRESHOLDS } from "../data/OriginalExperience";
 import { weaponScore, armorScore } from "../systems/EquipmentEvaluation";
 import { ORIGINAL_ENERGY_STEP_MS } from "../systems/OriginalEnergy";
+import { originalEncumbrance } from "../systems/OriginalEncumbrance";
 import { WARRIOR_BASE_STATS, WARRIOR_CLASS_BONUS, WARRIOR_STARTING_STR_INDEX, WARRIOR_STARTING_DEX_INDEX, modifiedStat, statIndex } from "../systems/WarriorStartingAttributes";
 import { warriorStrengthDamageBonus, warriorDexterityArmorBonus } from "../systems/OriginalCombatRules";
 
@@ -602,6 +603,10 @@ export class Player extends Entity {
     }
 
     /** All weights are integer tenths of a pound; worn gear is counted once. */
+    public get encumbrance() {
+        return originalEncumbrance(this.carriedWeight, this.strengthIndex, this.isHasted, this.isSlowed);
+    }
+
     public get carriedWeight(): number {
         return [...this.inventory, ...this.wornEquipment()].reduce((sum,item)=>sum+item.totalWeight,0);
     }

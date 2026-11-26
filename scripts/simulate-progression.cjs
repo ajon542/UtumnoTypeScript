@@ -51,7 +51,7 @@ function simulate(seed,options,detailed=false){
         if(!initial.weapon||!initial.armour||!initial.light)throw Error('Starter equipment not equipped');
         const policy=createProgressionPolicy({floorDecisions:options['floor-decisions'],shopping:!!options.shopping});
         let maxDepth=initial.depth,visits=0,last=initial,decisions=0;
-        const snapshot=o=>({frame:o.frames,depth:o.depth,seed:o.seed,level:o.level,xp:o.xp,hp:o.hp,maxHp:o.maxHp,gold:o.gold,carriedWeightTenthsLb:o.carriedWeightTenthsLb,backpackSlots:o.backpackSlots,defense:o.defense,weapon:o.weapon,armour:o.armour,light:o.light,inventory:o.inventory,equipment:o.equipment});
+        const snapshot=o=>({frame:o.frames,depth:o.depth,seed:o.seed,level:o.level,xp:o.xp,hp:o.hp,maxHp:o.maxHp,gold:o.gold,carriedWeightTenthsLb:o.carriedWeightTenthsLb,backpackSlots:o.backpackSlots,encumbrance:o.encumbrance,defense:o.defense,weapon:o.weapon,armour:o.armour,light:o.light,inventory:o.inventory,equipment:o.equipment});
         depths.push(snapshot(initial));
         const goldChange=(before,after)=>{const d=after-before;if(d>0)metrics.goldCollected+=d;else metrics.goldLost-=d;};
         const equipped=o=>JSON.stringify([o.weapon,o.armour,o.equipment]);

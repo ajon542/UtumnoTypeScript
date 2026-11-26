@@ -28,7 +28,8 @@ export function characterSummary(player: Player) {
     const averageDamage = damage
         ? expectedWeaponDamage(damage.count, damage.sides, damage.bonus, player.attackPower)
         : Math.max(0, player.attackPower + 1);
-    const speed = WARRIOR_BASE_SPEED + (player.isHasted ? 10 : 0) - (player.isSlowed ? 10 : 0);
+    const encumbrance = player.encumbrance;
+    const speed = encumbrance.speed;
     // The runtime gates melee on both the normal-speed attack cooldown and
     // the speed-adjusted shared action clock. Show the nominal limiting rate.
     const interval = Math.max(
@@ -69,5 +70,5 @@ export function characterSummary(player: Player) {
     if (player.cutSeverity > 0) effects.push({ label: `Bleeding ${player.cutSeverity}`, harmful: true });
     return { attributes, averageDamage, attacksPerSecond: 1000 / interval, armorClass: player.defensePower,
         meleeToHit, temporaryToHit, temporaryArmor, temporaryMaxHealth, maxHealth: player.maxHealth,
-        hitChance, movementRate, savingThrow: player.effectiveStatusDefenses.savingThrowPercent, effects, equipmentEffects:[...new Set(player.wornEquipment().filter(i=>i.equipmentKnown).flatMap(i=>equipmentPropertyLabels(i.equipmentProperties)))] };
+        hitChance, movementRate, encumbrance, savingThrow: player.effectiveStatusDefenses.savingThrowPercent, effects, equipmentEffects:[...new Set(player.wornEquipment().filter(i=>i.equipmentKnown).flatMap(i=>equipmentPropertyLabels(i.equipmentProperties)))] };
 }

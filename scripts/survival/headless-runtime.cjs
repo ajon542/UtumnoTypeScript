@@ -217,7 +217,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = fal
         }
         const light=p.equippedArmorSlots[modules.EquipmentSlot.Light];
         return {...o, inventory:o.inventory.map(i=>({...i,...(i.known&&i.slot===modules.EquipmentSlot.Light?{fuel:p.inventory[i.index].fuel??null}:{})})),
-            stairs, carriedWeightTenthsLb:p.carriedWeight, backpackSlots:p.inventory.length, defense:p.defensePower, light:light?{name:light.equipmentLabel,fuel:light.fuel??null}:null,
+            stairs, carriedWeightTenthsLb:p.carriedWeight, backpackSlots:p.inventory.length, encumbrance:p.encumbrance, defense:p.defensePower, light:light?{name:light.equipmentLabel,fuel:light.fuel??null}:null,
             townShops:o.depth===0?game.townGenerator.shops.map(s=>({name:s.name,x:s.doorX,y:s.doorY+1})):[]};
     }
     function refuelInventoryItem(index) {
