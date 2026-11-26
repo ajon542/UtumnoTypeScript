@@ -200,6 +200,23 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = fal
     }
     // Only explored stair art/facing, visible town storefronts and menu listings.
     // The policy cannot access Game, private item effects, or the full map.
+    function dropInventoryItem(index, quantity) {
+        const item=game.player.inventory[index];
+        if(!item||!Number.isSafeInteger(quantity)||quantity<1||quantity>item.quantity)throw Error('Invalid drop');
+        if(game.hud.isInventoryOpen||game.shopSystem.isOpen)throw Error('Unexpected open menu');
+        const before=game.player.carriedWeight, oldQuantity=item.quantity;
+        tap('i');
+        if(!game.hud.isInventoryOpen)return {success:false,weightRemoved:0};
+        for(let page=0;page<Math.floor(index/9);page++)tap(']');
+        tap('d');tap(String(index%9+1));
+        if(oldQuantity>1){
+            if(quantity===oldQuantity)tap('a');else for(let n=1;n<quantity;n++)tap('+');
+            tap('Enter');
+        }
+        if(game.hud.isInventoryOpen)tap('Escape');
+        const success=oldQuantity-(game.player.inventory.includes(item)?item.quantity:0)===quantity;
+        return {success,weightRemoved:before-game.player.carriedWeight};
+    }
     function progressionObservation() {
         const o = observe(true), p = game.player, level = game.level;
         const stairs = [];
@@ -217,7 +234,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = fal
         }
         const light=p.equippedArmorSlots[modules.EquipmentSlot.Light];
         return {...o, inventory:o.inventory.map(i=>({...i,...(i.known&&i.slot===modules.EquipmentSlot.Light?{fuel:p.inventory[i.index].fuel??null}:{})})),
-            stairs, carriedWeightTenthsLb:p.carriedWeight, backpackSlots:p.inventory.length, encumbrance:p.encumbrance, defense:p.defensePower, light:light?{name:light.equipmentLabel,fuel:light.fuel??null}:null,
+            stairs, recallPending:p.recallRemainingMs>0, carriedWeightTenthsLb:p.carriedWeight, backpackSlots:p.inventory.length, encumbrance:p.encumbrance, defense:p.defensePower, light:light?{name:light.equipmentLabel,fuel:light.fuel??null}:null,
             townShops:o.depth===0?game.townGenerator.shops.map(s=>({name:s.name,x:s.doorX,y:s.doorY+1})):[]};
     }
     function refuelInventoryItem(index) {
@@ -234,7 +251,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = fal
         const stock=mode==='buy'?shop.inventory:p.inventory.filter(i=>shop.accepts(i));
         return modules.shopListings(stock,shop.usesOriginalPricing).map(({item,quantity},index)=>{
             const known=mode==='buy'||game.itemIdentification.isKnown(item);
-            return {index,quantity,known,type:item.type,slot:item.equipmentSlot,
+            return {index,quantity,known,type:item.type,slot:item.equipmentSlot,weightTenthsLb:item.weight,
                 name:mode==='buy'?item.equipmentLabel:game.itemIdentification.displayName(item),
                 price:mode==='buy'?shop.buyPrice(item):shop.sellPrice(item,game.itemIdentification),
                 ...(known?{effect:item.effect??null,defense:item.defense,
@@ -280,6 +297,6 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = fal
         };
     }
     // Test-only access for parity checks; never pass game or snapshotLevel to a bot policy.
-    return { tap, tick, observe, observeFrame: () => frames, useInventoryItem, progressionObservation, refuelInventoryItem, shopOffers, trade, snapshotLevel, dispose, game, run, app, window };
+    return { tap, tick, observe, observeFrame: () => frames, useInventoryItem, progressionObservation, dropInventoryItem, refuelInventoryItem, shopOffers, trade, snapshotLevel, dispose, game, run, app, window };
 }
 module.exports = { createRuntime, FRAME_MS, modules };

@@ -46,5 +46,5 @@ function createTacticalMovement(){
         return base;
     };
 }
-function createTacticalPolicy(){return createResourcePolicy({movement:createTacticalMovement(),tactical:true});}
+function createTacticalPolicy(options={}){return createResourcePolicy({movement:createTacticalMovement(),tactical:true,...options});}
 module.exports={createTacticalPolicy,createTacticalMovement};

@@ -32,7 +32,7 @@ try{
     r.tap('Escape');assert(!r.progressionObservation().shopOpen);
     console.log('PASS actual town movement, shop menu, buy and resale quotes, gold deltas and hidden mystery masking');
 }finally{r.dispose();}
-const options=parse(['--runs','1','--max-frames','12000','--max-depth','3','--floor-decisions','60','--seed','42']);
+const options=parse(['--strategy','legacy','--runs','1','--max-frames','12000','--max-depth','3','--floor-decisions','60','--seed','42']);
 const first=simulate(42,options),second=simulate(42,options);
 assert.deepEqual(first,second);assert(first.maxDepth>=2);assert(first.metrics.purchases>0);assert(first.metrics.goldCollected>0);assert(first.metrics.consumablesUsed>0);assert(first.metrics.equipmentChanges>0);assert(first.depths.some(d=>d.depth===0));assert(first.depths.some(d=>d.depth===1));
 assert.equal(first.initial.gold+first.metrics.goldCollected+first.metrics.goldFromSales-first.metrics.goldSpent-first.metrics.goldLost,first.final.gold);

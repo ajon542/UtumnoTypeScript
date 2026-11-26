@@ -27,7 +27,8 @@ function createBasicPolicy() {
         if (o.paralyzed || o.dead) return { kind:'wait', reason:'cannot act' };
         const monsters = new Set(o.monsters.map(m=>key(m.x,m.y)));
         const chests = new Set(o.chests.map(c=>key(c.x,c.y)));
-        const loot = new Set(o.loot.map(i=>key(i.x,i.y)));
+        const avoid = new Set(o.avoidLoot ?? []);
+        const loot = new Set(o.loot.map(i=>key(i.x,i.y)).filter(id=>!avoid.has(id)));
         function traversable(x,y) {
             if (tile(o,x,y) !== '.') return false;
             // Single-tile dungeon stairs do not block adjacent floor.
@@ -61,14 +62,14 @@ function createBasicPolicy() {
             const node=queue[head], id=key(node.x,node.y);
             if (node.first) {
                 const score = (loot.has(id)?90:chests.has(id)?85:monsters.has(id)?45:!visits.has(id)?25:0)
-                    - node.dist - 5*(visits.get(id)??0);
+                    - node.dist - 5*(visits.get(id)??0) - (avoid.has(id)?100:0) - (avoid.has(node.firstTile)?40:0);
                 if (!best||score>best.score) best={score,dir:node.first,reason:loot.has(id)?'loot':chests.has(id)?'chest':monsters.has(id)?'approach enemy':'explore'};
                 if (chests.has(id)||monsters.has(id)) continue;
             }
             for(const dir of DIRS) {
                 const x=node.x+dir[0],y=node.y+dir[1],id=key(x,y);
                 if(seen.has(id)||!traversable(x,y)) continue;
-                seen.add(id);queue.push({x,y,dist:node.dist+1,first:node.first??dir});
+                seen.add(id);queue.push({x,y,dist:node.dist+1,first:node.first??dir,firstTile:node.firstTile??id});
             }
         }
         return best?move(best.dir,best.reason):{kind:'wait',reason:'no known path'};
