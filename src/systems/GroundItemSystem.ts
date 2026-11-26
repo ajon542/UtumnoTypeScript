@@ -15,6 +15,8 @@ import { LootDrop } from "../items/LootDrop";
 export class GroundItemSystem {
     private readonly lootSystem = new LootSystem();
     private groundItems: GroundItem[] = [];
+    // Only manually discarded/overflow piles are protected, not unrelated loot.
+    private readonly discarded = new Set<GroundItem>();
     public get artifacts(){return this.lootSystem.artifacts;}
 
     constructor(private readonly renderers: GroundItemRendererManager) {}
@@ -33,6 +35,7 @@ export class GroundItemSystem {
     public clear(): void {
         for(const ground of this.groundItems)for(const item of ground.loot.items)this.artifacts.preserveAbandoned(item);
         this.groundItems = [];
+        this.discarded.clear();
         this.renderers.clear();
     }
 
@@ -88,8 +91,11 @@ export class GroundItemSystem {
     }
 
     public pickup(player: Player, depth: number): (LootDrop & {blocked?: boolean}) | null {
+        for (const pile of this.discarded) {
+            if (pile.x !== player.x || pile.y !== player.y) this.discarded.delete(pile);
+        }
         const bags = this.groundItems.filter(
-            item => item.x === player.x && item.y === player.y
+            item => item.x === player.x && item.y === player.y && !this.discarded.has(item)
         );
 
         if (bags.length === 0) return null;
@@ -131,25 +137,20 @@ export class GroundItemSystem {
         this.renderers.add(pile);
     }
 
-    public dropItem(player: Player, item: Item): boolean {
-        if (!player.inventory.includes(item)) return false;
+    public dropDiscarded(x: number, y: number, item: Item): void {
+        const pile = new GroundItem(x, y, {gold: 0, items: [item]});
+        this.discarded.add(pile);
+        this.groundItems.push(pile);
+        this.renderers.add(pile);
+    }
 
-        if (player.isEquipped(item)) {
-            return false;
-        }
-
-        const droppedItem = item.quantity > 1 ? cloneStockItem(item) : item;
-
-        if (!player.removeItem(item)) return false;
-
-        const groundItem = new GroundItem(player.x, player.y, {
-            gold: 0,
-            items: [droppedItem]
-        });
-
-        this.groundItems.push(groundItem);
-        this.renderers.add(groundItem);
-
+    public dropItem(player: Player, item: Item, quantity = 1): boolean {
+        if (!player.inventory.includes(item) || player.isEquipped(item) ||
+            !Number.isSafeInteger(quantity) || quantity < 1 || quantity > item.quantity) return false;
+        const droppedItem = quantity === item.quantity ? item : cloneStockItem(item);
+        if (!player.removeItem(item, quantity)) return false;
+        droppedItem.quantity = quantity;
+        this.dropDiscarded(player.x, player.y, droppedItem);
         return true;
     }
 }

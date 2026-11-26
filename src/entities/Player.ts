@@ -627,15 +627,15 @@ export class Player extends Entity {
         return item;
     }
 
-    public removeItem(item: Item): boolean {
+    public removeItem(item: Item, quantity = 1): boolean {
         const index = this.inventory.indexOf(item);
-        if (index < 0) return false;
-        if (item.quantity > 1) item.quantity--;
+        if (index < 0 || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > item.quantity) return false;
+        if (item.quantity > quantity) item.quantity -= quantity;
         else this.inventory.splice(index,1);
         return true;
     }
 
-    public equipItem(item: Item): boolean {
+    public equipItem(item: Item, onOverflow?: (item: Item) => void): boolean {
         const index = this.inventory.indexOf(item);
         if (index < 0 || item.type === ItemType.Consumable) return false;
         let armorSlot: ArmorSlot | undefined;
@@ -648,28 +648,33 @@ export class Player extends Entity {
         }
         const previous = armorSlot ? this.equippedArmorSlots[armorSlot] : this.equippedWeapon;
         if (previous?.cursed) return false;
-        // Preflight the post-removal pack without mutating it. k3 will add
-        // source-style overflow drops; for now a failed swap is atomic.
+        // Preflight the post-removal pack. Runtime callers can place displaced
+        // equipment on the floor; callers without a floor sink remain atomic.
         const remaining=this.inventory.flatMap(i=>i!==item?[i]:i.quantity>1?[Object.assign(cloneStockItem(i),{quantity:i.quantity-1})]:[]);
-        if (previous && !canCarry(remaining,previous)) return false;
+        const overflow = previous && !canCarry(remaining,previous);
+        if (overflow && !onOverflow) return false;
         const equipped=item.quantity>1?cloneStockItem(item):item;
         this.removeItem(item);
-        if (previous) this.addItem(previous);
+        if (previous && !overflow) this.addItem(previous);
         if (armorSlot) { equipped.equipmentSlot=armorSlot; this.equippedArmorSlots[armorSlot]=equipped; }
         else this.equippedWeapon=equipped;
         if (equipped.cursed) equipped.equipmentSensed=true;
+        if (overflow && previous) onOverflow!(previous);
         return true;
     }
 
-    public unequipItem(item: Item): boolean {
-        if (item.cursed || !this.isEquipped(item) || !this.canAddItem(item)) return false;
+    public unequipItem(item: Item, onOverflow?: (item: Item) => void): boolean {
+        if (item.cursed || !this.isEquipped(item)) return false;
+        const overflow = !this.canAddItem(item);
+        if (overflow && !onOverflow) return false;
         if (this.equippedWeapon===item) this.equippedWeapon=undefined;
         else {
             const slot=EQUIPPABLE_ARMOR_SLOTS.find(slot=>this.equippedArmorSlots[slot]===item);
             if (!slot) return false;
             delete this.equippedArmorSlots[slot];
         }
-        this.addItem(item);
+        if (overflow) onOverflow!(item);
+        else this.addItem(item);
         return true;
     }
 

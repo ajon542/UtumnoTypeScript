@@ -143,6 +143,8 @@ export class HudRenderer extends Container {
     public shopPage = 0;
     private selectedShopIndex = 0;
     private droppingItem = false;
+    private dropSelection?: {item: Item; quantity: number; confirm: (quantity: number) => void};
+    public onRequestDrop?: (item: Item) => void;
 
     constructor() {
         super();
@@ -314,7 +316,7 @@ export class HudRenderer extends Container {
         this.refreshInventoryButton();
         this.inventoryPage = 0;
         this.selectedEquipment = null;
-        this.droppingItem = false;
+        this.cancelDropMode();
     }
 
     public changeInventoryPage(change: number, items: Item[], equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = this.lastArmorSlots): void {
@@ -377,7 +379,24 @@ export class HudRenderer extends Container {
             .roundRect(362, 82, 410, 335, 4).fill(0x181f23)
             .roundRect(18, 428, 754, 82, 4).fill(0x141d22);
         this.inventoryWindow.addChild(bg);
-        this.invText(this.identifyingTarget ? "IDENTIFY: CHOOSE AN ITEM" : "ADVENTURER", 35, 24, this.identifyingTarget ? 21 : 25, 0xffd58a);
+        if (this.dropSelection && items.includes(this.dropSelection.item)) {
+            const selection = this.dropSelection;
+            this.invText("DROP ITEMS", 35, 24, 25, 0xffd58a);
+            this.invText("GAME PAUSED", 35, 52, 12, 0xbcd4b0);
+            this.invText(this.displayItemName(selection.item).slice(0, 52), 395, 125, 22, 0xffe2ad, true);
+            this.invText(`Drop ${selection.quantity} of ${selection.item.quantity}`, 395, 185, 24, 0xffe2ad, true);
+            this.invText(`Weight removed: ${(selection.item.weight * selection.quantity / 10).toFixed(1)} lbs`, 395, 225, 18, 0xcbb69b, true);
+            this.invButton("−", 220, 280, 70, 44, () => this.handleDropQuantityKey("-"), selection.quantity > 1);
+            this.invButton("+", 305, 280, 70, 44, () => this.handleDropQuantityKey("+"), selection.quantity < selection.item.quantity);
+            this.invButton("ALL", 390, 280, 95, 44, () => this.handleDropQuantityKey("a"));
+            this.invButton("ONE", 500, 280, 85, 44, () => this.handleDropQuantityKey("1"));
+            this.invText("Use + / −, A for all, Enter to drop, Esc to cancel", 395, 373, 15, 0xcbb69b, true);
+            this.invButton("DROP", 435, 448, 150, 44, () => this.handleDropQuantityKey("Enter"), true, true);
+            this.invButton("CANCEL", 600, 448, 150, 44, () => this.handleDropQuantityKey("Escape"));
+            return;
+        }
+        this.dropSelection = undefined;
+        this.invText(this.identifyingTarget ? "IDENTIFY: CHOOSE AN ITEM" : this.droppingItem ? "DROP: CHOOSE AN ITEM" : "ADVENTURER", 35, 24, (this.identifyingTarget || this.droppingItem) ? 21 : 25, 0xffd58a);
         this.invText("GAME PAUSED", 35, 52, 12, 0xbcd4b0);
         this.invButton("×", 725, 25, 38, 34, () => {
             if (this.identifyingTarget) this.onInventoryAction?.("Escape");
@@ -568,7 +587,7 @@ export class HudRenderer extends Container {
             } else {
                 const eligibleTarget = !this.identifyingTarget || Boolean(this.itemKnowledge && !this.itemKnowledge.isKnown(item));
                 this.invButton(this.identifyingTarget ? "IDENTIFY" : item.type === ItemType.Consumable ? (item.originalKindId===OIL_KIND_ID?"REFUEL":"USE") : "EQUIP", 515, 448, 110, 44,
-                    () => this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)),
+                    () => { this.cancelDropMode(); this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)); },
                     this.identifyingTarget ? eligibleTarget : item.type !== ItemType.Consumable || item.effect !== undefined, true);
                 if (!this.identifyingTarget && lightKind(item)?.id === 346 && lightKind(armorSlots[EquipmentSlot.Light])?.id === 346) {
                     this.invButton("REFUEL", 515, 492, 110, 18, () => this.onRefuelItem?.(item));
@@ -577,8 +596,7 @@ export class HudRenderer extends Container {
                     this.invButton("CANCEL", 641, 448, 112, 44, () => this.onInventoryAction?.("Escape"));
                 } else {
                     this.invButton("DROP", 641, 448, 112, 44, () => {
-                        this.onInventoryAction?.("d");
-                        this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1));
+                        this.onRequestDrop?.(item);
                     });
                 }
             }
@@ -910,6 +928,34 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
 
     public cancelDropMode(): void {
         this.droppingItem = false;
+        this.dropSelection = undefined;
+    }
+
+    public chooseDropQuantity(item: Item, confirm: (quantity: number) => void): void {
+        if (!this.isInventoryOpen || this.isCharacterTabActive || this.identifyingTarget || !this.lastInventoryItems.includes(item)) return;
+        this.cancelDropMode();
+        if (item.quantity === 1) { confirm(1); return; }
+        this.dropSelection = {item, quantity: 1, confirm};
+        this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
+    }
+
+    /** Modal keyboard handling takes precedence over ordinary inventory actions. */
+    public handleDropQuantityKey(key: string): boolean {
+        const selection = this.dropSelection;
+        if (!this.isInventoryOpen || !selection) return false;
+        if (key === "Escape" || key.toLowerCase() === "i") this.cancelDropMode();
+        else if (key === "Enter") {
+            this.cancelDropMode();
+            selection.confirm(selection.quantity);
+        } else if (key === "+" || key === "=" || key === "ArrowRight" || key === "ArrowUp")
+            selection.quantity = Math.min(selection.item.quantity, selection.quantity + 1);
+        else if (key === "-" || key === "ArrowLeft" || key === "ArrowDown")
+            selection.quantity = Math.max(1, selection.quantity - 1);
+        else if (key.toLowerCase() === "a") selection.quantity = selection.item.quantity;
+        else if (key === "1") selection.quantity = 1;
+        else return true;
+        this.updateInventory(this.lastInventoryItems, this.lastInventoryWeapon, this.lastInventoryArmor, this.lastArmorSlots);
+        return true;
     }
 
     public showLootNotification(gold: number, items: Item[]): void {

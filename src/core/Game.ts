@@ -193,6 +193,7 @@ export class Game {
         this.hud.setItemIdentification(this.itemIdentification);
         this.shopSystem.setItemIdentification(this.itemIdentification);
         this.hud.onInventoryAction = (key: string) => this.runArenaRandom(() => this.handleKeyDown(new KeyboardEvent("keydown", { key })));
+        this.hud.onRequestDrop = item => this.runArenaRandom(() => this.requestInventoryDrop(item));
         this.hud.onArtifactActivate = item => this.runArenaRandom(() => this.beginArtifactActivation(item));
         this.hud.onRefuelItem = item => { if (!this.arenaBetweenRounds) this.runArenaRandom(() => this.refuelFromInventory(item)); };
         this.hud.onEquipmentUnequip = slot => {
@@ -200,7 +201,7 @@ export class Game {
             const item = slot === "weapon" ? this.player.equippedWeapon : this.player.getEquippedArmor(slot);
             if (!item) return;
             if (this.pendingIdentificationScroll) { this.identifySelectedItem(item); return; }
-            if (!this.player.unequipItem(item)) this.hud.showItemNotice(item.cursed?"The item is cursed and cannot be removed.":"Backpack full. Free a slot first.");
+            if (!this.player.unequipItem(item, displaced => this.dropOverflow(displaced))) this.hud.showItemNotice(item.cursed?"The item is cursed and cannot be removed.":"Backpack full. Free a slot first.");
             this.refreshLightVisibility();
             this.updateHud();
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
@@ -848,6 +849,7 @@ export class Game {
             this.updateHud();
             return;
         }
+        if (this.hud.handleDropQuantityKey?.(event.key)) return;
         if (event.key === "m") {
             this.toggleDebugMap();
             return;
@@ -898,10 +900,8 @@ export class Game {
                 }
 
                 if (this.hud.isDroppingItem) {
-                    const dropped = this.groundItemSystem.dropItem(this.player, item);
-                    if (dropped) {
-                        this.hud.cancelDropMode();
-                    }
+                    this.requestInventoryDrop(item);
+                    return;
                 } else if (item.type === ItemType.Consumable) {
                     if (!this.playerActionClock.isReady) return;
                     if (item.effect === ConsumableEffect.TownPortal) {
@@ -913,9 +913,9 @@ export class Game {
                     this.player.equippedWeapon === item ||
                     this.player.isEquipped(item)
                 ) {
-                    if (!this.player.unequipItem(item)) this.hud.showItemNotice(item.cursed?"The item is cursed and cannot be removed.":"Backpack full. Free a slot first.");
+                    if (!this.player.unequipItem(item, displaced => this.dropOverflow(displaced))) this.hud.showItemNotice(item.cursed?"The item is cursed and cannot be removed.":"Backpack full. Free a slot first.");
                 } else {
-                    if (!this.player.equipItem(item)) this.hud.showItemNotice(isRingSlot(item.equipmentSlot)?"Both ring slots are occupied. Unequip a ring first.":"Cannot replace equipment: cursed item or full backpack.");
+                    if (!this.player.equipItem(item, displaced => this.dropOverflow(displaced))) this.hud.showItemNotice(isRingSlot(item.equipmentSlot)?"Both ring slots are occupied. Unequip a ring first.":"Cannot replace equipment: cursed item or full backpack.");
                     else if(item.cursed) this.hud.showItemNotice("The item is cursed! It binds to you.");
                 }
                 this.refreshLightVisibility();
@@ -944,6 +944,26 @@ export class Game {
             }
             return;
         }
+    }
+
+    private requestInventoryDrop(item: Item): void {
+        if (this.arenaBetweenRounds || this.isGameOver || this.player.isParalyzed || !this.hud.isInventoryOpen || this.hud.isCharacterTabActive || this.pendingIdentificationScroll) return;
+        this.hud.chooseDropQuantity(item, quantity => {
+            const name = this.itemIdentification.displayName(item);
+            if (!this.groundItemSystem.dropItem(this.player, item, quantity)) return;
+            this.hud.showItemNotice(`Dropped ${quantity} × ${name}.`);
+            console.log(`[UTUMNO][BALANCE][INVENTORY][DROP] ${name} | Qty ${quantity} | Weight ${(this.player.carriedWeight/10).toFixed(1)} lb | Slots ${this.player.inventory.length}/23`);
+            this.refreshLightVisibility();
+            this.updateHud();
+            this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
+        });
+    }
+
+    private dropOverflow(item: Item): void {
+        this.groundItemSystem.dropDiscarded(this.player.x, this.player.y, item);
+        const name = this.itemIdentification.displayName(item);
+        this.hud.showItemNotice(`Backpack full. Dropped ${name}.`);
+        console.log(`[UTUMNO][BALANCE][INVENTORY][OVERFLOW] ${name} | Qty ${item.quantity} | Weight ${(this.player.carriedWeight/10).toFixed(1)} lb`);
     }
 
     private validArtifactTargets(): Monster[] {
@@ -1325,7 +1345,10 @@ export class Game {
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
             this.updateHud();
         }
-        if (loot?.blocked) this.hud.showItemNotice("Backpack full. Items remain on the floor.");
+        if (loot?.blocked) {
+            this.hud.showItemNotice("Backpack full. Items remain on the floor.");
+            console.log(`[UTUMNO][BALANCE][INVENTORY][PICKUP_BLOCKED] Depth ${this.depth} | Tile (${this.player.x},${this.player.y}) | Slots ${this.player.inventory.length}/23`);
+        }
         if (this.depth > 0 || this.player.isBlind) {
             this.visibilitySystem.update(this.player);
             if (this.debugSystem.isMapRevealed && !this.player.isBlind) this.debugSystem.revealMap(this.level);
