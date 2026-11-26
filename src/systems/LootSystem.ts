@@ -26,6 +26,8 @@ export class LootSystem {
      * Returns null for original categories not yet implemented in Utumno.
      */
     public generateOriginalAllocatedItem(depth:number, rng:()=>number=Math.random, quality:OriginalLootQuality="normal", dungeonDepth=depth):Item|null {
+        const special=this.artifacts.rollSpecial(dungeonDepth,quality,rng);
+        if(special)return special;
         const kind=selectOriginalObjectKind(depth+(quality==="normal"?0:10),rng, k=>quality==="normal" || ORIGINAL_GOOD_KIND_IDS.has(k.id));
         if(!kind)return null;
         const weapon=ORIGINAL_WEAPON_KINDS.find(k=>k.sourceId===kind.id);

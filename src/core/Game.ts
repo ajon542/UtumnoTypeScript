@@ -1,4 +1,5 @@
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
+import { illuminateOriginalArea } from "../systems/OriginalIllumination";
 import { activateOriginalArtifact } from "../systems/OriginalArtifactActivation";
 import { applyOriginalProjectionToMonster, traceOriginalProjection } from "../systems/OriginalProjection";
 import { Application, Container, Graphics, Text, type Ticker } from "pixi.js";
@@ -1002,6 +1003,22 @@ export class Game {
         this.arenaTelemetry?.record({kind:"artifact-activation",artifactId:item.originalArtifactId,outcome:result.outcome,timeout:item.activationTimeout,projection:result.projection,origin:{x:this.player.x,y:this.player.y},target:target??null,hpBefore,hpAfter:this.player.health});
         this.hud.showItemNotice(result.message);
         console.log(`[UTUMNO][ITEM][ACTIVATE] ${item.equipmentLabel} | ${result.outcome} | Recharge ${item.activationTimeout??0} turns`);
+        if(result.illuminationDamage!==undefined){
+            const raw=result.illuminationDamage;
+            const area=illuminateOriginalArea(this.level,this.player,this.monsters,raw);
+            this.arenaTelemetry?.record({kind:"artifact-illumination",artifactId:item.originalArtifactId,raw,tilesLit:area.tilesLit,roomTiles:area.roomTiles,awakened:area.awakened});
+            for(const hit of area.hits){
+                const victim=hit.monster,hpLost=hit.before-victim.health;
+                this.arenaTelemetry?.record({kind:"artifact-hit",artifactId:item.originalArtifactId,monster:victim.type,hpLost,before:hit.before,after:victim.health,element:"LITE_WEAK",raw,adjusted:hit.damage,distance:hit.distance});
+                console.log(`[UTUMNO][BALANCE][ARTIFACT][HIT] ${item.equipmentLabel} | ${MonsterType[victim.type]} | LITE_WEAK | Raw ${raw} | Damage ${hpLost} | HP ${hit.before} -> ${victim.health}`);
+                if(hpLost>0)this.monsterRenderers.showHit(victim,this.player.x,this.player.y);
+                if(victim.isDead){this.playerCombatSystem.awardKill(this.player,victim,this.depth);this.monsters.splice(this.monsters.indexOf(victim),1);this.monsterRenderers.remove(victim);}
+            }
+            this.showArtifactFlash(area.blast,"LITE");
+            this.refreshLightVisibility();
+            this.hud.showItemNotice(`The phial wells with clear light. ${area.hits.reduce((sum,hit)=>sum+hit.before-hit.monster.health,0)} damage to monsters.`);
+            console.log(`[UTUMNO][ITEM][ILLUMINATE] Raw ${raw} | Tiles lit ${area.tilesLit} | Room tiles ${area.roomTiles} | Awakened ${area.awakened}`);
+        }
         if(result.projection&&target){
             // Source PROJECT_THRU | PROJECT_STOP: continue along the chosen ray
             // until the first living monster, wall or original MAX_RANGE.

@@ -1,4 +1,4 @@
-import { lightKind, OIL_KIND_ID } from "../data/OriginalLight";
+import { isPermanentLight, lightKind, OIL_KIND_ID } from "../data/OriginalLight";
 import { EquipmentSlot } from "../items/EquipmentSlot";
 import type { Item } from "../items/Item";
 import type { Player } from "../entities/Player";
@@ -15,13 +15,14 @@ export function burnLightFuel(player: Player): string | undefined {
 }
 export function playerLightRadius(player: Player): number {
     const light = player.getEquippedArmor(EquipmentSlot.Light);
-    return light && (light.fuel ?? 0) > 0 ? lightKind(light)?.radius ?? 0 : 0;
+    return light && (isPermanentLight(light)||(light.fuel ?? 0) > 0) ? lightKind(light)?.radius ?? 0 : 0;
 }
 /** Only consume a compatible, carried fuel item when there is capacity. */
 export function refuelLight(player: Player, source: Item): {ok: boolean; message: string} {
     const light = player.getEquippedArmor(EquipmentSlot.Light);
     const kind = lightKind(light);
     if (!light || !kind) return {ok:false,message:"Equip a light source first."};
+    if(isPermanentLight(light))return {ok:false,message:"Your light never needs fuel."};
     if (!player.inventory.includes(source) || source === light) return {ok:false,message:"Choose a fuel item in your backpack."};
     const amount = kind.id === 347 && source.originalKindId === OIL_KIND_ID ? 7500 :
         kind.id === 346 && lightKind(source)?.id === 346 && !source.cursed ? (source.fuel ?? 0) + 5 : 0;

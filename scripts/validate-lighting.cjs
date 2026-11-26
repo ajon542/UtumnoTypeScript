@@ -18,7 +18,8 @@ const rng=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4
 const loot=new LootSystem(),seen=new Set();
 for(let n=0;n<4000;n++){
  const seed=(Math.imul(n,2654435761)+73)>>>0;
- const k=selectOriginalObjectKind(5,rng(seed));
+ const selection=rng(seed);if(Math.floor(selection()*1000)===0)continue;
+ const k=selectOriginalObjectKind(5,selection);
  if(![346,347,348].includes(k?.id))continue;
  const i=loot.generateOriginalAllocatedItem(5,rng(seed));assert.equal(i.originalKindId,k.id);seen.add(k.id);
 }

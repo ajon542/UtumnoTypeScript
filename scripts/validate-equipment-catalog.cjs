@@ -50,9 +50,10 @@ console.log('PASS inherent armour bonuses are disenchantable, base AC and negati
 // Use the original allocation selection independently of item creation.
 const random=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 const loot=new LootSystem(),seen=new Set();
-for(let i=0;i<2500;i++){
+for(let i=0;i<10000;i++){
     const seed=(Math.imul(i,2654435761)+73)>>>0;
-    const selected=selectOriginalObjectKind(75,random(seed));
+    const selection=random(seed);if(Math.floor(selection()*1000)===0)continue;
+    const selected=selectOriginalObjectKind(75,selection);
     const item=loot.generateOriginalAllocatedItem(75,random(seed));
     if(newIds.includes(selected?.id)){assert.equal(item?.originalKindId,selected.id);seen.add(selected.id);}
     if(selected?.id===400)assert.equal(item,null);

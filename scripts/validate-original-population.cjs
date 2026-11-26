@@ -66,10 +66,10 @@ console.log('PASS racial escort filtering, groups, blocked cells and uniqueness'
  let supported=0,unsupported=0;
  for(let seed=1;seed<=100;seed++){
   const item=loot.generateOriginalAllocatedItem(7,rng(seed),'good');
-  if(item){supported++;assert([ItemType.Weapon,ItemType.Armor].includes(item.type));assert(ORIGINAL_GOOD_KIND_IDS.has(item.originalKindId));}else unsupported++;
+  if(item){supported++;assert([ItemType.Weapon,ItemType.Armor].includes(item.type));assert(item.originalArtifactId===1||ORIGINAL_GOOD_KIND_IDS.has(item.originalKindId));}else unsupported++;
  }
  assert(supported>0&&unsupported>0); // unsupported categories are not rerolled
- let items=0;for(let seed=1;seed<=30;seed++)withRandom(rng(seed),()=>{const drops=loot.generateLoot(5,MonsterType.Bullroarer);assert.equal(drops.gold,0);items+=drops.items.length;for(const item of drops.items){assert(ORIGINAL_GOOD_KIND_IDS.has(item.originalKindId));assert(item.type!==ItemType.Consumable);}});assert(items>0);
+ let items=0;for(let seed=1;seed<=30;seed++)withRandom(rng(seed),()=>{const drops=loot.generateLoot(5,MonsterType.Bullroarer);assert.equal(drops.gold,0);items+=drops.items.length;for(const item of drops.items){assert(item.originalArtifactId===1||ORIGINAL_GOOD_KIND_IDS.has(item.originalKindId));assert(item.type!==ItemType.Consumable);}});assert(items>0);
 }
 console.log('PASS source quality-kind filter, positive good/great enchantments, unsupported outcomes and Bullroarer rewards');
 {

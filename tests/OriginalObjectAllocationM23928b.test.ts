@@ -68,7 +68,18 @@ test('unsupported kinds are not replaced with manufactured weapons and armour', 
         const sampleSeed = Math.floor(rng() * 0x100000000);
         const kind = selectOriginalObjectKind(3, seeded(sampleSeed));
         expect(kind).not.toBeNull();
-        const result = loot.generateOriginalAllocatedItem(3, seeded(sampleSeed));
+        // Force the preceding special-artifact check to miss. This test covers
+        // ordinary allocation; special-artifact generation has its own tests.
+        // The remaining RNG draws must match the independently selected kind.
+        const allocationRng = seeded(sampleSeed);
+        let specialCheck = true;
+        const result = loot.generateOriginalAllocatedItem(3, () => {
+            if (specialCheck) {
+                specialCheck = false;
+                return 0.5;
+            }
+            return allocationRng();
+        });
         if (supportedIds.has(kind!.id)) {
             supported++;
             expect(result).not.toBeNull();

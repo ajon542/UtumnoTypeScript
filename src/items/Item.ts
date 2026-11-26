@@ -111,7 +111,9 @@ export class Item {
         this.toHit = options.toHit ?? 0;
         this.attackIntervalMs = options.attackIntervalMs;
         this.originalKindId = options.originalKindId;
-        if (this.equipmentSlot === EquipmentSlot.Light && options.fuel === undefined) throw new Error("Light source requires fuel.");
+        const permanentPhial=this.originalKindId===500&&options.originalArtifact===true&&options.originalArtifactId===1&&type===ItemType.Armor&&this.equipmentSlot===EquipmentSlot.Light;
+        if ((this.originalKindId===500||options.originalArtifactId===1)&&!permanentPhial) throw new Error("Invalid permanent light artifact.");
+        if (this.equipmentSlot === EquipmentSlot.Light && options.fuel === undefined && !permanentPhial) throw new Error("Light source requires fuel.");
         if (options.fuel !== undefined) {
             if (type !== ItemType.Armor || this.equipmentSlot !== EquipmentSlot.Light || ![346,347].includes(this.originalKindId ?? -1) || !Number.isSafeInteger(options.fuel) || options.fuel < 0 || options.fuel > (this.originalKindId === 346 ? 5000 : 15000)) throw new Error("Invalid light fuel.");
             this.fuel = options.fuel;
@@ -183,7 +185,7 @@ export class Item {
         const artifact=this.originalArtifactId===undefined?undefined:ORIGINAL_ARTIFACT_BY_ID.get(this.originalArtifactId);
         const identifiedName = artifact ? `${base} ${artifact.suffix}` : ego ? `${base} ${ego.suffix}` : base;
         const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
-        const bonus = this.type === ItemType.Weapon ? ` (${signed(this.toHit)},${signed(this.damage?.bonus ?? 0)})` : ` [${this.originalBaseDefense},${signed(this.defense-this.originalBaseDefense)}]`;
+        const bonus = this.equipmentSlot===EquipmentSlot.Light ? "" : this.type === ItemType.Weapon ? ` (${signed(this.toHit)},${signed(this.damage?.bonus ?? 0)})` : ` [${this.originalBaseDefense},${signed(this.defense-this.originalBaseDefense)}]`;
         return (this.originalMagicBaseValue === undefined ? this.name : identifiedName + bonus) + (this.cursed ? " {cursed}" : "");
     }
 

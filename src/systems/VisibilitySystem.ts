@@ -22,14 +22,15 @@ export class VisibilitySystem {
         }
         const radius = player.isBlind ? 0 : this.level.terrainStyle === "courtyard" ? this.visionRadius : playerLightRadius(player);
 
+        const sightRadius=Math.max(this.visionRadius,radius);
         for (
-            let y = player.y - this.visionRadius;
-            y <= player.y + this.visionRadius;
+            let y = player.y - sightRadius;
+            y <= player.y + sightRadius;
             y++
         ) {
             for (
-                let x = player.x - this.visionRadius;
-                x <= player.x + this.visionRadius;
+                let x = player.x - sightRadius;
+                x <= player.x + sightRadius;
                 x++
             ) {
                 const tile = this.level.getTile(x, y);
@@ -50,7 +51,7 @@ export class VisibilitySystem {
                         player.x,
                         player.y,
                         x,
-                        y
+                        y, sightRadius
                     )
                 ) {
                     continue;
@@ -75,7 +76,7 @@ export class VisibilitySystem {
         startX: number,
         startY: number,
         targetX: number,
-        targetY: number
+        targetY: number, radius=this.visionRadius
     ): boolean {
         const deltaX = targetX - startX;
         const deltaY = targetY - startY;
@@ -85,7 +86,7 @@ export class VisibilitySystem {
             deltaY * deltaY
         );
 
-        return distance <= this.visionRadius;
+        return distance <= radius;
     }
 
     /** Same tile occlusion used by dungeon visibility; monsters reuse it for sight. */

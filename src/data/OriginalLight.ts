@@ -7,8 +7,14 @@ export const ORIGINAL_LIGHT_KINDS = [
     { id: 347, name: "Brass Lantern", depth: 3, value: 35, initialFuel: 7500, capacity: 15000, radius: 6 }
 ] as const;
 export const OIL_KIND_ID = 348;
+// Source calc_torch: artifact light radius 3 versus torch 1 and lantern 2.
+// Utumno's established real-time radius adapter is 4/6/8 tiles.
+const PHIAL_LIGHT = {id:500,name:"Phial",depth:1,value:10000,initialFuel:0,capacity:0,radius:8} as const;
+export function isPermanentLight(item?:Item):boolean {
+    return item?.equipmentSlot===EquipmentSlot.Light&&item.originalKindId===500&&item.originalArtifactId===1&&item.originalArtifact;
+}
 export function lightKind(item?: Item) {
-    return item?.equipmentSlot === EquipmentSlot.Light ? ORIGINAL_LIGHT_KINDS.find(k => k.id === item.originalKindId) : undefined;
+    return isPermanentLight(item)?PHIAL_LIGHT:item?.equipmentSlot === EquipmentSlot.Light ? ORIGINAL_LIGHT_KINDS.find(k => k.id === item.originalKindId) : undefined;
 }
 export function createOriginalLight(id: number): Item | null {
     if (id === OIL_KIND_ID) return new Item("Flask of Oil", ItemType.Consumable, {baseValue:3, originalKindId:id, effect:ConsumableEffect.RefuelLight});
@@ -17,5 +23,6 @@ export function createOriginalLight(id: number): Item | null {
 }
 export function lightDescription(item: Item): string | undefined {
     const kind = lightKind(item);
+    if(isPermanentLight(item))return `Permanent light | Radius: ${kind!.radius}`;
     return kind ? `Fuel: ${item.fuel ?? 0}/${kind.capacity} | Radius: ${(item.fuel ?? 0)>0 ? kind.radius : 0}` : item.originalKindId === OIL_KIND_ID ? "Refuels a brass lantern (+7500 fuel)" : undefined;
 }

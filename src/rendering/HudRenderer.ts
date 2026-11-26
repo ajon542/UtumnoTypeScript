@@ -1,6 +1,6 @@
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { equipmentPropertyLabels } from "../items/EquipmentProperties";
-import { lightDescription, lightKind, OIL_KIND_ID } from "../data/OriginalLight";
+import { isPermanentLight, lightDescription, lightKind, OIL_KIND_ID } from "../data/OriginalLight";
 import { ARMOR_SLOTS, EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot, isJewellerySlot, isRingSlot } from "../items/EquipmentSlot";
 import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
@@ -476,7 +476,7 @@ export class HudRenderer extends Container {
                     if (base) this.invText(base, x + 57, y + 59, 12, 0xcbb69b, true);
                 }
             } else if (lightKind(item)) {
-                this.invText(`Fuel ${item.fuel ?? 0}`, x+57, y+58, 12, 0xcbb69b, true);
+                this.invText(isPermanentLight(item)?"Permanent light":`Fuel ${item.fuel ?? 0}`, x+57, y+58, 12, 0xcbb69b, true);
             } else if (item.type === ItemType.Armor) {
                 const worn = EQUIPPABLE_ARMOR_SLOTS.includes(item.equipmentSlot as ArmorSlot)
                     ? armorSlots[item.equipmentSlot as ArmorSlot] : undefined;
@@ -809,7 +809,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 : nameLines;
             this.drawLabel(visibleName.join("\n"), x + tileW / 2, y + 125, 15, 0xffe6bf, true);
             const stat = mode === "sell" && this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "UNKNOWN"
-                : lightKind(item) ? `FUEL ${item.fuel??0}` : item.originalKindId===OIL_KIND_ID?"LANTERN FUEL" : isJewellerySlot(item.equipmentSlot) ? "JEWELLERY" : item.type === ItemType.Armor ? `DEF ${item.defense}`
+                : lightKind(item) ? (isPermanentLight(item)?"PERMANENT LIGHT":`FUEL ${item.fuel??0}`) : item.originalKindId===OIL_KIND_ID?"LANTERN FUEL" : isJewellerySlot(item.equipmentSlot) ? "JEWELLERY" : item.type === ItemType.Armor ? `DEF ${item.defense}`
                 : item.type === ItemType.Weapon && item.damage
                     ? `DMG ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`
                     : item.effect === ConsumableEffect.Heal ? `HEAL ${item.strength}` : "CONSUMABLE";

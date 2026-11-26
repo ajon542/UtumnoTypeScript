@@ -15,7 +15,7 @@ const {EquipmentSlot,ArenaSession}=modules;
 const get=id=>ORIGINAL_ARTIFACT_BY_ID.get(id);
 assert.equal(ORIGINAL_ARTIFACT_KINDS.length,113);assert.equal(ORIGINAL_ARTIFACT_BY_ID.size,113);
 const supported=ORIGINAL_ARTIFACT_KINDS.filter(isOriginalArtifactSupported);
-assert.deepEqual(supported.map(a=>a.id),[31,37,44,47,52,54,55,56,57,59,62,64,65,66,67,68,80,81,94,100,104,105,106,113,116,118]);
+assert.deepEqual(supported.map(a=>a.id),[1,31,37,44,47,52,54,55,56,57,59,62,64,65,66,67,68,80,81,94,100,104,105,106,113,116,118]);
 for(const a of ORIGINAL_ARTIFACT_KINDS.filter(a=>!isOriginalArtifactSupported(a))){assert(unsupportedArtifactCapabilities(a).length);assert.throws(()=>createOriginalArtifact(a),/Unsupported/);}
 assert(unsupportedArtifactCapabilities(get(69)).includes('ACTIVATE'));
 for(const a of supported){
@@ -25,7 +25,7 @@ for(const a of supported){
  assert.deepEqual(cloneStockItem(item),item);assert.equal(ARENA_ITEMS.find(x=>x.id===`artifact:${a.id}`).create().originalArtifactId,a.id);
  if(item.damage){assert.deepEqual([item.damage.count,item.damage.sides,item.damage.bonus],[...a.dice,a.damage]);}
 }
-console.log('PASS source catalogue, 26 complete supported artifacts, capability gating, exact fixed stats, identity, sensing, valuation and clones');
+console.log('PASS source catalogue, 27 complete supported artifacts, capability gating, exact fixed stats, identity, sensing, valuation and clones');
 const registry=new OriginalArtifactRegistry();const zero=()=>0,high=()=>.99999;
 assert.equal(registry.roll(43,0,2,true,()=>{throw Error('town RNG');}),undefined);
 assert.equal(registry.roll(43,20,1,false,()=>{throw Error('power RNG');}),undefined);
