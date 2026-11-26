@@ -13,7 +13,7 @@ export function illuminateOriginalArea(level:DungeonLevel,player:Player,monsters
     const sight=new VisibilitySystem(level),blast:Point[]=[],roomCells:Point[]=[];
     const lit=new Set<string>();let tilesLit=0,awakened=0;
     const key=(p:Point)=>`${p.x},${p.y}`;
-    const light=(p:Point)=>{const t=level.getTile(p.x,p.y);if(!t)return;if(!lit.has(key(p))){lit.add(key(p));if(!t.permanentlyLit||t.magicallyDarkened)tilesLit++;}t.permanentlyLit=true;t.magicallyDarkened=false;};
+    const light=(p:Point)=>{const t=level.getTile(p.x,p.y);if(!t)return;if(!lit.has(key(p))){lit.add(key(p));if(!t.permanentlyLit||t.magicallyDarkened)tilesLit++;}t.permanentlyLit=true;t.magicallyDarkened=false;t.naturalRoomLight=false;};
     for(let y=player.y-3;y<=player.y+3;y++)for(let x=player.x-3;x<=player.x+3;x++){
         if(level.getTile(x,y)&&originalMonsterDistance(x,y,player.x,player.y)<=3&&sight.hasLineOfSight(player.x,player.y,x,y)){const p={x,y};blast.push(p);light(p);}
     }

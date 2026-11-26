@@ -21,6 +21,8 @@ export class Tile {
     public visibility = VisibilityState.Unexplored;
     public magicallyDarkened = false;
     public permanentlyLit = false;
+    /** Ambient generation light, distinct from explicit magical illumination. */
+    public naturalRoomLight = false;
     public stairFacing?: StairFacing;
 
     constructor(

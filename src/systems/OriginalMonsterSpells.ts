@@ -59,7 +59,8 @@ export function blinkOriginalMonster(monster: Monster, player: Player, others: r
  */
 export function tryOriginalMonsterSpell(
     monster: Monster, player: Player, level: DungeonLevel, monsters: readonly Monster[],
-    random: Random = Math.random, world?: UtilitySpellWorld, observer?: CombatObserver
+    random: Random = Math.random, world?: UtilitySpellWorld, observer?: CombatObserver,
+    onFeedback?: (spell:string,damage:number,fearApplied:boolean)=>void
 ): boolean {
     if (monster.isDead || player.isDead) return false;
     const race = MONSTER_DEFINITIONS[monster.type];
@@ -75,8 +76,11 @@ export function tryOriginalMonsterSpell(
         throw new Error(`Unsupported source monster spell ${spell} for ${race.name ?? MonsterType[monster.type]}`);
     }
     const levelNumber = Math.max(1, race.originalDepth ?? 1);
-    const before = player.health;
-    const report = (details: Record<string, unknown> = {}) => observer?.({kind:"spell", monster:monster.type, spell, casterHP:monster.health, hpLost:before-player.health, before, after:player.health, ...details});
+    const before = player.health, fearBefore=player.fearRemainingMs;
+    const report = (details: Record<string, unknown> = {}) => {
+        observer?.({kind:"spell", monster:monster.type, spell, casterHP:monster.health, hpLost:before-player.health, before, after:player.health, ...details});
+        onFeedback?.(spell,Math.max(0,before-player.health),player.fearRemainingMs>fearBefore);
+    };
     if (PROJECTION_SET.has(spell)) {
         const spec = originalProjectionSpell(spell as ProjectionSpell, monster.health, levelNumber,
             race.originalFlags?.includes("POWERFUL") ?? false, random);

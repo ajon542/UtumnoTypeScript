@@ -85,7 +85,7 @@ describe("M2.39.48d recall and remaining scrolls", () => {
     });
     test("alchemist stocks original recall scrolls for the return journey", () => {
         const alchemist=SHOP_DEFINITIONS.find(s=>s.type===TownShopType.Alchemist)!;
-        expect(generateShopInventory(alchemist).filter(i=>i.originalKindId===220)).toHaveLength(2);
+        expect(generateShopInventory(alchemist).filter(i=>i.originalKindId===220).length).toBeGreaterThanOrEqual(2);
     });
     test("recall cannot rescue a dead player and clearing effects cancels recall", () => {
         const p=new Player(1,1); p.recallRemainingMs=100; p.health=0;

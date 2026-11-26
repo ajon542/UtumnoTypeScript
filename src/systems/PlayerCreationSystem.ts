@@ -19,7 +19,7 @@ export function createStartingPlayer(x: number, y: number): Player {
     // Source outfit retains its original names, stats, prices and order.
     const chain = createBaseOriginalArmor(ORIGINAL_ARMOR_KINDS.find(k => k.sourceId === 109)!);
     const shield = createBaseOriginalArmor(ORIGINAL_ARMOR_KINDS.find(k => k.sourceId === 130)!);
-    const food = new Item("Ration of Food", ItemType.Consumable, { baseValue: 5 });
+    const food = new Item("Ration of Food", ItemType.Consumable, { baseValue: 3, originalKindId: 21 });
     food.quantity = 5;
     const torch = createOriginalLight(346)!;
     player.addItem(torch); player.equipItem(torch);

@@ -48,7 +48,7 @@ try{
  const g=rt.game,player=g.player,light=player.getEquippedArmor(EquipmentSlot.Light);assert.equal(light.fuel,2500);rt.tick(60);assert.equal(light.fuel,2500);
  rt.tap('e');assert.equal(g.depth,1);g.monsters.splice(0);g.monsterRenderers.clear();
  // Controlled floor with known geometry; refresh via production method.
- for(let y=20;y<=32;y++)for(let x=20;x<=32;x++)g.level.setTileType(x,y,TileType.Floor);
+ for(let y=20;y<=32;y++)for(let x=20;x<=32;x++){g.level.setTileType(x,y,TileType.Floor);g.level.getTile(x,y).permanentlyLit=false;}
  player.x=26;player.y=26;g.refreshLightVisibility();
  const tile=g.level.getTile(29,26);assert.equal(tile.visibility,VisibilityState.Visible);
  let updates=0;const original=g.dungeonRenderer.updateVisibility.bind(g.dungeonRenderer);g.dungeonRenderer.updateVisibility=(...args)=>{updates++;return original(...args);};

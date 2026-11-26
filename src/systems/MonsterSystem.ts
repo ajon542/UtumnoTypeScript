@@ -21,6 +21,7 @@ export class MonsterSystem {
     private playerInFlight: GridTransit | null = null;
     private spellWorld?: UtilitySpellWorld;
     public observer?: CombatObserver;
+    public onSpellFeedback?: (spell:string,damage:number,fearApplied:boolean)=>void;
 
     private reproductionBlocked: (x: number, y: number) => boolean = () => false;
     public setReproductionBlocked(blocked: (x: number, y: number) => boolean): void { this.reproductionBlocked = blocked; }
@@ -77,7 +78,7 @@ export class MonsterSystem {
                 if (tryOriginalMonsterSpell(monster, player, this.level, monsters, Math.random, world && {
                     ...world, playerTransitOrigin: this.playerInFlight?.from,
                     playerTeleported: () => { this.playerInFlight = null; world.playerTeleported(); }
-                }, this.observer)) continue;
+                }, this.observer, this.onSpellFeedback)) continue;
                 const target = { x: player.x, y: player.y };
                 const randomMovement = monster.originalRandomMovement > 0 && Math.random() * 100 < monster.originalRandomMovement;
                 if (randomMovement) {

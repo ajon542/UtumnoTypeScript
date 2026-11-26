@@ -7,7 +7,7 @@ import { GroundItemSystem } from '../src/systems/GroundItemSystem';
 import { MonsterType } from '../src/entities/Monster';
 import { Player } from '../src/entities/Player';
 import { Shop } from '../src/shops/Shop';
-import { SHOP_DEFINITIONS, cloneItem } from '../src/shops/ShopConfig';
+import { SHOP_DEFINITIONS, cloneItem, generateShopInventory } from '../src/shops/ShopConfig';
 
 const definitions = WEARABLE_ARMOR_DEFINITIONS;
 
@@ -46,8 +46,9 @@ describe('Treasure chests and ground pickups', () => {
 describe('Armoury purchases and resale', () => {
     test('every armoury item keeps its slot when cloned, bought, equipped and sold', () => {
         const armoury = SHOP_DEFINITIONS.find(s => s.name === 'Armoury')!;
-        expect(armoury.inventory.length).toBeGreaterThan(0);
-        for (const original of armoury.inventory) {
+        const stockItems=generateShopInventory(armoury,()=>0.99);
+        expect(stockItems.length).toBeGreaterThan(0);
+        for (const original of stockItems) {
             const stock = cloneItem(original);
             expect(stock.equipmentSlot).toBe(original.equipmentSlot);
             const player = new Player(0, 0);

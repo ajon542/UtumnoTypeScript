@@ -1,14 +1,29 @@
 import { WeaponEvaluationContext } from "../systems/EquipmentEvaluation";
 import { expectedWeaponDamage, warriorStrengthDamageBonus } from "../systems/OriginalCombatRules";
 import { Item, ItemType } from "../items/Item";
+import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS } from "../data/OriginalEquipment";
+import { originalKnownTradeValue } from "./ShopTradePricing";
 import { EquipmentSlot, isJewellerySlot } from "../items/EquipmentSlot";
 
-export function sameShopListingItem(a: Item, b: Item): boolean {
-    return listingKey(a) === listingKey(b);
+export function sameShopListingItem(a: Item, b: Item, originalPricing=false): boolean {
+    return listingKey(a,originalPricing) === listingKey(b,originalPricing);
 }
 
-function listingKey(item: Item): string {
+const sourceEquipmentNames = new Map([...ORIGINAL_WEAPON_KINDS,...ORIGINAL_ARMOR_KINDS].map(k=>[k.sourceId,k.name]));
+function listingKey(item: Item, originalPricing: boolean): string {
     const damage = item.damage;
+    const sourceName = item.originalKindId===undefined ? undefined : sourceEquipmentNames.get(item.originalKindId);
+    // Known original equipment trades at source valuation. Factory labels,
+    // pseudo-ID history and the legacy value representation are not properties.
+    // Keep the full dice, modifiers, flags, slot, ego and artifact identity.
+    if(originalPricing && item.equipmentKnown && item.type!==ItemType.Consumable && sourceName && item.name.replace(/ \([+-]\d+(?:,[+-]\d+)?\)$/,'')===sourceName){
+        const properties=item.equipmentProperties;
+        return JSON.stringify(["source",item.originalKindId,item.type,item.effect??null,item.fuel??null,
+            damage?[damage.count,damage.sides,damage.bonus]:null,item.defense,item.additionalDamage,item.strength,item.equipmentSlot??null,
+            item.toHit,item.attackIntervalMs??null,item.originalBaseDefense,item.originalBaseToHit,item.originalBaseToDamage,
+            item.originalArtifact,item.originalArtifactId??null,item.activationTimeout??null,item.originalEgoId??null,item.cursed,
+            [...(properties?.flags??[])].sort(),Object.entries(properties?.statBonuses??{}).sort(),originalKnownTradeValue(item)]);
+    }
     return JSON.stringify([
         item.name, item.type, item.effect ?? null, item.baseValue ?? null, item.fuel ?? null,
         damage ? [damage.count, damage.sides, damage.bonus] : null,
@@ -24,13 +39,13 @@ export interface ShopListing {
 }
 
 /** Group matching merchandise while preserving first-appearance order. */
-export function shopListings(items: readonly Item[]): ShopListing[] {
+export function shopListings(items: readonly Item[], originalPricing=false): ShopListing[] {
     const listings: ShopListing[] = [];
     const keys = new Map<string, ShopListing>();
     for (const item of items) {
         // Do not group unknown gear using hidden rolled properties.
         if (item.type !== ItemType.Consumable && !item.equipmentKnown) { listings.push({item,quantity:item.quantity}); continue; }
-        const key = listingKey(item);
+        const key = listingKey(item,originalPricing);
         const existing = keys.get(key);
         if (existing) existing.quantity += item.quantity;
         else {

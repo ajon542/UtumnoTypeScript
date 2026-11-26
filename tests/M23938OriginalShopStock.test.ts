@@ -1,56 +1,43 @@
 import { ORIGINAL_ARMOR_KINDS, ORIGINAL_WEAPON_KINDS } from '../src/data/OriginalEquipment';
 import { TownShopType } from '../src/dungeon/TownGenerator';
-import { Item, ItemType, ConsumableEffect } from '../src/items/Item';
+import { Item, ItemType } from '../src/items/Item';
 import { generateShopInventory, SHOP_DEFINITIONS } from '../src/shops/ShopConfig';
+import { ORIGINAL_SHOP_TICKETS, STORE_MAX_KEEP } from '../src/shops/OriginalShopRules';
 import { shopListings } from '../src/shops/ShopListings';
+import { originalKnownTradeValue } from '../src/shops/ShopTradePricing';
 
-const inventory = (type: TownShopType) =>
-    generateShopInventory(SHOP_DEFINITIONS.find(d => d.type === type)!);
-
-
-describe('M2.39.38 original-mode shop stock', () => {
-
-
-    test('weaponsmith supplies distinct, source-faithful starter weapons', () => {
-        for (let n = 0; n < 100; n++) {
-            const stock = inventory(TownShopType.Weaponsmith);
-            expect(stock).toHaveLength(5);
-            expect(new Set(stock.map(i => i.originalKindId)).size).toBe(5);
-            expect(stock[0].originalKindId).toBe(43);
-            for (const item of stock) {
-                const kind = ORIGINAL_WEAPON_KINDS.find(k => k.sourceId === item.originalKindId)!;
-                expect(item.damage).toEqual({ count: kind.dice[0], sides: kind.dice[1], bonus: kind.toDamage });
-                expect(item.toHit).toBe(kind.toHit);
-                expect(item.value).toBe(kind.value);
+describe('M2.39.50i original-mode shop stock', () => {
+    test('source tickets and known, positive-value equipment replace manufactured starter stock', () => {
+        for (const type of [TownShopType.Weaponsmith,TownShopType.Armoury]) {
+            const definition=SHOP_DEFINITIONS.find(d=>d.type===type)!;
+            for(let n=0;n<12;n++){
+                const stock=generateShopInventory(definition);
+                expect(shopListings(stock,true).length).toBeLessThanOrEqual(STORE_MAX_KEEP);
+                for(const item of stock){
+                    expect(ORIGINAL_SHOP_TICKETS[type]).toContain(item.originalKindId);
+                    expect(item.equipmentKnown).toBe(true);
+                    expect(originalKnownTradeValue(item)).toBeGreaterThan(0);
+                    expect(item.originalArtifact).toBe(false);
+                    if(type===TownShopType.Weaponsmith){
+                        const kind=ORIGINAL_WEAPON_KINDS.find(k=>k.sourceId===item.originalKindId)!;
+                        expect([item.damage!.count,item.damage!.sides]).toEqual(kind.dice);
+                    }else{
+                        const kind=ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===item.originalKindId)!;
+                        expect(item.originalBaseDefense).toBe(kind.baseAC);
+                    }
+                }
+                for(const id of definition.stapleIds)expect(stock.some(i=>i.originalKindId===id)).toBe(true);
             }
         }
     });
-
-    test('armoury offers coverage across original supported slots and accurate metadata', () => {
-        for (let n = 0; n < 100; n++) {
-            const stock = inventory(TownShopType.Armoury);
-            expect(stock).toHaveLength(5);
-            expect(new Set(stock.map(i => i.originalKindId)).size).toBe(5);
-            expect(new Set(stock.map(i => i.equipmentSlot)).size).toBeGreaterThanOrEqual(4);
-            for (const item of stock) {
-                const kind = ORIGINAL_ARMOR_KINDS.find(k => k.sourceId === item.originalKindId)!;
-                expect(item.defense).toBe(kind.armor);
-                expect(item.toHit).toBe(kind.toHit);
-                expect(item.value).toBe(kind.value);
-            }
+    test('general store supplies food and fuel; alchemist supplies healing and recall',()=>{
+        for(const type of [TownShopType.GeneralStore,TownShopType.Alchemist]){
+            const definition=SHOP_DEFINITIONS.find(d=>d.type===type)!;
+            const stock=generateShopInventory(definition);
+            for(const id of definition.stapleIds)expect(stock.some(i=>i.originalKindId===id)).toBe(true);
+            expect(stock.every(i=>ORIGINAL_SHOP_TICKETS[type].includes(i.originalKindId!))).toBe(true);
         }
     });
-
-    test('general store stocks starter equipment and consumables', () => {
-        const stock = inventory(TownShopType.GeneralStore);
-        expect(stock).toHaveLength(11);
-        expect(stock.filter(i => i.type === ItemType.Consumable).map(i => i.effect)).toEqual([
-            ConsumableEffect.Heal, ConsumableEffect.TownPortal, ConsumableEffect.RefuelLight, ConsumableEffect.RefuelLight, ConsumableEffect.RefuelLight
-        ]);
-        expect(stock.filter(i => i.type === ItemType.Armor)).toHaveLength(5);
-        expect(stock.filter(i => i.type === ItemType.Weapon)).toHaveLength(1);
-    });
-
     test('listing groups only equivalent combat merchandise', () => {
         const make = (toHit: number, id: number) => new Item('Same label', ItemType.Weapon, {
             damage: { count: 1, sides: 4, bonus: 0 }, baseValue: 10, toHit, originalKindId: id

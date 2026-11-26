@@ -1,4 +1,4 @@
-jest.mock("pixi.js", () => ({
+﻿jest.mock("pixi.js", () => ({
     Application: class {}, Container: class {}, Graphics: class {}, Sprite: class {},
     Text: class {}, Texture: class {}, Assets: {}, Rectangle: class {},
     AnimatedSprite: class {}, Ticker: class {}
@@ -33,7 +33,7 @@ describe("M2.39.48b4 fear attack feedback", () => {
         const random = jest.spyOn(Math, "random").mockReturnValue(0.07);
 
         game.movePlayer(1, 0);
-        expect(notice.mock.calls).toEqual([["You are too afraid to attack!"]]);
+        expect(notice.mock.calls).toEqual([["FEARED — Cannot attack! Retreat or remove fear."]]);
         expect(attack.mock.calls.length).toBe(0);
         expect(random.mock.calls.length).toBe(0);
         expect(monster.health).toBe(health);

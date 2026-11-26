@@ -65,7 +65,7 @@ interface PlayerMoveInProgress {
 export class Game {
     private readonly world = new Container();
     private readonly monsterStatusText = new Text({
-        text: "", style: { fontFamily: "Arial", fontSize: 16, fill: 0xffdf85 }
+        text: "", style: { fontFamily: "Arial", fontSize: 18, fill: 0xffdf85, stroke:{color:0x101010,width:4} }
     });
     private readonly townGenerator = new TownGenerator();
     private readonly monsterSpawner = new MonsterSpawner();
@@ -446,6 +446,7 @@ export class Game {
             this.syncArtifactAimUI();
             return;
         }
+        if(!this.isArena && this.depth>0)this.shopSystem.advanceDungeonTime?.(deltaMs);
         this.arenaTelemetry?.advance(deltaMs);
         this.equipmentSenseElapsedMs += deltaMs;
         while(this.equipmentSenseElapsedMs >= 10*ORIGINAL_ENERGY_STEP_MS) {
@@ -476,12 +477,13 @@ export class Game {
             }
         }
         if (wasBlind !== this.player.isBlind || radiusBefore !== playerLightRadius(this.player)) this.refreshLightVisibility();
+        this.monsterStatusText.style.fill = this.player.isAfraid ? 0xff9b84 : 0xffdf85;
         this.monsterStatusText.text = [
             this.player.poisonRemainingMs > 0 ? `POISONED ${Math.ceil(this.player.poisonRemainingMs / 1000)}s` : "",
             this.player.isParalyzed ? `PARALYZED ${Math.ceil(this.player.paralysisRemainingMs / 1000)}s` : "",
             this.player.isBlind ? `BLIND ${Math.ceil(this.player.blindnessRemainingMs / 1000)}s` : "",
             this.player.isConfused ? `CONFUSED ${Math.ceil(this.player.confusionRemainingMs / 1000)}s` : "",
-            this.player.isAfraid ? `AFRAID ${Math.ceil(this.player.fearRemainingMs / 1000)}s` : "",
+            this.player.isAfraid ? `FEARED — Cannot attack (${Math.ceil(this.player.fearRemainingMs / 1000)}s)` : "",
             this.player.isSlowed ? `SLOWED ${Math.ceil(this.player.slowRemainingMs / 1000)}s` : "",
             this.player.isHasted ? `FAST ${Math.ceil(this.player.hasteRemainingMs / 1000)}s` : "",
             this.player.acidOppositionRemainingMs > 0 ? `RESIST ACID ${Math.ceil(this.player.acidOppositionRemainingMs / 1000)}s` : "",
@@ -525,14 +527,6 @@ export class Game {
         if (this.isArena) depth = this.arenaDepth!;
         if (depth > this.deepestDepthReached) {
             this.deepestDepthReached = depth;
-            if (depth % 3 === 0) {
-                this.shopSystem.restockAll();
-                console.log(`[UTUMNO][SHOP] All shops restocked at depth ${depth}`);
-            }
-        }
-        if (depth === 0 && this.depth === 0) {
-            // Only called on actual transitions to town, not when opening a shop.
-            this.shopSystem.replenishHealthPotions();
         }
         const transitionStarted = performance.now();
         let stageStarted = transitionStarted;
@@ -596,6 +590,10 @@ export class Game {
         this.navigation = new PlayerNavigationSystem(this.level);
         this.monsterSystem = new MonsterSystem(this.level);
         this.monsterSystem.observer = this.arenaTelemetry?.record;
+        this.monsterSystem.onSpellFeedback = (spell, damage, fearApplied) => {
+            if(spell==="SCARE" && fearApplied) this.hud.showItemNotice("You are afraid! Melee attacks are blocked.");
+            if(spell==="CAUSE_1" && damage>0) this.hud.showItemNotice(`Cause Light Wounds — ${damage} HP lost`);
+        };
         this.monsterSystem.setReproductionBlocked((x,y) => !!this.monsterRenderers.getMonsterLeaving(x,y));
         this.visibilitySystem = new VisibilitySystem(this.level);
         this.visibilitySystem.update(this.player);
@@ -1180,7 +1178,7 @@ export class Game {
                 if ((x-this.player.x)**2 + (y-this.player.y)**2 > 64) continue;
                 const tile = this.level.getTile(x,y);
                 if (tile && this.visibilitySystem.hasLineOfSight(this.player.x,this.player.y,x,y)) {
-                    if (tile.magicallyDarkened || !tile.permanentlyLit) { tile.magicallyDarkened = false; tile.permanentlyLit = true; changed = true; relit = true; }
+                    if (tile.magicallyDarkened || !tile.permanentlyLit || tile.naturalRoomLight) { tile.magicallyDarkened = false; tile.permanentlyLit = true; tile.naturalRoomLight = false; changed = true; relit = true; }
                     if (tile.visibility === VisibilityState.Unexplored) {
                         tile.visibility = VisibilityState.Explored;
                         changed = true;
@@ -1243,7 +1241,7 @@ export class Game {
                     this.player.equippedWeapon, this.player.strengthIndex, this.player.dexterityIndex
                 );
                 if (this.player.isAfraid) {
-                    this.hud.showItemNotice("You are too afraid to attack!");
+                    this.hud.showItemNotice("FEARED — Cannot attack! Retreat or remove fear.");
                 } else {
                     this.playerRenderer.playAttack();
                 }
@@ -1558,7 +1556,7 @@ export class Game {
         this.isGameOver = false;
         this.depth = this.arenaDepth ?? this.startingDepth ?? 0;
         this.deepestDepthReached = Math.max(1, this.depth);
-        this.shopSystem.restockAll();
+        this.shopSystem.resetForNewCharacter();
         this.itemIdentification = new ItemIdentification(Math.random);
         this.pendingIdentificationScroll = null;
         this.cancelArtifactAim();

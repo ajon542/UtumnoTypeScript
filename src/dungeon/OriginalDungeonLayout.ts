@@ -1,6 +1,7 @@
 import { DungeonLevel } from "./DungeonLevel";
 import { Room, RoomType } from "./Room";
 import { TileType } from "./Tile";
+import { applyOriginalRoomLighting } from "./OriginalRoomLighting";
 import { placeOriginalStairs } from "./OriginalStairPlacement";
 
 /** AngbandPlus consts.h / generate.cpp: a full level is 198x66 tiles,
@@ -23,7 +24,10 @@ export class OriginalDungeonLayout {
         // Bounded regeneration instead of the original's unbounded placement loop.
         for (let attempt = 0; attempt < 8; attempt++) {
             const level = this.generateTerrain(width, height, depth);
-            if (placeOriginalStairs(level, this.random)) return level;
+            if (placeOriginalStairs(level, this.random)) {
+                applyOriginalRoomLighting(level, this.random);
+                return level;
+            }
         }
         throw new Error("Unable to allocate original directional staircases after eight layouts");
     }

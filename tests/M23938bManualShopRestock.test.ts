@@ -22,10 +22,11 @@ describe("M2.39.38b developer shop restock", () => {
         expect(adapter).toContain("if (this.internals.shopSystem.isOpen) this.internals.shopSystem.close()");
     });
 
-    test("normal deepest-depth restock schedule remains unchanged", () => {
+    test("normal restocking follows active dungeon time, not depth progression", () => {
         const game = read("core/Game.ts");
-        expect(game).toContain("if (depth % 3 === 0)");
-        expect(game).toContain("this.shopSystem.restockAll()");
+        expect(game).not.toContain("if (depth % 3 === 0)");
+        expect(game).toContain("this.shopSystem.advanceDungeonTime?.(deltaMs)");
+        expect(game).toContain("this.shopSystem.resetForNewCharacter()");
         expect(game).not.toContain("DeveloperToolkit");
     });
 });

@@ -1,39 +1,21 @@
-import { SHOP_DEFINITIONS, createTownShops } from "../src/shops/ShopConfig";
+import { SHOP_DEFINITIONS, createTownShops, generateShopInventory } from "../src/shops/ShopConfig";
 import { TownShopType } from "../src/dungeon/TownGenerator";
 import { ItemType, ConsumableEffect } from "../src/items/Item";
 import { EquipmentSlot } from "../src/items/EquipmentSlot";
-import { WEARABLE_ARMOR_DEFINITIONS } from "../src/data/ArmorConfig";
-import { LootSystem } from "../src/systems/LootSystem";
 import {
     createWeaponItem, createWearableArmorItem, createConsumableItem,
     findWeaponDefinition, findWearableArmorDefinition, findConsumableDefinition
 } from "../src/items/ItemFactory";
 
 describe("M2.28 shared item definitions and constructors", () => {
-    test("shop stock remains in original order, including repeated consumables", () => {
-        const weapons = SHOP_DEFINITIONS.find(d => d.type === TownShopType.Weaponsmith)!.inventory;
-        expect(weapons.map(i => [i.name, i.damage])).toEqual([
-            ["Iron Sword", { count: 1, sides: 8, bonus: 0 }],
-            ["Steel Sword", { count: 2, sides: 6, bonus: 0 }],
-            ["Mithril Sword", { count: 2, sides: 8, bonus: 2 }]
-        ]);
-        const general = SHOP_DEFINITIONS.find(d => d.type === TownShopType.GeneralStore)!.inventory;
-        expect(general.map(i => i.name)).toEqual(["Rusty Sword", "Ragged Tunic"]);
-        expect(general[1].equipmentSlot).toBe(EquipmentSlot.Chest);
-        expect(general[1].baseValue).toBe(5);
-        const alchemist = SHOP_DEFINITIONS.find(d => d.type === TownShopType.Alchemist)!.inventory;
-        expect(alchemist.map(i => i.name)).toEqual([
-            ...Array(4).fill("Health Potion"), ...Array(3).fill("Town Portal Scroll")
-        ]);
-        expect(alchemist[0].effect).toBe(ConsumableEffect.Heal);
-        expect(alchemist[0].strength).toBe(25);
-        expect(alchemist[0].baseValue).toBe(250);
-        expect(alchemist[4].effect).toBe(ConsumableEffect.TownPortal);
-        expect(alchemist[4].baseValue).toBe(100);
-        const armor = SHOP_DEFINITIONS.find(d => d.type === TownShopType.Armoury)!.inventory;
-        expect(armor.map(i => i.name)).toEqual(
-            WEARABLE_ARMOR_DEFINITIONS.filter(d => d.minDepth <= 10 && d.maxDepth >= 1).map(d => d.name)
-        );
+    test("shop stock comes from original kinds, not the historical manufactured stock", () => {
+        for(const definition of SHOP_DEFINITIONS){
+            const stock=generateShopInventory(definition);
+            expect(stock.length).toBeGreaterThan(0);
+            expect(stock.every(i=>i.originalKindId!==undefined)).toBe(true);
+            expect(stock.every(i=>!i.originalArtifact)).toBe(true);
+            for(const id of definition.stapleIds)expect(stock.some(i=>i.originalKindId===id)).toBe(true);
+        }
     });
 
     test("factories preserve item options and allocate independent damage objects", () => {
@@ -52,23 +34,13 @@ describe("M2.28 shared item definitions and constructors", () => {
         ]);
     });
 
-    test("original equipment shops randomly sample distinct imported kinds", () => {
-        const random = jest.spyOn(Math, "random").mockReturnValue(0);
-        try {
-            const shops = createTownShops();
-            expect(shops.size).toBe(4);
-            // Four weapons and one additional armour kind are sampled;
-            // staples and consumables no longer consume random draws.
-            expect(random).toHaveBeenCalledTimes(5);
-            const weapons = shops.get(TownShopType.Weaponsmith)!.inventory;
-            const armour = shops.get(TownShopType.Armoury)!.inventory;
-            expect(weapons.length).toBeGreaterThanOrEqual(4);
-            expect(armour.length).toBeGreaterThanOrEqual(4);
-            expect(weapons.every(item => item.originalKindId !== undefined)).toBe(true);
-            expect(armour.every(item => item.originalKindId !== undefined)).toBe(true);
-            expect(new Set(weapons.map(item => item.originalKindId)).size).toBe(weapons.length);
-        } finally {
-            random.mockRestore();
+    test("original shops have four typed definitions, owners and independent stock", () => {
+        const shops = createTownShops(()=>0.99);
+        expect(shops.size).toBe(4);
+        for(const shop of shops.values()){
+            expect(shop.ownerName).toBeDefined();
+            expect(shop.inventory.length).toBeGreaterThan(0);
+            expect(new Set(shop.inventory).size).toBe(shop.inventory.length);
         }
     });
 

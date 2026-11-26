@@ -119,7 +119,8 @@ function createGame() {
         shopSystem: {
             close: noop,
             restockAll: noop,
-            replenishHealthPotions: noop,
+            resetForNewCharacter: noop,
+            advanceDungeonTime: noop,
             isOpen: false
         },
         input: { mouseDestination: null, clear: noop },

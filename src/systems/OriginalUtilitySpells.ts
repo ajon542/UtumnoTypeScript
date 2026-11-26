@@ -60,19 +60,22 @@ export function teleportPlayerToMonster(monster: Monster, player: Player, monste
     return true;
 }
 
-/** Source unlite_area(0,3) + unlite_room. Utumno has no MAP_GLOW
- * ambient room generation yet: mark the blast and containing room dark,
- * clearing permanent light and retaining explored memory. */
+/** Source unlite_area(0,3) + unlite_room. Mark the blast and containing
+ * room (including enclosing walls) dark, clearing permanent and natural
+ * light while retaining explored memory. */
 export function darkenOriginalTerrain(level: DungeonLevel, player: Player): void {
     const sight = new VisibilitySystem(level);
     for (let y=player.y-3;y<=player.y+3;y++) for(let x=player.x-3;x<=player.x+3;x++) {
         const tile=level.getTile(x,y);
-        if (tile && originalMonsterDistance(x,y,player.x,player.y)<=3 && sight.hasLineOfSight(player.x,player.y,x,y)) { tile.magicallyDarkened=true; tile.permanentlyLit=false; }
+        if (tile && originalMonsterDistance(x,y,player.x,player.y)<=3 && sight.hasLineOfSight(player.x,player.y,x,y)) { tile.magicallyDarkened=true; tile.permanentlyLit=false; tile.naturalRoomLight=false; }
     }
     for (const room of level.rooms) {
         if (player.x<room.x || player.x>=room.x+room.width || player.y<room.y || player.y>=room.y+room.height) continue;
-        for(let y=room.y;y<room.y+room.height;y++) for(let x=room.x;x<room.x+room.width;x++) {
-            const tile=level.getTile(x,y); if(tile) { tile.magicallyDarkened=true; tile.permanentlyLit=false; }
+        for(let y=room.y-1;y<=room.y+room.height;y++) for(let x=room.x-1;x<=room.x+room.width;x++) {
+            const tile=level.getTile(x,y);
+            if(!tile) continue;
+            const inside=x>=room.x&&x<room.x+room.width&&y>=room.y&&y<room.y+room.height;
+            if(inside||!tile.isWalkable) { tile.magicallyDarkened=true; tile.permanentlyLit=false; tile.naturalRoomLight=false; }
         }
     }
     sight.update(player);

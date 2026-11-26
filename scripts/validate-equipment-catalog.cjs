@@ -62,10 +62,10 @@ assert.deepEqual([...seen].sort((a,b)=>a-b),newIds);
 for(const shop of SHOP_DEFINITIONS){
     for(const item of generateShopInventory(shop).filter(i=>i.type!==ItemType.Consumable)){
         const entry=ARENA_ITEMS.find(k=>k.id===`original:${item.originalKindId}`);
-        assert(entry);assert.deepEqual(item,entry.create());
+        assert(entry);const base=entry.create();assert.equal(item.equipmentSlot,base.equipmentSlot);assert.equal(item.equipmentKnown,true);assert(!item.originalArtifact);if(item.damage)assert.equal(item.damage.sides,base.damage.sides);
     }
 }
-console.log('PASS all ten added kinds reached through allocation, no replacement of unsupported magical kinds, shops and arena share base factories');
+console.log('PASS all ten added kinds reached through allocation, no replacement of unsupported magical kinds, shops and arena share source kinds');
 const runtime=createRuntime(42);let arena;
 try{
     const p=runtime.game.player;

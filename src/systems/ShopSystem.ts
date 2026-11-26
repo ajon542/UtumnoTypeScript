@@ -2,18 +2,21 @@ import { TownGenerator, TownShopType } from "../dungeon/TownGenerator";
 import { Player } from "../entities/Player";
 import { HudRenderer } from "../rendering/HudRenderer";
 import { Shop } from "../shops/Shop";
-import { cloneItem, createTownShops, generateShopInventory, SHOP_DEFINITIONS } from "../shops/ShopConfig";
+import { createTownShops, generateShopInventory, maintainShopInventory, SHOP_DEFINITIONS } from "../shops/ShopConfig";
 import { ItemIdentification } from "./ItemIdentification";
-import { ConsumableEffect, ItemType } from "../items/Item";
+import { STORE_MAINTENANCE_MS } from "../shops/OriginalShopRules";
+import { originalKnownTradeValue } from "../shops/ShopTradePricing";
 import { shopListings, sameShopListingItem } from "../shops/ShopListings";
-import { shopSellOffer } from "../shops/ShopTradePricing";
 
 export class ShopSystem {
     private activeShop: Shop | null = null;
     private itemIdentification?: ItemIdentification;
     public setItemIdentification(knowledge: ItemIdentification): void { this.itemIdentification = knowledge; }
     private mode: "buy" | "sell" = "buy";
-    private readonly shops = createTownShops();
+    private rngState=Math.floor(Math.random()*4294967296)>>>0;
+    private readonly shopRandom=()=>{this.rngState=(Math.imul(this.rngState,1664525)+1013904223)>>>0;return this.rngState/4294967296;};
+    private shops = createTownShops(this.shopRandom);
+    private maintenanceElapsedMs=0;
 
     constructor(
         private readonly townGenerator: TownGenerator,
@@ -27,26 +30,23 @@ export class ShopSystem {
     private currentPlayer: Player | null = null;
 
     public restockAll(): void {
-        const shops = [...this.shops.values()];
-        SHOP_DEFINITIONS.forEach((definition, index) => {
-            shops[index]?.restock(generateShopInventory(definition));
-        });
+        for(const definition of SHOP_DEFINITIONS)this.shops.get(definition.type)?.restock(generateShopInventory(definition,this.shopRandom));
     }
 
-    public replenishHealthPotions(): void {
-        const alchemist = [...this.shops.values()].find(shop => shop.name === "Alchemist");
-        if (!alchemist) return;
-        const potion = SHOP_DEFINITIONS
-            .find(definition => definition.name === "Alchemist")
-            ?.inventory.find(item =>
-                item.type === ItemType.Consumable && item.effect === ConsumableEffect.Heal
-            );
-        if (!potion) return;
-        const existing = alchemist.inventory.filter(item =>
-            item.type === ItemType.Consumable && item.effect === ConsumableEffect.Heal
-        ).length;
-        for (let i = existing; i < 4; i++) {
-            alchemist.inventory.push(cloneItem(potion));
+    public resetForNewCharacter():void {
+        this.close();this.shops=createTownShops(this.shopRandom);this.maintenanceElapsedMs=0;
+    }
+
+    public advanceDungeonTime(deltaMs:number):void {
+        if(!Number.isFinite(deltaMs)||deltaMs<=0||this.isOpen)return;
+        this.maintenanceElapsedMs+=deltaMs;
+        while(this.maintenanceElapsedMs>=STORE_MAINTENANCE_MS){
+            this.maintenanceElapsedMs-=STORE_MAINTENANCE_MS;
+            for(const definition of SHOP_DEFINITIONS){
+                const shop=this.shops.get(definition.type);
+                if(shop)maintainShopInventory(definition,shop.inventory,this.shopRandom);
+            }
+            console.log("[UTUMNO][SHOP] Daily stock turnover");
         }
     }
 
@@ -74,6 +74,7 @@ export class ShopSystem {
         if (!nearby) return;
         const shop = this.shops.get(nearby.type);
         if (!shop) return;
+        shop.setCharisma(player.effectiveStat("chr"));
         this.activeShop = shop;
         this.currentPlayer = player;
         this.mode = "buy";
@@ -127,42 +128,44 @@ export class ShopSystem {
     private transactAt(player: Player, index: number): void {
         const shop = this.activeShop;
         if (!shop) return;
+        shop.setCharisma(player.effectiveStat("chr"));
         if (this.mode === "buy") {
-            const listing = shopListings(shop.inventory)[index];
+            const listing = shopListings(shop.inventory,shop.usesOriginalPricing)[index];
             // Buy the LAST matching instance so the first one remains the
             // stable position anchor until the entire stack is sold.
             const item = listing && [...shop.inventory].reverse().find(candidate =>
-                sameShopListingItem(candidate, listing.item));
+                sameShopListingItem(candidate, listing.item,shop.usesOriginalPricing));
             if (item) {
+                const price=shop.buyPrice(item);
                 const purchased = shop.buy(player, item);
                 if (purchased && this.itemIdentification) this.itemIdentification.identify(item);
                 this.hud.setShopNotice(purchased
-                    ? `Purchased ${item.name} for ${item.value} gold.`
-                    : player.gold < item.value
-                        ? `Not enough gold! Need ${item.value - player.gold} more.`
+                    ? `Purchased ${item.name} for ${price} gold.`
+                    : player.gold < price
+                        ? `Not enough gold! Need ${price - player.gold} more.`
                         : `Unable to purchase ${item.name}.`, !purchased);
                 console.log(purchased
-                    ? `[UTUMNO][BALANCE][UTUMNO][SHOP] Purchased ${item.name}`
+                    ? `[UTUMNO][BALANCE][UTUMNO][SHOP] Purchased ${item.equipmentLabel} | Price ${price} | Gold ${player.gold}`
                     : "[UTUMNO][BALANCE][UTUMNO][SHOP] Purchase failed");
             }
         } else {
-            const sellableItems = shopListings(player.inventory.filter(item => shop.acceptedTypes.includes(item.type)));
+            const sellableItems = shopListings(player.inventory.filter(item => shop.accepts(item)),shop.usesOriginalPricing);
             const item = sellableItems[index]?.item;
             if (item) {
-                const offer = shopSellOffer(item, this.itemIdentification);
+                const offer = shop.sellPrice(item, this.itemIdentification);
                 const unknownBefore = this.itemIdentification && !this.itemIdentification.isKnown(item);
                 const sold = shop.sell(player, item, this.itemIdentification);
                 const name = this.itemIdentification?.displayName(item) ?? item.name;
                 const discovered = sold && unknownBefore;
                 const result = sold
                     ? `Sold ${name} for ${offer} gold.${discovered ?
-                        item.value <= 0 ? " Identified as worthless; shopkeeper discarded it." : " Identity discovered!" : ""}`
+                        originalKnownTradeValue(item) <= 0 ? " Identified as worthless; shopkeeper discarded it." : " Identity discovered!" : ""}`
                     : offer <= 0
                         ? `No offer for ${name}: worthless item.`
                         : `Unable to sell ${name}.`;
                 this.hud.setShopNotice(result, !sold);
                 console.log(sold
-                    ? `[UTUMNO][BALANCE][UTUMNO][SHOP] Sold ${item.name} for ${offer} gold${discovered ? " | IDENTIFIED" : ""}${item.value <= 0 ? " | DISCARDED" : ""}`
+                    ? `[UTUMNO][BALANCE][UTUMNO][SHOP] Sold ${item.name} for ${offer} gold${discovered ? " | IDENTIFIED" : ""}${originalKnownTradeValue(item) <= 0 ? " | DISCARDED" : ""}`
                     : `[UTUMNO][BALANCE][UTUMNO][SHOP] Unable to sell ${name} | Offer ${offer}`);
             }
         }

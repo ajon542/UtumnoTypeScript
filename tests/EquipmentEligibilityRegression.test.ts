@@ -4,8 +4,6 @@ import {
 import { WEAPON_DEFINITIONS } from "../src/data/WeaponConfig";
 import { WEARABLE_ARMOR_DEFINITIONS } from "../src/data/ArmorConfig";
 import { LootSystem } from "../src/systems/LootSystem";
-import { SHOP_DEFINITIONS } from "../src/shops/ShopConfig";
-import { TownShopType } from "../src/dungeon/TownGenerator";
 
 const depths = [0, 1, 5, 6, 8, 10, 15, 16, 30, 31, 50, 51, 100];
 
@@ -19,13 +17,11 @@ describe("M2.30 ordered equipment eligibility", () => {
         ));
     });
 
-    test("shop range overlap is not a single-depth filter", () => {
+    test("legacy catalogue range overlap is not a single-depth filter", () => {
         const expected = WEARABLE_ARMOR_DEFINITIONS.filter(
             item => item.minDepth <= 10 && item.maxDepth >= 1
         );
         expect(wearableArmorOverlappingDepthRange(1, 10)).toEqual(expected);
-        const armoury = SHOP_DEFINITIONS.find(s => s.type === TownShopType.Armoury)!;
-        expect(armoury.inventory.map(item => item.name)).toEqual(expected.map(item => item.name));
     });
 
     test("selection retains reference identity and original definition order", () => {

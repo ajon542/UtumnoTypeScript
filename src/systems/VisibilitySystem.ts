@@ -7,6 +7,7 @@ import { Player } from "../entities/Player";
 
 export class VisibilitySystem {
     private readonly visionRadius = 6;
+    private readonly originalLitSight = 10;
 
     constructor(
         private readonly level: DungeonLevel
@@ -22,7 +23,15 @@ export class VisibilitySystem {
         }
         const radius = player.isBlind ? 0 : this.level.terrainStyle === "courtyard" ? this.visionRadius : playerLightRadius(player);
 
-        const sightRadius=Math.max(this.visionRadius,radius);
+        const dungeon = this.level.depth > 0 && this.level.terrainStyle === "standard";
+        const room = dungeon && !player.isBlind ? this.level.rooms.find(r=>player.x>=r.x&&player.x<r.x+r.width&&player.y>=r.y&&player.y<r.y+r.height) : undefined;
+        // Reveal the occupied room as one unit, including its enclosing wall
+        // ring. Derive the range from the actual room dimensions.
+        const roomSight = room ? Math.ceil(Math.hypot(
+            Math.max(player.x-room.x+1,room.x+room.width-player.x),
+            Math.max(player.y-room.y+1,room.y+room.height-player.y)
+        )) : 0;
+        const sightRadius = player.isBlind ? 2 : Math.max(this.visionRadius,radius,dungeon ? this.originalLitSight : 0,roomSight);
         for (
             let y = player.y - sightRadius;
             y <= player.y + sightRadius;
@@ -43,7 +52,16 @@ export class VisibilitySystem {
                 const adjacent = Math.max(dx,dy) <= 1;
                 const distance = Math.hypot(dx,dy);
                 if (player.isBlind && !adjacent) continue;
-                if (!adjacent && distance > radius && (!tile.permanentlyLit || tile.magicallyDarkened)) continue;
+                const insideRoom = !!room && x>=room.x && x<room.x+room.width && y>=room.y && y<room.y+room.height;
+                const roomWall = !!room && !tile.isWalkable && x>=room.x-1 && x<=room.x+room.width && y>=room.y-1 && y<=room.y+room.height;
+                const occupied = insideRoom || roomWall;
+                // Ambient room light is revealed on entry. From the corridor,
+                // carried light can still reveal nearby tiles through the door;
+                // distant ambient-lit islands no longer appear in the fog.
+                // Explicit magical light retains its normal independent range.
+                const lit = tile.permanentlyLit && !tile.magicallyDarkened && (!dungeon || !tile.naturalRoomLight || occupied);
+                if (!adjacent && distance > radius && !lit) continue;
+                if(dungeon && distance > Math.max(radius,this.originalLitSight) && (!lit || !occupied)) continue;
                 if (tile.magicallyDarkened && !adjacent && distance > 2) continue;
 
                 if (
@@ -67,6 +85,24 @@ export class VisibilitySystem {
                 ) {
                     tile.visibility =
                         VisibilityState.Visible;
+                }
+            }
+        }
+        // A ray aimed along an enclosing wall can hit a neighbouring wall
+        // before its endpoint, leaving a jagged outline in a fully lit room.
+        // Reveal only boundary wall faces touching a currently visible interior
+        // floor. Never extend sight to floors/monsters behind that wall.
+        if(room) {
+            for(let y=room.y-1;y<=room.y+room.height;y++) for(let x=room.x-1;x<=room.x+room.width;x++) {
+                if(x>=room.x && x<room.x+room.width && y>=room.y && y<room.y+room.height) continue;
+                const tile=this.level.getTile(x,y);
+                if(!tile || tile.isWalkable || !tile.permanentlyLit || tile.magicallyDarkened) continue;
+                for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) {
+                    const ix=x+dx,iy=y+dy;
+                    if(ix<room.x || ix>=room.x+room.width || iy<room.y || iy>=room.y+room.height) continue;
+                    const floor=this.level.getTile(ix,iy);
+                    if(floor?.isWalkable && floor.visibility===VisibilityState.Visible && floor.permanentlyLit && !floor.magicallyDarkened)
+                        tile.visibility=VisibilityState.Visible;
                 }
             }
         }

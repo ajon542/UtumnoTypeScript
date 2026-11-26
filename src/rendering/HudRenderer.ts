@@ -6,7 +6,6 @@ import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
 import { Shop } from "../shops/Shop";
 import { shopListings, equipmentComparison, inventoryBaseComparison } from "../shops/ShopListings";
-import { shopSellOffer } from "../shops/ShopTradePricing";
 import { Player } from "../entities/Player";
 import { ItemIdentification } from "../systems/ItemIdentification";
 import { originalConsumableKind } from "../data/OriginalConsumables";
@@ -377,7 +376,8 @@ export class HudRenderer extends Container {
             .roundRect(362, 82, 410, 335, 4).fill(0x181f23)
             .roundRect(18, 428, 754, 82, 4).fill(0x141d22);
         this.inventoryWindow.addChild(bg);
-        this.invText(this.identifyingTarget ? "IDENTIFY: CHOOSE AN ITEM" : "ADVENTURER", 35, 29, this.identifyingTarget ? 23 : 27, 0xffd58a);
+        this.invText(this.identifyingTarget ? "IDENTIFY: CHOOSE AN ITEM" : "ADVENTURER", 35, 24, this.identifyingTarget ? 21 : 25, 0xffd58a);
+        this.invText("GAME PAUSED", 35, 52, 12, 0xbcd4b0);
         this.invButton("×", 725, 25, 38, 34, () => {
             if (this.identifyingTarget) this.onInventoryAction?.("Escape");
             else this.hideInventory();
@@ -689,7 +689,7 @@ export class HudRenderer extends Container {
     }
 
     public changeShopPage(change: number, shop: Shop, gold: number, playerItems: Item[], mode: "buy" | "sell", equippedWeapon?: Item, equippedArmor?: Item, armorSlots: Partial<Record<ArmorSlot, Item>> = {}): void {
-        const items = mode === "buy" ? shopListings(shop.inventory) : shopListings(playerItems.filter(item => shop.acceptedTypes.includes(item.type)));
+        const items = mode === "buy" ? shopListings(shop.inventory,shop.usesOriginalPricing) : shopListings(playerItems.filter(item => shop.accepts(item)),shop.usesOriginalPricing);
         this.shopPage = Math.max(0, Math.min(Math.max(0, Math.ceil(items.length / 5) - 1), this.shopPage + change));
         this.selectedShopIndex = this.shopPage * 5;
         this.updateShop(shop, gold, playerItems, mode, equippedWeapon, equippedArmor, armorSlots);
@@ -733,7 +733,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
         this.currentWeapon = equippedWeapon;
         this.currentArmor = equippedArmor;
         this.currentArmorSlots = armorSlots;
-        const items = mode === "buy" ? shopListings(shop.inventory) : shopListings(playerItems.filter(item => shop.acceptedTypes.includes(item.type)));
+        const items = mode === "buy" ? shopListings(shop.inventory,shop.usesOriginalPricing) : shopListings(playerItems.filter(item => shop.accepts(item)),shop.usesOriginalPricing);
         const pages = Math.max(1, Math.ceil(items.length / 5));
         this.shopPage = Math.min(this.shopPage, pages - 1);
         const pageItems = items.slice(this.shopPage * 5, this.shopPage * 5 + 5).map(entry => "item" in entry ? entry.item : entry);
@@ -761,13 +761,14 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
         // The illustrated header is a real asset; inventory and controls remain live PixiJS elements.
         this.button("BUY", 42, 288, 102, 31, mode === "buy", () => this.onShopAction?.("b"));
         this.button("SELL", 151, 288, 102, 31, mode === "sell", () => this.onShopAction?.("s"));
+        if(shop.ownerName)this.drawLabel(shop.ownerName,390,256,14,0xffe6bf,true);
         this.drawLabel(`GOLD  ${gold}`, 675, 295, 18, 0xffd55c, true);
         // Shop UI v3: tall cards with large item artwork, readable stats, and no detail panel.
         const cols = 5, tileW = 133, tileH = 226, gap = 8;
         pageItems.forEach((item, i) => {
             const x = 43 + (i % cols) * (tileW + gap);
             const y = 320;
-            const equipped = mode === "sell" && (item === equippedWeapon || item === equippedArmor);
+            const equipped = mode === "sell" && (item === equippedWeapon || item === equippedArmor || Object.values(armorSlots).includes(item));
             const g = new Graphics().roundRect(0, 0, tileW, tileH, 5).fill(0x382c26)
                 .roundRect(2, 2, tileW - 4, tileH - 4, 4).fill(0x111d23)
                 .roundRect(4, 4, tileW - 8, tileH - 8, 3).stroke({ color: equipped ? 0x8d4d4d : 0x977042, width: 1 });
@@ -830,7 +831,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
             }
             const listing = items[this.shopPage * 5 + i];
             if (listing && listing.quantity > 1) this.drawLabel(`×${listing.quantity}`, x + tileW - 20, y + 12, 16, 0xffd55c, true);
-            const offer = mode === "sell" ? shopSellOffer(item, this.itemKnowledge) : item.value;
+            const offer = mode === "sell" ? shop.sellPrice(item, this.itemKnowledge) : shop.buyPrice(item);
             this.drawLabel(equipped ? "EQUIPPED" : mode === "sell" && offer <= 0 ? "NO OFFER" : `${offer} gold`,
                 x + tileW / 2, y + 202, 16, equipped || (mode === "sell" && offer <= 0) ? 0xf08e80 : 0xffd35c, true);
         });
