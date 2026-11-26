@@ -81,7 +81,8 @@ function loadGameModules() {
             ...src('dungeon/Tile'), ...src('systems/OriginalMonsterVisibility'),
             ...src('data/MonsterConfig'), ...src('data/OriginalConsumables'), ...src('items/Item'),
             ...src('debug/GameAdapter'), ...src('debug/ArenaSession'), ...src('debug/LevelExport'),
-            ...src('systems/OriginalWarriorMelee'), ...src('items/EquipmentSlot') };
+            ...src('systems/OriginalWarriorMelee'), ...src('items/EquipmentSlot'),
+            ...src('systems/StairFootprint'), ...src('shops/ShopListings') };
     } finally {
         Module._load = original;
         if (oldTs) require.extensions['.ts'] = oldTs;
@@ -197,6 +198,59 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = fal
         if(game.hud.isInventoryOpen) tap('Escape');
         if(game.hud.isInventoryOpen) tap('Escape');
     }
+    // Only explored stair art/facing, visible town storefronts and menu listings.
+    // The policy cannot access Game, private item effects, or the full map.
+    function progressionObservation() {
+        const o = observe(true), p = game.player, level = game.level;
+        const stairs = [];
+        for (const row of level.tiles) for (const tile of row) {
+            if (tile.visibility === modules.VisibilityState.Unexplored ||
+                ![modules.TileType.StairsUp, modules.TileType.StairsDown].includes(tile.type)) continue;
+            const direction = tile.type === modules.TileType.StairsUp ? 'up' : 'down';
+            const offsets = o.depth === 0 ? [[0,0], ...Object.values(modules.STAIR_DIRECTIONS)] :
+                tile.stairFacing ? [modules.STAIR_DIRECTIONS[tile.stairFacing]] : [];
+            for (const [dx,dy] of offsets) {
+                const x=tile.x+dx, y=tile.y+dy;
+                if (o.tiles[y]?.[x] !== '?' && modules.stairAtEntrance(level,x,y,o.depth) === direction)
+                    stairs.push({x,y,direction});
+            }
+        }
+        const light=p.equippedArmorSlots[modules.EquipmentSlot.Light];
+        return {...o, inventory:o.inventory.map(i=>({...i,...(i.known&&i.slot===modules.EquipmentSlot.Light?{fuel:p.inventory[i.index].fuel??null}:{})})),
+            stairs, defense:p.defensePower, light:light?{name:light.equipmentLabel,fuel:light.fuel??null}:null,
+            townShops:o.depth===0?game.townGenerator.shops.map(s=>({name:s.name,x:s.doorX,y:s.doorY+1})):[]};
+    }
+    function refuelInventoryItem(index) {
+        if (!Number.isInteger(index)||index<0||index>=game.player.inventory.length) throw Error('Invalid fuel index');
+        if (game.hud.isInventoryOpen||game.shopSystem.isOpen) throw Error('Unexpected open menu');
+        tap('i');
+        if (game.hud.isInventoryOpen) run(()=>game.hud.onRefuelItem?.(game.player.inventory[index]));
+        if (game.hud.isInventoryOpen) tap('Escape');
+    }
+    function shopOffers(mode) {
+        if (!game.shopSystem.isOpen || !['buy','sell'].includes(mode)) throw new Error('Shop menu required');
+        tap(mode==='buy'?'b':'s');
+        const shop=game.hud.currentShop, p=game.player;
+        const stock=mode==='buy'?shop.inventory:p.inventory.filter(i=>shop.accepts(i));
+        return modules.shopListings(stock,shop.usesOriginalPricing).map(({item,quantity},index)=>{
+            const known=mode==='buy'||game.itemIdentification.isKnown(item);
+            return {index,quantity,known,type:item.type,slot:item.equipmentSlot,
+                name:mode==='buy'?item.equipmentLabel:game.itemIdentification.displayName(item),
+                price:mode==='buy'?shop.buyPrice(item):shop.sellPrice(item,game.itemIdentification),
+                ...(known?{effect:item.effect??null,defense:item.defense,
+                    averageDamage:item.damage?item.damage.count*(item.damage.sides+1)/2+item.damage.bonus:0,
+                    blowsPerRound:item.type===modules.ItemType.Weapon?modules.warriorBlowsPerRound(item,p.strengthIndex,p.dexterityIndex):0,
+                    fuel:item.fuel??null}:{})};
+        });
+    }
+    function trade(mode,index) {
+        const offers=shopOffers(mode);
+        if (!Number.isInteger(index)||index<0||index>=offers.length) throw new Error('Invalid offer index');
+        const before=game.player.gold;
+        for(let page=0;page<Math.floor(index/5);page++)tap(']');
+        tap(String(index%5+1));
+        return {offer:offers[index],goldDelta:game.player.gold-before};
+    }
     // Full initial snapshot for benchmark verification only, not an observation.
     // Use the existing export format to check the actual runtime's generated
     // contents against simulate:levels, rather than hashing the input seed.
@@ -226,6 +280,6 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = fal
         };
     }
     // Test-only access for parity checks; never pass game or snapshotLevel to a bot policy.
-    return { tap, tick, observe, useInventoryItem, snapshotLevel, dispose, game, run, app, window };
+    return { tap, tick, observe, observeFrame: () => frames, useInventoryItem, progressionObservation, refuelInventoryItem, shopOffers, trade, snapshotLevel, dispose, game, run, app, window };
 }
 module.exports = { createRuntime, FRAME_MS, modules };
