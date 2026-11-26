@@ -2,6 +2,7 @@ import { BACKPACK_CAPACITY } from "../items/BackpackRules";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { equipmentPropertyLabels } from "../items/EquipmentProperties";
 import { isPermanentLight, lightDescription, lightKind, OIL_KIND_ID } from "../data/OriginalLight";
+import { originalRangedDescription } from "../data/OriginalRangedKinds";
 import { ARMOR_SLOTS, EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot, isJewellerySlot, isRingSlot } from "../items/EquipmentSlot";
 import { Assets, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
 import { Item, ItemType, ConsumableEffect } from "../items/Item";
@@ -86,7 +87,7 @@ export class HudRenderer extends Container {
         const context = player ? {
             level: player.level, strengthIndex: player.strengthIndex, dexterityIndex: player.dexterityIndex,
             temporaryToHit: player.temporaryToHitBonus,
-            armorToHit: Object.values(player.equippedArmorSlots).reduce((n, armour) => n + (armour?.toHit ?? 0), 0)
+            armorToHit: player.generalEquipmentToHit
         } : undefined;
         return equipmentComparison(item, worn, context);
     }
@@ -344,6 +345,7 @@ export class HudRenderer extends Container {
     }
 
     private invIcon(item: Item, x: number, y: number, size: number): void {
+        if(item.type===ItemType.Launcher||item.type===ItemType.Ammunition){this.invText(item.type===ItemType.Launcher?"⌒":"➶",x,y-size/2,size*.75,0xe3bb73,true);return;}
         if(item.equipmentSlot===EquipmentSlot.Light || item.originalKindId===OIL_KIND_ID){this.invText(item.originalKindId===OIL_KIND_ID?"◆":"♨",x,y-size/2,size*.75,0xe3bb73,true);return;}
         if(isJewellerySlot(item.equipmentSlot)){this.invText(isRingSlot(item.equipmentSlot)?"◉":"◇",x,y-size/2,size*.75,0xe3bb73,true);return;}
         const kind = item.type === ItemType.Weapon ? "weapon" : item.type === ItemType.Armor ? "armor"
@@ -443,7 +445,9 @@ export class HudRenderer extends Container {
             {item:armorSlots[EquipmentSlot.RingLeft],x:112,y:253,symbol:"◉",label:"RING L",slot:EquipmentSlot.RingLeft,compact:true},
             {item:armorSlots[EquipmentSlot.Amulet],x:150,y:253,symbol:"◇",label:"AMULET",slot:EquipmentSlot.Amulet,compact:true},
             {item:armorSlots[EquipmentSlot.RingRight],x:188,y:253,symbol:"◉",label:"RING R",slot:EquipmentSlot.RingRight,compact:true},
-            {item:armorSlots[EquipmentSlot.Light],x:226,y:253,symbol:"L",label:"LIGHT",slot:EquipmentSlot.Light,compact:true}
+            {item:armorSlots[EquipmentSlot.Light],x:226,y:253,symbol:"L",label:"LIGHT",slot:EquipmentSlot.Light,compact:true},
+            {item:armorSlots[EquipmentSlot.Launcher],x:112,y:113,symbol:"⌒",label:"BOW",slot:EquipmentSlot.Launcher,compact:true},
+            {item:armorSlots[EquipmentSlot.Ammunition],x:226,y:113,symbol:"➶",label:"AMMO",slot:EquipmentSlot.Ammunition,compact:true}
         ];
         for (const e of equipment) {
             const w=e.compact?36:64,h=e.compact?40:66;
@@ -458,6 +462,7 @@ export class HudRenderer extends Container {
             this.inventoryWindow.addChild(g);
             if (e.item) {
                 this.invIcon(e.item, e.x + w/2, e.y + h/2, e.compact?30:46);
+                if(e.item.quantity>1)this.invText(`×${e.item.quantity}`,e.x+w/2,e.y+2,10,0xffd57b,true);
                 const indicator = new Graphics().roundRect(e.x + 3, e.y + 3, w-6, h-6, 3)
                     .stroke({ color: 0xffd36b, width: this.selectedEquipment === e.slot ? 3 : 1 });
                 this.inventoryWindow.addChild(indicator);
@@ -496,6 +501,8 @@ export class HudRenderer extends Container {
                     const base = inventoryBaseComparison(item, equippedWeapon);
                     if (base) this.invText(base, x + 57, y + 59, 12, 0xcbb69b, true);
                 }
+            } else if (item.type===ItemType.Launcher||item.type===ItemType.Ammunition) {
+                this.invText(originalRangedDescription(item)??"",x+57,y+58,11,0xcbb69b,true);
             } else if (lightKind(item)) {
                 this.invText(isPermanentLight(item)?"Permanent light":`Fuel ${item.fuel ?? 0}`, x+57, y+58, 12, 0xcbb69b, true);
             } else if (item.type === ItemType.Armor) {
@@ -520,7 +527,7 @@ export class HudRenderer extends Container {
         if (item) {
             this.invText(this.displayItemName(item).slice(0, 32), 36, INVENTORY_LAYOUT.footerName.y, INVENTORY_LAYOUT.footerName.size, 0xffe2ad);
             this.invText(`${(item.weight/10).toFixed(1)} lb${item.quantity>1?" each":""}`, 408, INVENTORY_LAYOUT.footerName.y+3, 12, 0xcbb69b);
-            const detail = lightDescription(item) ?? (item.type !== ItemType.Consumable && !item.equipmentKnown
+            const detail = originalRangedDescription(item) ?? lightDescription(item) ?? (item.type !== ItemType.Consumable && !item.equipmentKnown
                 ? item.type === ItemType.Weapon && item.damage ? `Base damage: ${item.damage.count}d${item.damage.sides} | Magic unknown`
                     : item.type === ItemType.Armor && !isJewellerySlot(item.equipmentSlot) ? `Base AC: ${item.originalBaseDefense} | Magic unknown`
                     : "Unknown enchantments"

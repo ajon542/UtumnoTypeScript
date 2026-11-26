@@ -24,7 +24,7 @@ export class CombatSystem {
         if (player.isAfraid) return false;
         const weapon = player.equippedWeapon;
         {
-            const armorPenalty = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);
+            const armorPenalty = player.generalEquipmentToHit;
             if (!rollPlayerHit(player.level, weapon?.toHit ?? 0, armorPenalty, monster.originalArmorClass ?? 0, !player.isBlind && originalMonsterDetected(monster, player), Math.random, warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex) + (player.temporaryToHitBonus ?? 0))) return false;
         }
 
@@ -36,7 +36,7 @@ export class CombatSystem {
             const dice = weapon.damage;
             const baseRoll = DiceSystem.roll({ count: dice.count, sides: dice.sides, bonus: 0 });
             const originalKind = ORIGINAL_WEAPON_KINDS.find(kind => kind.sourceId === weapon.originalKindId);
-            const armorToHit = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);
+            const armorToHit = player.generalEquipmentToHit;
             const totalToHit = warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex) + (player.temporaryToHitBonus ?? 0)
                 + armorToHit + (weapon.toHit ?? 0);
             const multiplier = originalWeaponMultiplier(weapon.equipmentProperties?.flags ?? [], originalWeaponTargetFlags(monster.type));

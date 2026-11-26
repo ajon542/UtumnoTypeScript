@@ -1,3 +1,4 @@
+import { ORIGINAL_LAUNCHER_HOLD } from "../data/OriginalRangedData";
 import { EQUIPMENT_DEFENSE_FLAGS, equipmentAdjustedStat, type EquipmentFlag, type EquipmentStat } from "../items/EquipmentProperties";
 import type { CombatObserver } from "../systems/CombatTelemetry";
 import { EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot, isRingSlot } from "../items/EquipmentSlot";
@@ -635,11 +636,19 @@ export class Player extends Entity {
         return true;
     }
 
+    public get equippedLauncher(): Item | undefined { return this.equippedArmorSlots[EquipmentSlot.Launcher]; }
+    public get equippedAmmunition(): Item | undefined { return this.equippedArmorSlots[EquipmentSlot.Ammunition]; }
+    public get generalEquipmentToHit(): number {
+        const hold = ORIGINAL_LAUNCHER_HOLD[this.strengthIndex];
+        const heavyPenalty = this.equippedLauncher ? 2 * Math.min(0, hold - Math.floor(this.equippedLauncher.weight / 10)) : 0;
+        return heavyPenalty + Object.values(this.equippedArmorSlots).reduce((n, i) => n + (i?.type === ItemType.Launcher ? 0 : i?.toHit ?? 0), 0);
+    }
+
     public equipItem(item: Item, onOverflow?: (item: Item) => void): boolean {
         const index = this.inventory.indexOf(item);
         if (index < 0 || item.type === ItemType.Consumable) return false;
         let armorSlot: ArmorSlot | undefined;
-        if (item.type === ItemType.Armor) {
+        if (item.type === ItemType.Armor || item.type === ItemType.Launcher || item.type === ItemType.Ammunition) {
             const slot=item.equipmentSlot;
             if (!slot || !EQUIPPABLE_ARMOR_SLOTS.includes(slot as ArmorSlot)) return false;
             armorSlot = isRingSlot(slot) ? (!this.equippedArmorSlots[EquipmentSlot.RingLeft] ? EquipmentSlot.RingLeft :
@@ -650,11 +659,12 @@ export class Player extends Entity {
         if (previous?.cursed) return false;
         // Preflight the post-removal pack. Runtime callers can place displaced
         // equipment on the floor; callers without a floor sink remain atomic.
-        const remaining=this.inventory.flatMap(i=>i!==item?[i]:i.quantity>1?[Object.assign(cloneStockItem(i),{quantity:i.quantity-1})]:[]);
+        const quantity = item.type === ItemType.Ammunition ? item.quantity : 1;
+        const remaining=this.inventory.flatMap(i=>i!==item?[i]:i.quantity>quantity?[Object.assign(cloneStockItem(i),{quantity:i.quantity-quantity})]:[]);
         const overflow = previous && !canCarry(remaining,previous);
         if (overflow && !onOverflow) return false;
-        const equipped=item.quantity>1?cloneStockItem(item):item;
-        this.removeItem(item);
+        const equipped=item.quantity>quantity?cloneStockItem(item):item;
+        this.removeItem(item,quantity);
         if (previous && !overflow) this.addItem(previous);
         if (armorSlot) { equipped.equipmentSlot=armorSlot; this.equippedArmorSlots[armorSlot]=equipped; }
         else this.equippedWeapon=equipped;
@@ -691,7 +701,7 @@ export class Player extends Entity {
             level: this.level,
             strengthIndex: this.strengthIndex,
             dexterityIndex: this.dexterityIndex,
-            armorToHit: Object.values(this.equippedArmorSlots).reduce((n, armor) => n + (armor?.toHit ?? 0), 0),
+            armorToHit: this.generalEquipmentToHit,
             temporaryToHit: this.temporaryToHitBonus,
             monsterAC: 10
         };
@@ -714,7 +724,7 @@ export class Player extends Entity {
      * Non-weapon equipment damage bonuses are added here, after weapon multipliers.
      */
     public get attackPower(): number {
-        return warriorStrengthDamageBonus(this.strengthIndex) + Object.values(this.equippedArmorSlots).reduce((n,i)=>n+(i?.additionalDamage??0),0);
+        return warriorStrengthDamageBonus(this.strengthIndex) + Object.values(this.equippedArmorSlots).reduce((n,i)=>n+(i?.type===ItemType.Launcher?0:i?.type===ItemType.Ammunition?(i.damage?.bonus??0):(i?.additionalDamage??0)),0);
     }
 
     public get defensePower(): number {

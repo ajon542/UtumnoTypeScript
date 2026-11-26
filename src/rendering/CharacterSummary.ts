@@ -36,7 +36,7 @@ export function characterSummary(player: Player) {
         warriorAttackIntervalMs(weapon, WARRIOR_BASE_SPEED, player.strengthIndex, player.dexterityIndex),
         warriorAttackIntervalMs(weapon, speed, player.strengthIndex, player.dexterityIndex)
     );
-    const armorToHit = Object.values(player.equippedArmorSlots).reduce((n, item) => n + (item?.toHit ?? 0), 0);
+    const armorToHit = player.generalEquipmentToHit;
     const temporaryToHit = player.temporaryToHitBonus;
     const temporaryArmor = player.temporaryArmorBonus;
     const temporaryMaxHealth = player.temporaryMaxHealthBonus;

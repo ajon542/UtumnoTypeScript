@@ -11,7 +11,9 @@ export enum EquipmentSlot {
     RingRight = "ringRight",
     Amulet = "amulet",
     Cloak = "cloak",
-    Light = "light"
+    Light = "light",
+    Launcher = "launcher",
+    Ammunition = "ammunition"
 }
 
 export const ARMOR_SLOTS = [
@@ -31,9 +33,9 @@ export function isJewellerySlot(slot: EquipmentSlot | undefined): boolean {
     return isRingSlot(slot) || slot === EquipmentSlot.Amulet;
 }
 // Historical name: includes all non-weapon wearable slots used by the player and arena profile.
-export const EQUIPPABLE_ARMOR_SLOTS = [...ARMOR_SLOTS, EquipmentSlot.OffHand, EquipmentSlot.Cloak, ...JEWELLERY_SLOTS, EquipmentSlot.Light] as const;
+export const EQUIPPABLE_ARMOR_SLOTS = [...ARMOR_SLOTS, EquipmentSlot.OffHand, EquipmentSlot.Cloak, ...JEWELLERY_SLOTS, EquipmentSlot.Light, EquipmentSlot.Launcher, EquipmentSlot.Ammunition] as const;
 
 export type ArmorSlot = typeof EQUIPPABLE_ARMOR_SLOTS[number];
 
-/** Non-armour slots are reserved for later gameplay work. */
+/** All equipment slots including ranged equipment. */
 export const EQUIPMENT_SLOTS = Object.values(EquipmentSlot);

@@ -343,17 +343,18 @@ export class Game {
         if(item.type===ItemType.Consumable){item.quantity=quantity;if(!this.player.addItem(item))throw new Error("Backpack full.");}else{
             if(gear){
                 if([gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
-                if(!item.damage&&!(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)&&gear.toDamage!==0)throw new Error("To-damage does not apply to this item.");
+                if(!item.damage&&item.type!==ItemType.Launcher&&!(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)&&gear.toDamage!==0)throw new Error("To-damage does not apply to this item.");
                 const extra=normalizeEquipmentProperties(gear.equipmentProperties);
-                assertWeaponDamageProperties(extra,item.type===ItemType.Weapon&&!!item.damage);
+                assertWeaponDamageProperties(extra,(item.type===ItemType.Weapon||item.type===ItemType.Ammunition)&&!!item.damage);
                 item.equipmentProperties=normalizeEquipmentProperties({flags:[...(item.equipmentProperties?.flags??[]),...(extra?.flags??[])],statBonuses:{...item.equipmentProperties?.statBonuses,...extra?.statBonuses}});
                 item.toHit+=gear.toHit;
                 if(item.damage)item.damage={...item.damage,bonus:item.damage.bonus+gear.toDamage};
-                else if(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)item.additionalDamage+=gear.toDamage;
+                else if(item.type===ItemType.Launcher||isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)item.additionalDamage+=gear.toDamage;
                 if(item.type===ItemType.Armor)item.defense+=gear.toAC;
                 item.equipmentKnown=gear.known;item.cursed=item.cursed||gear.cursed;
                 item.originalMagicBaseValue=item.baseValue??item.value;
             }
+            if(item.type===ItemType.Ammunition)item.quantity=quantity;
             if(!this.player.canAddItem(item))throw new Error("Backpack full.");
             if(item.originalArtifactId!==undefined)this.groundItemSystem.artifacts.reserve(item.originalArtifactId);
             const carried=this.player.addItem(item)!;
@@ -370,14 +371,14 @@ export class Game {
         if(!item)throw new Error("No equipment in that slot.");
         if(item.originalArtifactId!==undefined)throw new Error("Original artifacts cannot be edited.");
         if(!gear||[gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
-        if((!item.damage&&!(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)&&gear.toDamage!==0)||(item.type!==ItemType.Armor&&gear.toAC!==0))throw new Error("Modifier does not apply to this item.");
+        if((!item.damage&&item.type!==ItemType.Launcher&&!(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)&&gear.toDamage!==0)||(item.type!==ItemType.Armor&&gear.toAC!==0))throw new Error("Modifier does not apply to this item.");
         const properties=normalizeEquipmentProperties(gear.equipmentProperties);
-        assertWeaponDamageProperties(properties,item.type===ItemType.Weapon&&!!item.damage);
+        assertWeaponDamageProperties(properties,(item.type===ItemType.Weapon||item.type===ItemType.Ammunition)&&!!item.damage);
         const before=this.exportArenaPlayer();
         item.originalMagicBaseValue ??= item.baseValue??item.value;
         item.toHit=gear.toHit;
         if(item.damage)item.damage={...item.damage,bonus:gear.toDamage};
-        else if(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)item.additionalDamage=gear.toDamage;
+        else if(item.type===ItemType.Launcher||isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)item.additionalDamage=gear.toDamage;
         if(item.type===ItemType.Armor)item.defense=item.originalBaseDefense+gear.toAC;
         item.equipmentProperties=properties;
         item.equipmentKnown=gear.known;item.cursed=gear.cursed;item.equipmentSensed=false;

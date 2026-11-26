@@ -5,11 +5,13 @@ import { lightDescription } from "../data/OriginalLight";
 import { EQUIPMENT_FLAGS, EQUIPMENT_STATS, isWeaponDamageFlag, WEAPON_DAMAGE_FLAGS, equipmentPropertyLabels, type EquipmentFlag } from "../items/EquipmentProperties";
 import { ARENA_ITEMS, type ArenaProfile, type ArenaGearOptions } from "../systems/ArenaProfile";
 import { EquipmentSlot, isJewellerySlot } from "../items/EquipmentSlot";
+import { originalRangedDescription } from "../data/OriginalRangedKinds";
 import { ItemType, type Item } from "../items/Item";
 
-const CATEGORIES = ["All", "Artifacts", "Egos", "Weapons", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Rings", "Amulets", "Lights", "Potions", "Scrolls", "Supplies"] as const;
+const CATEGORIES = ["All", "Artifacts", "Egos", "Weapons", "Launchers", "Ammunition", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Rings", "Amulets", "Lights", "Potions", "Scrolls", "Supplies"] as const;
 type Category = typeof CATEGORIES[number];
 const SLOT_CATEGORY: Partial<Record<EquipmentSlot, Category>> = {
+    [EquipmentSlot.Launcher]: "Launchers", [EquipmentSlot.Ammunition]: "Ammunition",
     [EquipmentSlot.Head]: "Head", [EquipmentSlot.Chest]: "Body", [EquipmentSlot.Hands]: "Hands",
     [EquipmentSlot.Legs]: "Legs", [EquipmentSlot.Feet]: "Feet", [EquipmentSlot.OffHand]: "Shields", [EquipmentSlot.Cloak]: "Cloaks", [EquipmentSlot.RingLeft]: "Rings", [EquipmentSlot.RingRight]: "Rings", [EquipmentSlot.Amulet]: "Amulets", [EquipmentSlot.Light]: "Lights"
 };
@@ -20,6 +22,8 @@ function categoryOf(item: Item): Category {
     if(item.originalArtifactId!==undefined)return "Artifacts";
     if(item.originalEgoId!==undefined)return "Egos";
     if (item.type === ItemType.Weapon) return "Weapons";
+    if (item.type === ItemType.Launcher) return "Launchers";
+    if (item.type === ItemType.Ammunition) return "Ammunition";
     if (item.type === ItemType.Armor) return SLOT_CATEGORY[item.equipmentSlot!] ?? "Supplies";
     if (/\bpotion\b/i.test(item.name)) return "Potions";
     if (/\bscroll\b/i.test(item.name)) return "Scrolls";
@@ -39,8 +43,9 @@ const entries = ARENA_ITEMS.flatMap(entry => {
 }).sort((a, b) => a.item.name.localeCompare(b.item.name) || a.id.localeCompare(b.id));
 
 function describeItem(item: Item): string {
+    const ranged=originalRangedDescription(item); if(ranged)return ranged;
     const light=lightDescription(item); if(light)return light;
-    if (item.type === ItemType.Weapon && item.damage) {
+    if ((item.type === ItemType.Weapon || item.type === ItemType.Ammunition) && item.damage) {
         const { count, sides, bonus } = item.damage;
         return `${count}d${sides}${bonus ? (bonus > 0 ? `+${bonus}` : bonus) : ""} damage · ${item.toHit >= 0 ? "+" : ""}${item.toHit} hit`;
     }
@@ -82,7 +87,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
     const equipLabel = document.createElement("label"); equipLabel.textContent = "Equip gear immediately ";
     const equip = document.createElement("input"); equip.type = "checkbox"; equip.checked = true;
     equip.addEventListener("change", () => render()); equipLabel.append(equip);
-    const quantityLabel = document.createElement("label"); quantityLabel.textContent = "Consumable quantity ";
+    const quantityLabel = document.createElement("label"); quantityLabel.textContent = "Stack quantity ";
     const quantity = document.createElement("input"); quantity.type = "number"; quantity.min = "1"; quantity.max = "99"; quantity.step = "1"; quantity.value = "1";
     quantity.style.cssText = "width:60px;background:#0c131c;color:white;border:1px solid #8a754f;padding:5px;font:inherit";
     quantityLabel.append(quantity); options.append(equipLabel, quantityLabel); root.append(options);
@@ -149,7 +154,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         for (const [label, slot] of slots) {
             const item=getWorn(profile,slot);
             const cell=document.createElement("div");cell.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere";
-            const name=document.createElement("span");name.textContent=`${label}: ${item?.name??"Empty"}${item?.originalEgoId!==undefined?` ${ORIGINAL_EGO_BY_ID.get(item.originalEgoId)?.suffix??""}`:""}${item?.originalArtifactId!==undefined?` ${ORIGINAL_ARTIFACT_BY_ID.get(item.originalArtifactId)?.suffix??""}`:""}${item?.fuel!==undefined?` (${item.fuel} fuel)`:""}`;cell.append(name);
+            const name=document.createElement("span");name.textContent=`${label}: ${item?.name??"Empty"}${item?.originalEgoId!==undefined?` ${ORIGINAL_EGO_BY_ID.get(item.originalEgoId)?.suffix??""}`:""}${item?.originalArtifactId!==undefined?` ${ORIGINAL_ARTIFACT_BY_ID.get(item.originalArtifactId)?.suffix??""}`:""}${item&&item.quantity>1?` x${item.quantity}`:""}${item?.fuel!==undefined?` (${item.fuel} fuel)`:""}`;cell.append(name);
             if(item&&item.originalArtifactId===undefined){const edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.setAttribute("aria-label",`Edit ${label}: ${item.name}`);edit.style.cssText=BUTTON_STYLE+";font-size:11px;padding:3px 6px;flex-shrink:0";edit.addEventListener("click",()=>{if(!active)return;const current=getWorn(actions.profile(),slot);if(!current)return;editing={slot,signature:JSON.stringify(current),item:current};setFields(current);custom.open=true;feedback.textContent="Editing equipped item. Apply changes to update it, or Cancel edit.";render();});cell.append(edit);}
             loadout.append(cell);
         }
@@ -172,8 +177,8 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         for(const [element,display] of [[categories,"flex"],[search,"block"],[options,"flex"],[results,"grid"],[navigation,"flex"]] as const)element.style.display=editing?"none":display;
         applyEdit.style.display=cancelEdit.style.display=editing?"":"none";
         applyEdit.disabled=cancelEdit.disabled=resetModifiers.disabled=!active;
-        damage.disabled=!!editing&&!editing.item.damage&&!(isJewellerySlot(editing.item.equipmentSlot)||editing.item.equipmentSlot===EquipmentSlot.Hands||editing.item.equipmentSlot===EquipmentSlot.Cloak);ac.disabled=!!editing&&editing.item.type!==ItemType.Armor;
-        for(const [flag,control] of flagFields) if(isWeaponDamageFlag(flag)) control.disabled=!!editing&&editing.item.type!==ItemType.Weapon;
+        damage.disabled=!!editing&&!editing.item.damage&&editing.item.type!==ItemType.Launcher&&!(isJewellerySlot(editing.item.equipmentSlot)||editing.item.equipmentSlot===EquipmentSlot.Hands||editing.item.equipmentSlot===EquipmentSlot.Cloak);ac.disabled=!!editing&&editing.item.type!==ItemType.Armor;
+        for(const [flag,control] of flagFields) if(isWeaponDamageFlag(flag)) control.disabled=!!editing&&editing.item.type!==ItemType.Weapon&&editing.item.type!==ItemType.Ammunition;
         search.placeholder = category === "All" ? "Search all items…" : `Search ${category.toLowerCase()}…`;
         results.replaceChildren();
         if (!matching.length) results.textContent = "No matching items. Try All or change your search.";
@@ -189,7 +194,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
             grant.setAttribute("aria-label", `${grant.textContent} ${(entry.item.originalEgoId!==undefined||entry.item.originalArtifactId!==undefined)?entry.item.equipmentLabel:entry.item.name}`); grant.disabled = !active;
             grant.addEventListener("click", () => {
                 if (!active) return;
-                const amount = gear ? 1 : Number(quantity.value);
+                const amount = gear && entry.item.type!==ItemType.Ammunition ? 1 : Number(quantity.value);
                 try {
                     if(editing)return;
                     const draft=gear?readFields():undefined;

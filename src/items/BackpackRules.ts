@@ -12,6 +12,11 @@ export function canStack(a: Item, b: Item): boolean {
         a.activationTimeout || b.activationTimeout) return false;
     if (a.type === ItemType.Consumable) return a.originalKindId === b.originalKindId &&
         a.name === b.name && a.effect === b.effect && a.strength === b.strength && a.baseValue === b.baseValue;
+    if (a.type === ItemType.Ammunition) {
+        // Source missiles can stack while unidentified, but actual bonuses and knowledge must match.
+        const key = (i: Item) => JSON.stringify([i.originalKindId,i.toHit,i.damage,i.defense,i.additionalDamage,i.cursed,i.equipmentKnown,i.originalEgoId??null,i.originalMagicBaseValue??null,i.baseValue??null,[...(i.equipmentProperties?.flags??[])].sort(),Object.entries(i.equipmentProperties?.statBonuses??{}).sort()]);
+        return key(a) === key(b);
+    }
     return a.equipmentKnown && b.equipmentKnown && a.fuel === b.fuel && sameShopListingItem(a,b,true);
 }
 export function validPackStack(item: Item): boolean {

@@ -46,7 +46,7 @@ export class PlayerCombatSystem {
         this.observer?.({kind:hit?"player-hit":"player-miss", monster:monster.type, weapon:weaponName, weaponBaseName:player.equippedWeapon?.name??"Unarmed", weaponEgoId:player.equippedWeapon?.originalEgoId??null, weaponArtifactId:player.equippedWeapon?.originalArtifactId??null, hpLost:damage, before:healthBefore, after:monster.health, cooldownMs:effectiveInterval, ...(breakdown?{damageBreakdown:breakdown}:{})});
         // Diagnostic only: do not alter or add any RNG calls to original melee.
         const accuracy = (() => {
-            const armorToHit = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);
+            const armorToHit = player.generalEquipmentToHit;
             const weaponToHit = player.equippedWeapon?.toHit ?? 0;
             const statToHit = (warriorStatToHitBonus(player.strengthIndex, player.dexterityIndex) + (player.temporaryToHitBonus ?? 0));
             const quality = meleeAttackQuality(player.level, weaponToHit, armorToHit, statToHit);

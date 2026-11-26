@@ -1,3 +1,4 @@
+import { originalRangedKind } from "../data/OriginalRangedData";
 import { ORIGINAL_KIND_WEIGHTS } from "../data/OriginalItemWeights";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
@@ -14,7 +15,9 @@ import { ARMOR_DEFINITIONS, WEARABLE_ARMOR_DEFINITIONS } from "../data/ArmorConf
 export enum ItemType {
     Weapon,
     Armor,
-    Consumable
+    Consumable,
+    Launcher,
+    Ammunition
 }
 
 export enum ConsumableEffect {
@@ -103,7 +106,7 @@ export class Item {
         this.type = type;
         const properties = normalizeEquipmentProperties(options.equipmentProperties);
         if (properties && type === ItemType.Consumable) throw new Error("Consumables cannot grant equipment properties.");
-        assertWeaponDamageProperties(properties, type === ItemType.Weapon && !!options.damage);
+        assertWeaponDamageProperties(properties, (type === ItemType.Weapon || type === ItemType.Ammunition) && !!options.damage);
         this.equipmentProperties = properties;
         this.effect = options.effect;
         this.baseValue = options.baseValue;
@@ -111,9 +114,13 @@ export class Item {
         this.defense = options.defense ?? 0;
         this.strength = options.strength ?? 0;
         // Existing whole-outfit armour is treated as chest armour during migration.
-        this.equipmentSlot = options.equipmentSlot ?? (type === ItemType.Armor ? EquipmentSlot.Chest : type === ItemType.Weapon ? EquipmentSlot.MainHand : undefined);
+        this.equipmentSlot = options.equipmentSlot ?? (type === ItemType.Armor ? EquipmentSlot.Chest : type === ItemType.Weapon ? EquipmentSlot.MainHand : type === ItemType.Launcher ? EquipmentSlot.Launcher : type === ItemType.Ammunition ? EquipmentSlot.Ammunition : undefined);
         this.additionalDamage = options.additionalDamage ?? 0;
-        if (!Number.isSafeInteger(this.additionalDamage) || Math.abs(this.additionalDamage)>1000 || (this.additionalDamage && (type!==ItemType.Armor || !(isJewellerySlot(this.equipmentSlot)||this.equipmentSlot===EquipmentSlot.Hands||this.equipmentSlot===EquipmentSlot.Cloak)))) throw new Error("Invalid equipment damage bonus.");
+        if ((type === ItemType.Launcher || type === ItemType.Ammunition) &&
+            (this.equipmentSlot !== (type === ItemType.Launcher ? EquipmentSlot.Launcher : EquipmentSlot.Ammunition) ||
+            (type === ItemType.Launcher ? ![73,74,75,76,77].includes(options.originalKindId ?? -1) || !!options.damage : ![78,79,80,81,82,83].includes(options.originalKindId ?? -1) || !options.damage))) throw new Error("Invalid ranged equipment.");
+        if (type !== ItemType.Launcher && type !== ItemType.Ammunition && (this.equipmentSlot === EquipmentSlot.Launcher || this.equipmentSlot === EquipmentSlot.Ammunition)) throw new Error("Invalid ranged slot.");
+        if (!Number.isSafeInteger(this.additionalDamage) || Math.abs(this.additionalDamage)>1000 || (this.additionalDamage && (type!==ItemType.Launcher && (type!==ItemType.Armor || !(isJewellerySlot(this.equipmentSlot)||this.equipmentSlot===EquipmentSlot.Hands||this.equipmentSlot===EquipmentSlot.Cloak))))) throw new Error("Invalid equipment damage bonus.");
         this.visualId = options.visualId;
         this.toHit = options.toHit ?? 0;
         this.attackIntervalMs = options.attackIntervalMs;
@@ -175,7 +182,7 @@ export class Item {
         if(this.cursed) return "cursed";
         if(this.originalEgoId!==undefined) return ORIGINAL_EGO_BY_ID.get(this.originalEgoId)?.cost===0 ? "broken" : "excellent";
         if(isJewellerySlot(this.equipmentSlot)) return this.equipmentProperties || this.toHit>0 || this.additionalDamage>0 || this.defense>0 ? "good" : "average";
-        const bonus = this.type === ItemType.Weapon ? this.toHit + (this.damage?.bonus ?? 0) : this.defense-this.originalBaseDefense;
+        const bonus = (this.type === ItemType.Weapon || this.type === ItemType.Launcher || this.type === ItemType.Ammunition) ? this.toHit + (this.damage?.bonus ?? this.additionalDamage) : this.defense-this.originalBaseDefense;
         return bonus > 0 ? "good" : "average";
     }
 
@@ -192,7 +199,7 @@ export class Item {
         const artifact=this.originalArtifactId===undefined?undefined:ORIGINAL_ARTIFACT_BY_ID.get(this.originalArtifactId);
         const identifiedName = artifact ? `${base} ${artifact.suffix}` : ego ? `${base} ${ego.suffix}` : base;
         const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
-        const bonus = this.equipmentSlot===EquipmentSlot.Light ? "" : this.type === ItemType.Weapon ? ` (${signed(this.toHit)},${signed(this.damage?.bonus ?? 0)})` : ` [${this.originalBaseDefense},${signed(this.defense-this.originalBaseDefense)}]`;
+        const bonus = this.equipmentSlot===EquipmentSlot.Light ? "" : (this.type === ItemType.Weapon || this.type === ItemType.Launcher || this.type === ItemType.Ammunition) ? ` (${signed(this.toHit)},${signed(this.damage?.bonus ?? this.additionalDamage)})` : ` [${this.originalBaseDefense},${signed(this.defense-this.originalBaseDefense)}]`;
         return (this.originalMagicBaseValue === undefined ? this.name : identifiedName + bonus) + (this.cursed ? " {cursed}" : "");
     }
 
@@ -203,6 +210,14 @@ export class Item {
             const statValues=Object.values(this.equipmentProperties?.statBonuses??{});
             if(!this.baseValue || this.defense<0 || this.toHit<0 || this.additionalDamage<0 || statValues.some(n=>n<0))return 0;
             return this.baseValue + 100*(this.toHit+this.additionalDamage+this.defense) + 200*statValues.reduce((sum,n)=>sum+n,0);
+        }
+        if (this.type === ItemType.Launcher || this.type === ItemType.Ammunition) {
+            const k = originalRangedKind(this.originalKindId)!;
+            const bonus = this.toHit + (this.damage?.bonus ?? this.additionalDamage);
+            if (bonus < 0) return 0;
+            const extraDice = k.dice && this.damage && this.damage.sides === k.dice[1]
+                ? Math.max(0, this.damage.count - k.dice[0]) * this.damage.sides : 0;
+            return (this.originalMagicBaseValue ?? this.baseValue ?? k.value) + (this.type === ItemType.Ammunition ? 5 : 100) * (bonus + extraDice);
         }
         if (this.originalMagicBaseValue !== undefined) {
             // Source base-kind + ego cost; ordinary numeric valuation remains unchanged.

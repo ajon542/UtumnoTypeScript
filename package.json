@@ -25,6 +25,7 @@
     "validate:arena-reliability": "node scripts/validate-arena-reliability.cjs",
     "validate:arena-series": "node scripts/validate-arena-series.cjs",
     "validate:arena-simulation": "node scripts/validate-arena-simulation.cjs",
+    "validate:ranged-foundations": "node scripts/validate-ranged-foundations.cjs",
     "validate:encumbrance": "node scripts/validate-encumbrance.cjs",
     "validate:inventory-management": "node scripts/validate-inventory-management.cjs",
     "validate:inventory-weight": "node scripts/validate-inventory-weight.cjs",

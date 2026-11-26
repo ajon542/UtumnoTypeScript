@@ -1,3 +1,4 @@
+import { ORIGINAL_RANGED_KINDS, createOriginalRangedItem } from "../data/OriginalRangedKinds";
 import { BACKPACK_CAPACITY, MAX_BACKPACK_STACK, validPackStack } from "../items/BackpackRules";
 import { createOriginalLight, ORIGINAL_LIGHT_KINDS } from "../data/OriginalLight";
 import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
@@ -31,6 +32,7 @@ const egoExamples=ORIGINAL_EGO_KINDS.flatMap(ego=>{
 export const ARENA_ITEMS = [
     ...egoExamples,
     ...ORIGINAL_ARTIFACT_KINDS.filter(isOriginalArtifactSupported).map(a=>({id:`artifact:${a.id}`,label:`Artifact — ${createOriginalArtifact(a,true).equipmentLabel}`,create:()=>createOriginalArtifact(a,true)})),
+    ...ORIGINAL_RANGED_KINDS.map(k=>({id:`original:${k.id}`,label:`${k.multiplier ? "Launcher" : "Ammunition"} — ${k.name}`,create:()=>createOriginalRangedItem(k.id)!})),
     ...ORIGINAL_WEAPON_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Weapon — ${k.name}`,create:()=>createBaseOriginalWeapon(k)})),
     ...ORIGINAL_ARMOR_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Armour — ${k.name}`,create:()=>createBaseOriginalArmor(k)})),
     ...WEAPON_DEFINITIONS.map((k,i)=>({id:`weapon:${i}`,label:`Weapon — ${k.name} (adapter)`,create:()=>createWeaponItem(k,k.damageOptions[0])})),
@@ -69,10 +71,10 @@ function checkInt(v:unknown,min:number,max:number,label:string):number {
     if(typeof v!=="number"||!Number.isSafeInteger(v)||v<min||v>max) throw new Error(`Invalid ${label}.`);return v;
 }
 function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowledge"]} {
-    if(!raw||typeof raw.name!=="string"||!raw.name.trim()||raw.name.length>200||![ItemType.Weapon,ItemType.Armor,ItemType.Consumable].includes(raw.type)) throw new Error("Invalid item.");
+    if(!raw||typeof raw.name!=="string"||!raw.name.trim()||raw.name.length>200||![ItemType.Weapon,ItemType.Armor,ItemType.Consumable,ItemType.Launcher,ItemType.Ammunition].includes(raw.type)) throw new Error("Invalid item.");
     const quantity=checkInt(raw.quantity,1,MAX_BACKPACK_STACK,"quantity");
     if(!["known","tried","unknown"].includes(raw.knowledge))throw new Error("Invalid item knowledge.");
-    if(raw.type===ItemType.Weapon&&!raw.damage)throw new Error("Missing weapon dice.");
+    if((raw.type===ItemType.Weapon||raw.type===ItemType.Ammunition)&&!raw.damage)throw new Error("Missing weapon dice.");
     if(raw.damage){checkInt(raw.damage.count,1,100,"dice count");checkInt(raw.damage.sides,1,1000,"dice sides");checkInt(raw.damage.bonus,-1000,1000,"damage bonus");}
     if(raw.type===ItemType.Armor&&!EQUIPPABLE_ARMOR_SLOTS.includes(raw.equipmentSlot as typeof EQUIPPABLE_ARMOR_SLOTS[number]))throw new Error("Unsupported armour slot.");
     if(raw.type===ItemType.Consumable&&raw.effect!==undefined&&(typeof raw.effect!=="number"||typeof ConsumableEffect[raw.effect]!=="string"))throw new Error("Unsupported consumable effect.");
@@ -113,7 +115,7 @@ export function applyArenaProfile(p:Player, knowledge:ItemIdentification, raw:Ar
     const artifactIds=[...inv,...armor,...(weapon?[weapon]:[])].map(a=>a.item.originalArtifactId).filter(id=>id!==undefined);
     if(new Set(artifactIds).size!==artifactIds.length)throw new Error("Duplicate original artifact in profile.");
     if(weapon&&(weapon.item.type!==ItemType.Weapon||weapon.item.quantity!==1))throw new Error("Invalid weapon slot.");
-    if(armor.some(a=>a.item.type!==ItemType.Armor||a.item.quantity!==1)||new Set(armor.map(a=>a.item.equipmentSlot)).size!==armor.length)throw new Error("Invalid armour slots.");
+    if(armor.some(a=>![ItemType.Armor,ItemType.Launcher,ItemType.Ammunition].includes(a.item.type)||(a.item.type!==ItemType.Ammunition&&a.item.quantity!==1))||new Set(armor.map(a=>a.item.equipmentSlot)).size!==armor.length)throw new Error("Invalid armour slots.");
     p.debugRestoreHitPointProgression(progression);p.debugSetLevel(level);p.health=hp;p.gold=gold;p.experience=xp;p.experienceFraction=fraction;
     Object.assign(p.currentStats,stats);p.strengthIndex=statIndex(stats.str);p.dexterityIndex=statIndex(stats.dex);Object.assign(p.statusDefenses,defenses);
     p.inventory.splice(0,p.inventory.length,...inv.map(a=>a.item));p.equippedWeapon=weapon?.item;
