@@ -4,6 +4,7 @@ import { Monster } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { TreasureChest } from "../entities/TreasureChest";
 import { TreasureChestRendererManager } from "../rendering/TreasureChestRendererManager";
+import { Item } from "../items/Item";
 import { LootDrop } from "../items/LootDrop";
 import { rollChestGold, rollChestEquipment } from "../data/ChestRewardConfig";
 import { LootSystem } from "./LootSystem";
@@ -48,22 +49,23 @@ export class TreasureChestSystem {
         }
     }
 
-    public open(chest: TreasureChest, player: Player, depth: number): LootDrop {
+    public open(chest: TreasureChest, player: Player, depth: number): LootDrop & {overflow: Item[]} {
         const gold = rollChestGold(depth);
-        const items = [];
+        const items: Item[] = [];
+        const overflow: Item[] = [];
 
         player.addGold(gold);
 
         if (rollChestEquipment()) {
             const item = this.lootSystem.generateItem(depth);
-            player.addItem(item);
-            items.push(item);
+            if (player.addItem(item)) items.push(item);
+            else overflow.push(item);
         }
 
         this.chests = this.chests.filter(existing => existing !== chest);
         this.renderers.remove(chest);
 
-        return { gold, items };
+        return { gold, items, overflow };
     }
 
     public getChestAt(x: number, y: number): TreasureChest | undefined {

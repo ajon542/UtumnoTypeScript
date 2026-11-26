@@ -14,7 +14,8 @@ function scenario() {
         assert.equal(initial.gold, 100);
         assert.equal(initial.hp, 19);
         assert.equal(initial.weapon, null);
-        assert.equal(initial.inventory.length, 8);
+        assert.equal(initial.inventory.length, 5);
+        assert.equal(initial.inventory.find(i=>i.name==='Torch').quantity,4);
         assert(initial.tiles.some(row => row.includes('?')));
         const player = r.game.player;
         r.tap('i');

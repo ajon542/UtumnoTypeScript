@@ -8,7 +8,8 @@ import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
 import { LootSystem } from "./LootSystem";
-import { Item, ItemType } from "../items/Item";
+import { Item } from "../items/Item";
+import { cloneStockItem } from "../items/ItemFactory";
 import { LootDrop } from "../items/LootDrop";
 
 export class GroundItemSystem {
@@ -86,14 +87,14 @@ export class GroundItemSystem {
         );
     }
 
-    public pickup(player: Player, depth: number): LootDrop | null {
+    public pickup(player: Player, depth: number): (LootDrop & {blocked?: boolean}) | null {
         const bags = this.groundItems.filter(
             item => item.x === player.x && item.y === player.y
         );
 
         if (bags.length === 0) return null;
 
-        const collected: LootDrop = {
+        const collected: LootDrop & {blocked?: boolean} = {
             gold: 0,
             items: []
         };
@@ -102,19 +103,32 @@ export class GroundItemSystem {
             player.addGold(groundItem.loot.gold);
             collected.gold += groundItem.loot.gold;
 
-            for (const item of groundItem.loot.items) {
-                player.addItem(item);
+            groundItem.loot.gold=0;
+            groundItem.loot.items=groundItem.loot.items.filter(item=>{
+                const entry=player.addItem(item);
+                if (!entry) { collected.blocked=true; return true; }
+                // Keep the pickup notification quantity independent of later merges.
+                const earlier=collected.items.indexOf(entry);
+                if (entry!==item && earlier>=0) {
+                    collected.items[earlier]=Object.assign(cloneStockItem(entry),{quantity:entry.quantity-item.quantity});
+                }
                 collected.items.push(item);
+                return false;
+            });
+            if (groundItem.isEmpty) {
+                this.groundItems=this.groundItems.filter(item=>item!==groundItem);
+                this.renderers.remove(groundItem);
             }
-
-            this.groundItems = this.groundItems.filter(
-                item => item !== groundItem
-            );
-
-            this.renderers.remove(groundItem);
         }
 
-        return collected;
+        return collected.gold || collected.items.length || collected.blocked ? collected : null;
+    }
+
+    public dropLoot(x: number, y: number, loot: LootDrop): void {
+        const pile=new GroundItem(x,y,loot);
+        if (pile.isEmpty) return;
+        this.groundItems.push(pile);
+        this.renderers.add(pile);
     }
 
     public dropItem(player: Player, item: Item): boolean {
@@ -124,16 +138,7 @@ export class GroundItemSystem {
             return false;
         }
 
-        const droppedItem = item.type === ItemType.Consumable
-            ? new Item(item.name, item.type, {
-                effect: item.effect,
-                baseValue: item.baseValue,
-                damage: item.damage,
-                defense: item.defense,
-                strength: item.strength,
-                originalKindId: item.originalKindId
-            })
-            : item;
+        const droppedItem = item.quantity > 1 ? cloneStockItem(item) : item;
 
         if (!player.removeItem(item)) return false;
 

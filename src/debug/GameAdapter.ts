@@ -150,7 +150,7 @@ export class GameAdapter {
         const item = createOriginalConsumable(kind);
         if (!item) return false;
         // This is the same item factory and inventory stacking path used by real loot.
-        this.internals.player.addItem(item);
+        if (!this.internals.player.addItem(item)) return false;
         this.refreshItemInventory();
         console.log(`[UTUMNO][ITEM][DEV][GIVE] ${kind.name} | Shown as ${this.internals.itemIdentification.displayName(item)}`);
         return true;

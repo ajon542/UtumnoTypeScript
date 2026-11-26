@@ -1,3 +1,4 @@
+import { ORIGINAL_KIND_WEIGHTS } from "../data/OriginalItemWeights";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
 import { ORIGINAL_EGO_BY_ID, isOriginalEgoSupported, originalEgoTickets } from "../data/OriginalEgos";
@@ -58,6 +59,12 @@ export interface ItemOptions {
 
 export class Item {
     public quantity = 1;
+    /** Source unit weight in tenths of a pound. Legacy synthetic items have no source weight. */
+    public get weight(): number {
+        return (this.originalArtifactId === undefined ? undefined : ORIGINAL_ARTIFACT_BY_ID.get(this.originalArtifactId)?.weight)
+            ?? (this.originalKindId === undefined ? 0 : ORIGINAL_KIND_WEIGHTS[this.originalKindId] ?? 0);
+    }
+    public get totalWeight(): number { return this.weight * this.quantity; }
     public fuel?: number;
     public equipmentProperties?: EquipmentProperties;
     public equipmentKnown: boolean;

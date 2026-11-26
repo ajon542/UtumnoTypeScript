@@ -1,4 +1,4 @@
-import { cloneSoldConsumable } from "../items/ItemFactory";
+import { cloneStockItem } from "../items/ItemFactory";
 import { ItemIdentification } from "../systems/ItemIdentification";
 import { originalKnownTradeValue, originalApparentTradeValue, shopSellOffer } from "./ShopTradePricing";
 
@@ -49,12 +49,14 @@ export class Shop {
 
         this.setCharisma(player.effectiveStat("chr"));
         const price=this.buyPrice(item);
-        if (!Number.isSafeInteger(price) || price <= 0 || !player.spendGold(price)) {
+        const purchased = item.quantity > 1 ? cloneStockItem(item) : item;
+        if (!player.canAddItem(purchased) || !Number.isSafeInteger(price) || price <= 0 || !player.spendGold(price)) {
             return false;
         }
 
-        this.inventory.splice(index, 1);
-        player.addItem(item);
+        if (item.quantity > 1) item.quantity--;
+        else this.inventory.splice(index, 1);
+        player.addItem(purchased);
 
         return true;
     }
@@ -75,6 +77,7 @@ export class Shop {
         // Do not identify an item merely to test whether it will fit.
         if(this.original && shopListings(this.inventory,true).length>=24 &&
             !this.inventory.some(stock=>sameShopListingItem(stock,item,true)))return false;
+        const sold = item.quantity > 1 || item.type===ItemType.Consumable ? cloneStockItem(item) : item;
         if (!Number.isSafeInteger(offer) || offer <= 0 || !player.removeItem(item)) {
             return false;
         }
@@ -85,16 +88,13 @@ export class Shop {
         // to the player, including any copies remaining in their inventory.
         knowledge?.identify(item);
         if(item.type!==ItemType.Consumable) item.equipmentKnown=true;
+        if(sold.type!==ItemType.Consumable) sold.equipmentKnown=true;
 
         // The shop identifies what it has just purchased. Worthless items are
         // discarded rather than offered back to the player as normal stock.
         if ((this.original?originalKnownTradeValue(item):item.value) > 0) {
             // Sold items join the END of shop stock, never the front.
-            if (item.type === ItemType.Consumable) {
-                this.inventory.push(cloneSoldConsumable(item));
-            } else {
-                this.inventory.push(item);
-            }
+            this.inventory.push(sold);
         }
 
         return true;

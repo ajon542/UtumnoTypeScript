@@ -1,3 +1,4 @@
+import { BACKPACK_CAPACITY, MAX_BACKPACK_STACK, validPackStack } from "../items/BackpackRules";
 import { createOriginalLight, ORIGINAL_LIGHT_KINDS } from "../data/OriginalLight";
 import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
 import { normalizeEquipmentProperties, type EquipmentProperties } from "../items/EquipmentProperties";
@@ -38,7 +39,7 @@ export const ARENA_ITEMS = [
     ...ORIGINAL_JEWELLERY_KINDS.map(k=>({id:`original:${k.id}`,label:`Jewellery — ${k.name}`,create:()=>createOriginalJewellery(k,k.depth,()=>0.5,true)})),
     ...ORIGINAL_CONSUMABLE_KINDS.map(k=>({id:`original:${k.id}`,label:`Consumable — ${k.name}`,create:()=>createOriginalConsumable(k)})),
     ...CONSUMABLE_DEFINITIONS.map((k,i)=>({id:`consumable:${i}`,label:`Consumable — ${k.name}`,create:()=>createConsumableItem(k)})),
-    {id:"starting:food",label:"Supply — Ration of Food",create:()=>new Item("Ration of Food",ItemType.Consumable,{baseValue:5})},
+    {id:"starting:food",label:"Supply — Ration of Food",create:()=>new Item("Ration of Food",ItemType.Consumable,{baseValue:5,originalKindId:21})},
     ...ORIGINAL_LIGHT_KINDS.map(k=>({id:`original:${k.id}`,label:`Light — ${k.name}`,create:()=>createOriginalLight(k.id)!})),
     {id:"original:348",label:"Supply — Flask of Oil",create:()=>createOriginalLight(348)!},
     {id:"starting:torch",label:"Light — Torch (legacy alias)",create:()=>createOriginalLight(346)!}
@@ -69,8 +70,7 @@ function checkInt(v:unknown,min:number,max:number,label:string):number {
 }
 function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowledge"]} {
     if(!raw||typeof raw.name!=="string"||!raw.name.trim()||raw.name.length>200||![ItemType.Weapon,ItemType.Armor,ItemType.Consumable].includes(raw.type)) throw new Error("Invalid item.");
-    const quantity=checkInt(raw.quantity,1,999,"quantity");
-    if(raw.type!==ItemType.Consumable&&quantity!==1)throw new Error("Equipment cannot stack.");
+    const quantity=checkInt(raw.quantity,1,MAX_BACKPACK_STACK,"quantity");
     if(!["known","tried","unknown"].includes(raw.knowledge))throw new Error("Invalid item knowledge.");
     if(raw.type===ItemType.Weapon&&!raw.damage)throw new Error("Missing weapon dice.");
     if(raw.damage){checkInt(raw.damage.count,1,100,"dice count");checkInt(raw.damage.sides,1,1000,"dice sides");checkInt(raw.damage.bonus,-1000,1000,"damage bonus");}
@@ -97,12 +97,12 @@ function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowled
     }
     for(const field of ["equipmentKnown","cursed","equipmentSensed"] as const)if(raw[field]!==undefined&&typeof raw[field]!=="boolean")throw new Error(`Invalid ${field}.`);
     if(raw.originalMagicBaseValue!==undefined)checkInt(raw.originalMagicBaseValue,0,1000000,"magic base value");
-    const item=new Item(raw.name,raw.type,{...raw,equipmentKnown:raw.type===ItemType.Consumable||raw.knowledge==="known",damage:raw.damage?{...raw.damage}:undefined});item.quantity=quantity;return {item,knowledge:raw.knowledge};
+    const item=new Item(raw.name,raw.type,{...raw,equipmentKnown:raw.type===ItemType.Consumable||raw.knowledge==="known",damage:raw.damage?{...raw.damage}:undefined});item.quantity=quantity;if(!validPackStack(item))throw new Error("Invalid backpack stack.");return {item,knowledge:raw.knowledge};
 }
 /** Validate and reconstruct before mutating the active test character. This is a
  * loadout, not a save game: timers, movement and in-progress combat are excluded. */
 export function applyArenaProfile(p:Player, knowledge:ItemIdentification, raw:ArenaProfile):void {
-    if(!raw||raw.version!==1||!Array.isArray(raw.inventory)||raw.inventory.length>250||!Array.isArray(raw.armour)||raw.armour.length>EQUIPPABLE_ARMOR_SLOTS.length||!Array.isArray(raw.hpProgression)||raw.hpProgression.length!==50||!raw.stats||!raw.defenses)throw new Error("Invalid arena profile.");
+    if(!raw||raw.version!==1||!Array.isArray(raw.inventory)||raw.inventory.length>BACKPACK_CAPACITY||!Array.isArray(raw.armour)||raw.armour.length>EQUIPPABLE_ARMOR_SLOTS.length||!Array.isArray(raw.hpProgression)||raw.hpProgression.length!==50||!raw.stats||!raw.defenses)throw new Error("Invalid arena profile.");
     const level=checkInt(raw.level,1,50,"level"),gold=checkInt(raw.gold,0,1000000000,"gold"),xp=checkInt(raw.xp,0,1000000000,"XP"),fraction=checkInt(raw.xpFraction,0,65535,"XP fraction");
     const progression=raw.hpProgression.map((v,i)=>checkInt(v,i?raw.hpProgression[i-1]+1:19,i?raw.hpProgression[i-1]+19:19,"HP progression"));
     const hp=checkInt(raw.hp,1,progression[level-1],"HP");
@@ -112,8 +112,8 @@ export function applyArenaProfile(p:Player, knowledge:ItemIdentification, raw:Ar
     const inv=raw.inventory.map(parseItem),weapon=raw.weapon===null?null:parseItem(raw.weapon),armor=raw.armour.map(parseItem);
     const artifactIds=[...inv,...armor,...(weapon?[weapon]:[])].map(a=>a.item.originalArtifactId).filter(id=>id!==undefined);
     if(new Set(artifactIds).size!==artifactIds.length)throw new Error("Duplicate original artifact in profile.");
-    if(weapon&&weapon.item.type!==ItemType.Weapon)throw new Error("Invalid weapon slot.");
-    if(armor.some(a=>a.item.type!==ItemType.Armor)||new Set(armor.map(a=>a.item.equipmentSlot)).size!==armor.length)throw new Error("Invalid armour slots.");
+    if(weapon&&(weapon.item.type!==ItemType.Weapon||weapon.item.quantity!==1))throw new Error("Invalid weapon slot.");
+    if(armor.some(a=>a.item.type!==ItemType.Armor||a.item.quantity!==1)||new Set(armor.map(a=>a.item.equipmentSlot)).size!==armor.length)throw new Error("Invalid armour slots.");
     p.debugRestoreHitPointProgression(progression);p.debugSetLevel(level);p.health=hp;p.gold=gold;p.experience=xp;p.experienceFraction=fraction;
     Object.assign(p.currentStats,stats);p.strengthIndex=statIndex(stats.str);p.dexterityIndex=statIndex(stats.dex);Object.assign(p.statusDefenses,defenses);
     p.inventory.splice(0,p.inventory.length,...inv.map(a=>a.item));p.equippedWeapon=weapon?.item;

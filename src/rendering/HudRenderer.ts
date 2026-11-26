@@ -1,3 +1,4 @@
+import { BACKPACK_CAPACITY } from "../items/BackpackRules";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { equipmentPropertyLabels } from "../items/EquipmentProperties";
 import { isPermanentLight, lightDescription, lightKind, OIL_KIND_ID } from "../data/OriginalLight";
@@ -394,7 +395,8 @@ export class HudRenderer extends Container {
         }
         this.invText("EQUIPMENT", 34, 91, 17);
         this.invText(this.identifyingTarget ? "SELECT UNKNOWN ITEM" : "BACKPACK", 379, 91, 17);
-        this.invText(`${items.length} items`, 671, 92, 14);
+        const carriedWeight=[...new Set([...items,...(equippedWeapon?[equippedWeapon]:[]),...Object.values(armorSlots),...(equippedArmor?[equippedArmor]:[])])].reduce((n,i)=>n+(i?.totalWeight??0),0);
+        if (!this.identifyingTarget) this.invText(`${(carriedWeight/10).toFixed(1)} lbs  ·  ${items.length}/${BACKPACK_CAPACITY}`, 594, 92, 13);
         // Equipment area: use actual character sprite, not an image of a different hero.
         const portrait = new Graphics().roundRect(INVENTORY_LAYOUT.portrait.x, INVENTORY_LAYOUT.portrait.y,
             INVENTORY_LAYOUT.portrait.width, INVENTORY_LAYOUT.portrait.height, 7).fill(0x33261e)
@@ -497,7 +499,8 @@ export class HudRenderer extends Container {
         this.invButton("▶", 635, 372, 40, 32, () => this.changeInventoryPage(1, items, equippedWeapon, equippedArmor), this.inventoryPage < totalPages - 1);
         const item = this.selectedEquipment === "weapon" ? equippedWeapon : this.selectedEquipment ? armorSlots[this.selectedEquipment as ArmorSlot] ?? (this.selectedEquipment === EquipmentSlot.Chest ? equippedArmor : undefined) : items[this.selectedInventoryIndex];
         if (item) {
-            this.invText(this.displayItemName(item).slice(0, 37), 36, INVENTORY_LAYOUT.footerName.y, INVENTORY_LAYOUT.footerName.size, 0xffe2ad);
+            this.invText(this.displayItemName(item).slice(0, 32), 36, INVENTORY_LAYOUT.footerName.y, INVENTORY_LAYOUT.footerName.size, 0xffe2ad);
+            this.invText(`${(item.weight/10).toFixed(1)} lb${item.quantity>1?" each":""}`, 408, INVENTORY_LAYOUT.footerName.y+3, 12, 0xcbb69b);
             const detail = lightDescription(item) ?? (item.type !== ItemType.Consumable && !item.equipmentKnown
                 ? item.type === ItemType.Weapon && item.damage ? `Base damage: ${item.damage.count}d${item.damage.sides} | Magic unknown`
                     : item.type === ItemType.Armor && !isJewellerySlot(item.equipmentSlot) ? `Base AC: ${item.originalBaseDefense} | Magic unknown`

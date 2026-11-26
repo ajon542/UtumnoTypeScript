@@ -143,7 +143,7 @@ export class ShopSystem {
                     ? `Purchased ${item.name} for ${price} gold.`
                     : player.gold < price
                         ? `Not enough gold! Need ${price - player.gold} more.`
-                        : `Unable to purchase ${item.name}.`, !purchased);
+                        : `Unable to purchase ${item.name}. Check backpack capacity.`, !purchased);
                 console.log(purchased
                     ? `[UTUMNO][BALANCE][UTUMNO][SHOP] Purchased ${item.equipmentLabel} | Price ${price} | Gold ${player.gold}`
                     : "[UTUMNO][BALANCE][UTUMNO][SHOP] Purchase failed");

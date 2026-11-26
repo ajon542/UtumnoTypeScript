@@ -23,7 +23,7 @@ export function createStartingPlayer(x: number, y: number): Player {
     food.quantity = 5;
     const torch = createOriginalLight(346)!;
     player.addItem(torch); player.equipItem(torch);
-    // Keep independent fuel on each spare, rather than sharing stack fuel.
+    // Identical full torches stack; equipping/refuelling removes one unit.
     for (const item of [food, ...Array.from({length:4},()=>createOriginalLight(346)!), shield, broadsword, chain]) player.addItem(item);
     return player;
 }

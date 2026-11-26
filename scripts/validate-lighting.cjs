@@ -41,7 +41,7 @@ p.blindnessRemainingMs=500;const before=lantern.fuel;burnLightFuel(p);assert.equ
 p.blindnessRemainingMs=0;lantern.fuel=1;assert.match(burnLightFuel(p),/gone out/);sight.update(p);assert(!visible(12,10));
 l.getTile(13,10).permanentlyLit=true;sight.update(p);assert(visible(13,10));darkenOriginalTerrain(l,p);assert(!l.getTile(13,10).permanentlyLit);assert(!visible(13,10));
 p.addItem(oil);oil.quantity=2;assert(refuelLight(p,oil).ok);assert.equal(lantern.fuel,7500);assert.equal(oil.quantity,1);assert(refuelLight(p,oil).ok);assert.equal(lantern.fuel,15000);assert(!p.inventory.includes(oil));
-p.addItem(spare);assert(!refuelLight(p,spare).ok);assert(p.inventory.includes(spare));p.equipItem(torch);torch.fuel=10;assert(refuelLight(p,spare).ok);assert.equal(torch.fuel,2515);assert(!p.inventory.includes(spare));
+const torchStack=p.addItem(spare);assert.equal(torchStack,torch);assert.equal(torch.quantity,2);assert(!refuelLight(p,torchStack).ok);p.equipItem(torchStack);const wornTorch=p.getEquippedArmor(EquipmentSlot.Light);wornTorch.fuel=10;assert(refuelLight(p,torchStack).ok);assert.equal(wornTorch.fuel,2515);assert(!p.inventory.includes(torchStack));
 console.log('PASS torch/lantern radius, wall occlusion, blindness, explored memory, depletion, permanent light, incompatible fuel and bounded refuelling');
 const rt=createRuntime(12345,{startInTown:true});let arena;
 try{
@@ -57,7 +57,7 @@ try{
  rt.tap('i');rt.tick(60);assert.equal(light.fuel,fuelBefore);rt.tap('Escape');
  light.fuel=1;rt.tick(30);assert.equal(light.fuel,0);assert.equal(tile.visibility,VisibilityState.Explored);
  const mapping=modules.createOriginalConsumable(modules.originalConsumableKind(189));player.addItem(mapping);rt.tap('i');rt.tap('1');assert(player.inventory.includes(mapping));assert(g.hud.isInventoryOpen);rt.tap('Escape');
- const reserve=player.inventory.find(i=>i.originalKindId===346);g.refuelFromInventory(reserve);assert(light.fuel>0);assert(!player.inventory.includes(reserve));assert.equal(tile.visibility,VisibilityState.Visible);
+ const reserve=player.inventory.find(i=>i.originalKindId===346);const reserveQty=reserve.quantity;g.refuelFromInventory(reserve);assert(light.fuel>0);assert.equal(reserve.quantity,reserveQty-1);assert.equal(tile.visibility,VisibilityState.Visible);
  assert(g.lightNearbyTiles());assert(tile.permanentlyLit);light.fuel=0;g.refreshLightVisibility();assert.equal(tile.visibility,VisibilityState.Visible);
  const saved=JSON.stringify(g.exportArenaPlayer());arena=new ArenaSession(g,rt.app);arena.enter(10,42);const ag=arena.currentGame;ag.giveArenaItem('original:347',1,true);const lamp=ag.player.getEquippedArmor(EquipmentSlot.Light);lamp.fuel=1337;
  const profile=JSON.parse(JSON.stringify(ag.exportArenaPlayer()));ag.importArenaPlayer(profile);assert.equal(ag.player.getEquippedArmor(EquipmentSlot.Light).fuel,1337);

@@ -3,6 +3,8 @@ import type { CombatObserver } from "../systems/CombatTelemetry";
 import { EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot, isRingSlot } from "../items/EquipmentSlot";
 import { Entity } from "./Entity";
 import { Item, ItemType } from "../items/Item";
+import { cloneStockItem } from "../items/ItemFactory";
+import { canCarry, packStackTarget } from "../items/BackpackRules";
 import {
     PLAYER_BASE_HEALTH,
     PLAYER_BASE_XP_REQUIREMENT,
@@ -599,90 +601,70 @@ export class Player extends Entity {
 
     }
 
-    public addItem(item: Item): void {
-        if (item.type === ItemType.Consumable) {
-            const existing = this.inventory.find(existing =>
-                existing.type === ItemType.Consumable &&
-                existing.name === item.name &&
-                existing.strength === item.strength &&
-                existing.effect === item.effect &&
-                existing.baseValue === item.baseValue
-            );
+    /** All weights are integer tenths of a pound; worn gear is counted once. */
+    public get carriedWeight(): number {
+        return [...this.inventory, ...this.wornEquipment()].reduce((sum,item)=>sum+item.totalWeight,0);
+    }
 
-            if (existing) {
-                existing.quantity += item.quantity;
-                this.inventory.splice(this.inventory.indexOf(existing), 1);
-                this.inventory.unshift(existing);
-                return;
-            }
+    public canAddItem(item: Item): boolean { return canCarry(this.inventory,item); }
+
+    /** Returns the actual backpack entry, or undefined without mutation. */
+    public addItem(item: Item): Item | undefined {
+        if (!this.canAddItem(item)) return undefined;
+        const existing = packStackTarget(this.inventory,item);
+        if (existing) {
+            existing.quantity += item.quantity;
+            this.inventory.splice(this.inventory.indexOf(existing),1);
+            this.inventory.unshift(existing);
+            return existing;
         }
-
         this.inventory.unshift(item);
+        return item;
     }
 
     public removeItem(item: Item): boolean {
         const index = this.inventory.indexOf(item);
-
-        if (index === -1) {
-            return false;
-        }
-
-        if (item.type === ItemType.Consumable && item.quantity > 1) {
-            item.quantity--;
-            return true;
-        }
-
-        this.inventory.splice(index, 1);
-
-        if (this.equippedWeapon === item) {
-            this.equippedWeapon = undefined;
-        }
-
-        for (const slot of EQUIPPABLE_ARMOR_SLOTS) {
-            if (this.equippedArmorSlots[slot] === item) delete this.equippedArmorSlots[slot];
-        }
-
+        if (index < 0) return false;
+        if (item.quantity > 1) item.quantity--;
+        else this.inventory.splice(index,1);
         return true;
     }
 
     public equipItem(item: Item): boolean {
         const index = this.inventory.indexOf(item);
-        if (index < 0) return false;
-        if (item.type === ItemType.Weapon) {
-            const previous = this.equippedWeapon;
-            if (previous?.cursed) return false;
-            this.inventory.splice(index, 1);
-            if (previous) this.inventory.unshift(previous);
-            this.equippedWeapon = item;
-        } else if (item.type === ItemType.Armor) {
-            const slot = item.equipmentSlot;
+        if (index < 0 || item.type === ItemType.Consumable) return false;
+        let armorSlot: ArmorSlot | undefined;
+        if (item.type === ItemType.Armor) {
+            const slot=item.equipmentSlot;
             if (!slot || !EQUIPPABLE_ARMOR_SLOTS.includes(slot as ArmorSlot)) return false;
-            // Rings are interchangeable. Fill left then right; when full,
-            // require the player to explicitly remove the ring they want to replace.
-            const armorSlot = isRingSlot(slot) ? (!this.equippedArmorSlots[EquipmentSlot.RingLeft] ? EquipmentSlot.RingLeft :
+            armorSlot = isRingSlot(slot) ? (!this.equippedArmorSlots[EquipmentSlot.RingLeft] ? EquipmentSlot.RingLeft :
                 !this.equippedArmorSlots[EquipmentSlot.RingRight] ? EquipmentSlot.RingRight : undefined) : slot as ArmorSlot;
             if (!armorSlot) return false;
-            const previous = this.equippedArmorSlots[armorSlot];
-            if (previous?.cursed) return false;
-            this.inventory.splice(index, 1);
-            if (previous) this.inventory.unshift(previous);
-            item.equipmentSlot = armorSlot;
-            this.equippedArmorSlots[armorSlot] = item;
-        } else return false;
-        if (item.cursed) item.equipmentSensed = true;
+        }
+        const previous = armorSlot ? this.equippedArmorSlots[armorSlot] : this.equippedWeapon;
+        if (previous?.cursed) return false;
+        // Preflight the post-removal pack without mutating it. k3 will add
+        // source-style overflow drops; for now a failed swap is atomic.
+        const remaining=this.inventory.flatMap(i=>i!==item?[i]:i.quantity>1?[Object.assign(cloneStockItem(i),{quantity:i.quantity-1})]:[]);
+        if (previous && !canCarry(remaining,previous)) return false;
+        const equipped=item.quantity>1?cloneStockItem(item):item;
+        this.removeItem(item);
+        if (previous) this.addItem(previous);
+        if (armorSlot) { equipped.equipmentSlot=armorSlot; this.equippedArmorSlots[armorSlot]=equipped; }
+        else this.equippedWeapon=equipped;
+        if (equipped.cursed) equipped.equipmentSensed=true;
         return true;
     }
 
     public unequipItem(item: Item): boolean {
-        if (item.cursed) return false;
-        if (this.equippedWeapon === item) {
-            this.equippedWeapon = undefined;
-        } else {
-            const slot = EQUIPPABLE_ARMOR_SLOTS.find(slot => this.equippedArmorSlots[slot] === item);
+        if (item.cursed || !this.isEquipped(item) || !this.canAddItem(item)) return false;
+        if (this.equippedWeapon===item) this.equippedWeapon=undefined;
+        else {
+            const slot=EQUIPPABLE_ARMOR_SLOTS.find(slot=>this.equippedArmorSlots[slot]===item);
             if (!slot) return false;
             delete this.equippedArmorSlots[slot];
         }
-        this.inventory.unshift(item);
+        this.addItem(item);
         return true;
     }
 

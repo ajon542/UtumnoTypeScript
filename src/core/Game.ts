@@ -200,7 +200,7 @@ export class Game {
             const item = slot === "weapon" ? this.player.equippedWeapon : this.player.getEquippedArmor(slot);
             if (!item) return;
             if (this.pendingIdentificationScroll) { this.identifySelectedItem(item); return; }
-            if (!this.player.unequipItem(item)) this.hud.showItemNotice("The item is cursed and cannot be removed.");
+            if (!this.player.unequipItem(item)) this.hud.showItemNotice(item.cursed?"The item is cursed and cannot be removed.":"Backpack full. Free a slot first.");
             this.refreshLightVisibility();
             this.updateHud();
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
@@ -338,9 +338,8 @@ export class Game {
         const item=ARENA_ITEMS.find(k=>k.id===id)?.create();if(!item)throw new Error("Unsupported item.");
         if(item.originalArtifactId!==undefined){
             if(quantity!==1||gear)throw new Error("Artifacts use their original fixed properties; clear custom modifiers first.");
-            this.groundItemSystem.artifacts.reserve(item.originalArtifactId);
         }
-        if(item.type===ItemType.Consumable){item.quantity=quantity;this.player.addItem(item);}else{
+        if(item.type===ItemType.Consumable){item.quantity=quantity;if(!this.player.addItem(item))throw new Error("Backpack full.");}else{
             if(gear){
                 if([gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
                 if(!item.damage&&!(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)&&gear.toDamage!==0)throw new Error("To-damage does not apply to this item.");
@@ -354,8 +353,10 @@ export class Game {
                 item.equipmentKnown=gear.known;item.cursed=item.cursed||gear.cursed;
                 item.originalMagicBaseValue=item.baseValue??item.value;
             }
-            this.player.addItem(item);
-            if(equip&&!this.player.equipItem(item)){this.refreshArenaInventory();throw new Error(isRingSlot(item.equipmentSlot)?"Ring added to backpack; unequip a ring to free a slot.":"Item added to backpack; cursed equipment cannot be replaced.");}
+            if(!this.player.canAddItem(item))throw new Error("Backpack full.");
+            if(item.originalArtifactId!==undefined)this.groundItemSystem.artifacts.reserve(item.originalArtifactId);
+            const carried=this.player.addItem(item)!;
+            if(equip&&!this.player.equipItem(carried)){this.refreshArenaInventory();throw new Error(isRingSlot(item.equipmentSlot)?"Ring added to backpack; unequip a ring to free a slot.":"Item added to backpack; cursed equipment cannot be replaced.");}
         }
         this.refreshArenaInventory();this.arenaTelemetry?.record({kind:"give-item",id,quantity:item.quantity,equip,...(gear?{gear:{...gear}}:{})});
     }
@@ -911,9 +912,9 @@ export class Game {
                     this.player.equippedWeapon === item ||
                     this.player.isEquipped(item)
                 ) {
-                    if (!this.player.unequipItem(item)) this.hud.showItemNotice("The item is cursed and cannot be removed.");
+                    if (!this.player.unequipItem(item)) this.hud.showItemNotice(item.cursed?"The item is cursed and cannot be removed.":"Backpack full. Free a slot first.");
                 } else {
-                    if (!this.player.equipItem(item)) this.hud.showItemNotice(isRingSlot(item.equipmentSlot)?"Both ring slots are occupied. Unequip a ring first.":"The equipped item cannot be replaced.");
+                    if (!this.player.equipItem(item)) this.hud.showItemNotice(isRingSlot(item.equipmentSlot)?"Both ring slots are occupied. Unequip a ring first.":"Cannot replace equipment: cursed item or full backpack.");
                     else if(item.cursed) this.hud.showItemNotice("The item is cursed! It binds to you.");
                 }
                 this.refreshLightVisibility();
@@ -1269,6 +1270,10 @@ export class Game {
             this.playerActionClock.tryMove();
             const loot = this.treasureChestSystem.open(chest, this.player, this.depth);
             this.hud.showLootNotification(loot.gold, loot.items);
+            if (loot.overflow.length) {
+                this.groundItemSystem.dropLoot(chest.x,chest.y,{gold:0,items:loot.overflow});
+                this.hud.showItemNotice("Backpack full. Chest items remain on the floor.");
+            }
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
             this.updateHud();
             return;
@@ -1314,11 +1319,12 @@ export class Game {
             }
         }
         const loot = this.groundItemSystem.pickup(this.player, this.depth);
-        if (loot) {
+        if (loot && (loot.gold || loot.items.length)) {
             this.hud.showLootNotification(loot.gold, loot.items);
             this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
             this.updateHud();
         }
+        if (loot?.blocked) this.hud.showItemNotice("Backpack full. Items remain on the floor.");
         if (this.depth > 0 || this.player.isBlind) {
             this.visibilitySystem.update(this.player);
             if (this.debugSystem.isMapRevealed && !this.player.isBlind) this.debugSystem.revealMap(this.level);
