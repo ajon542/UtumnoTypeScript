@@ -1,0 +1,35 @@
+'use strict';
+if(require.main===module)require('./validation/console-status.cjs').installValidationConsole(__filename);
+const assert=require('node:assert/strict');
+const {createRuntime,modules}=require('./survival/headless-runtime.cjs');
+const {Player}=require('../src/entities/Player.ts');
+const {Item,ItemType}=require('../src/items/Item.ts');
+const {ORIGINAL_DEVICE_KINDS,originalDeviceKind}=require('../src/data/OriginalDeviceData.ts');
+const {createOriginalDevice,deviceDescription}=require('../src/data/OriginalDevices.ts');
+const {originalInitialDevicePval,originalDeviceUseSucceeds,originalDeviceUseChance,warriorDeviceSkill,originalDeviceRecharge,originalDeviceValue}=require('../src/systems/OriginalDeviceRules.ts');
+const ts=require('typescript'),fs=require('node:fs');
+const oldTs=require.extensions['.ts'];
+require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,f);
+const {attemptOriginalDevice}=require('../src/systems/OriginalDeviceUse.ts');
+if(oldTs)require.extensions['.ts']=oldTs;else delete require.extensions['.ts'];
+const {ItemIdentification}=require('../src/systems/ItemIdentification.ts');
+const {canStack}=require('../src/items/BackpackRules.ts');
+const {exportArenaProfile,applyArenaProfile}=require('../src/systems/ArenaProfile.ts');
+const {cloneStockItem}=require('../src/items/ItemFactory.ts');
+const audit=require('../docs/reference/Utumno-full-item-audit-index.json');
+const rng=()=>.999999;
+assert.equal(ORIGINAL_DEVICE_KINDS.length,86);
+for(const [cat,n] of [['wand',29],['staff',30],['rod',27]])assert.equal(ORIGINAL_DEVICE_KINDS.filter(k=>k.category===cat).length,n);
+assert.equal(new Set(ORIGINAL_DEVICE_KINDS.map(k=>k.id)).size,86);
+for(const k of ORIGINAL_DEVICE_KINDS){const ref=audit.baseKinds.find(x=>x.id===k.id);assert.equal(k.weight,ref.weightTenthsLb);assert.equal(k.level,ref.depth);assert.equal(k.value,ref.cost);assert.equal(k.subtype,ref.sval);const i=createOriginalDevice(k.id,rng,true);assert.equal(i.weight,k.weight);assert.equal(i.devicePval,k.category==='rod'?0:3+Math.floor(60/(k.level+2)));assert.equal(i.value,originalDeviceValue(k,i.devicePval));assert.equal(cloneStockItem(i).devicePval,i.devicePval);}
+assert.equal(warriorDeviceSkill(7,1),19);assert.equal(originalDeviceUseChance(19,3,true),6);assert(!originalDeviceUseSucceeds(19,3,false,()=>0));assert(originalDeviceUseSucceeds(19,3,false,rng));
+const wand=originalDeviceKind(269);assert.equal(originalInitialDevicePval(wand,()=>0),3);assert.equal(originalDeviceRecharge(wand,3,60,()=>0).outcome,'destroyed');assert.equal(originalDeviceRecharge(wand,3,60,rng).outcome,'recharged');
+console.log('PASS 86 original devices, source data, initial charges, skill checks, recharge and valuation');
+const p=new Player(0,0),knowledge=new ItemIdentification(()=>.5),make=(id,known=false)=>createOriginalDevice(id,rng,known);const a=make(269,true);a.quantity=3;const initial=a.devicePval;assert(p.addItem(a));const w=p.carriedWeight;assert(!p.equipItem(a));assert(!canStack(a,make(269)));const fail=attemptOriginalDevice(p,a,knowledge,()=>{throw Error('effect on failure')},()=>{},()=>0);assert.equal(fail.outcome,'failed');assert.equal(a.quantity,3);assert.equal(a.devicePval,initial);let effects=0;const use=()=>attemptOriginalDevice(p,a,knowledge,()=>{effects++;return{observed:true,consume:true}},()=>{throw Error('unexpected overflow')},rng);const result=use();assert.equal(result.outcome,'used');assert.equal(result.usedItem.devicePval,initial-1);assert.equal(a.quantity,2);assert.equal(p.carriedWeight,w);assert.equal(effects,1);assert.equal(use().usedItem.quantity,2);assert.equal(a.quantity,1);assert.equal(p.carriedWeight,w);
+const mystery=make(282),other=make(282);assert(p.addItem(mystery));assert(p.addItem(other));assert(!knowledge.isKnown(mystery));assert.notEqual(knowledge.displayName(mystery),mystery.name);const xp=p.experience;assert.equal(attemptOriginalDevice(p,mystery,knowledge,()=>({observed:true,consume:true}),()=>{},rng).outcome,'used');assert(knowledge.isDeviceAware(other));assert(!knowledge.isKnown(other));assert.equal(knowledge.displayName(other),other.name);assert.equal(deviceDescription(other),'Charges unknown');assert(p.experience>=xp);knowledge.identify(other);assert(knowledge.isKnown(other));other.devicePval=0;assert.equal(attemptOriginalDevice(p,other,knowledge,()=>{throw Error('empty')},()=>{},rng).outcome,'empty');
+const rodKind=ORIGINAL_DEVICE_KINDS.find(k=>k.category==='rod'&&k.level<=10),rod=make(rodKind.id,true);rod.quantity=2;assert(p.addItem(rod));const rodUsed=attemptOriginalDevice(p,rod,knowledge,()=>({observed:true,consume:true}),()=>{},rng);assert.equal(rodUsed.outcome,'used');assert.equal(rodUsed.usedItem.devicePval,rodKind.recharge);assert.equal(rod.quantity,1);p.updateMonsterStatuses(299);assert.equal(rodUsed.usedItem.devicePval,rodKind.recharge);p.updateMonsterStatuses(1);assert.equal(rodUsed.usedItem.devicePval,rodKind.recharge-1);p.updateMonsterStatuses((rodKind.recharge-1)*300);assert.equal(p.inventory.filter(i=>i.originalKindId===rodKind.id).length,1);assert.equal(p.inventory.find(i=>i.originalKindId===rodKind.id).quantity,2);
+console.log('PASS use failure, charge splitting and combining, discovery, empty device and rod world clock');
+const profile=JSON.parse(JSON.stringify(exportArenaProfile(p,knowledge)));const p2=new Player(0,0),k2=new ItemIdentification(()=>.5);applyArenaProfile(p2,k2,profile);assert.deepEqual(JSON.parse(JSON.stringify(exportArenaProfile(p2,k2))),profile);const bad=JSON.parse(JSON.stringify(profile));bad.inventory.find(i=>i.type===ItemType.Device).devicePval=-1;assert.throws(()=>applyArenaProfile(p2,k2,bad));assert.deepEqual(JSON.parse(JSON.stringify(exportArenaProfile(p2,k2))),profile);
+const full=new Player(0,0),stack=make(269,true);stack.quantity=2;full.addItem(stack);for(let i=1;i<23;i++)assert(full.addItem(new Item('filler '+i,ItemType.Consumable)));let overflow;const fw=full.carriedWeight;assert.equal(attemptOriginalDevice(full,stack,new ItemIdentification(),()=>({observed:true,consume:true}),i=>overflow=i,rng).outcome,'used');assert.equal(stack.quantity,1);assert.equal(overflow.quantity,1);assert.equal(full.carriedWeight+overflow.totalWeight,fw);assert.equal(full.inventory.length,23);
+console.log('PASS profile round trip and atomic invalid import; full pack use overflow conservation');
+const r=createRuntime(42),arena=new modules.ArenaSession(r.game,r.app);try{arena.enter(1,12345);const g=arena.currentGame,ground=g.groundItemSystem;const floorRod=make(rodKind.id,true);floorRod.devicePval=3;ground.dropLoot(g.player.x,g.player.y,{gold:0,items:[floorRod]});ground.advanceDeviceRecharge(299);assert.equal(floorRod.devicePval,3);ground.advanceDeviceRecharge(601);assert.equal(floorRod.devicePval,0);console.log('PASS ground rod recharge on world clock');}finally{arena.exit();r.dispose();}

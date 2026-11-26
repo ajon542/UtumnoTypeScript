@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_pro
 const root=path.resolve(__dirname,'..');
 const args=process.argv.slice(2),mode=args[0]||'quick';
 const get=k=>{const i=args.indexOf('--'+k);return i<0?null:args[i+1]};
-if(!['quick','parity','full'].includes(mode)){console.error('Usage: node scripts/validate-all.cjs quick|parity|full [--baseline-100 DIR --candidate-100 DIR] [--baseline-10 DIR --candidate-10 DIR]');process.exit(2)}
+if(!['quick','parity','full','gameplay'].includes(mode)){console.error('Usage: node scripts/validate-all.cjs quick|parity|full|gameplay [--list] [--baseline-100 DIR --candidate-100 DIR] [--baseline-10 DIR --candidate-10 DIR]');process.exit(2)}
 const quick=[
  ['typecheck','npm',['run','typecheck']],
  ['jest','npm',['test']],
@@ -28,6 +28,21 @@ const parity=[
  ['parity-audit','node',['scripts/audit-simulation-parity.cjs']]
 ];
 const tasks=mode==='quick'?quick:mode==='parity'?parity:[...quick,...parity];
+// Discover every directly registered feature validator, including newly added milestones.
+// Do not recurse into meta runners or require external comparison baselines.
+if(mode==='gameplay'){
+ const scripts=require('../package.json').scripts;
+ const existing=new Set(tasks.filter(t=>t[1]==='node').map(t=>t[2][0]));
+ for(const [name,command] of Object.entries(scripts)){
+  if(!name.startsWith('validate:'))continue;
+  const match=/^node (scripts\/(?:[^ ]+\/)*validate-[^ ]+\.cjs|scripts\/survival\/validate-runtime\.cjs)$/.exec(command);
+  if(!match||match[1]==='scripts/validate-all.cjs'||existing.has(match[1]))continue;
+  tasks.push([name.slice(9),'node',[match[1]]]);existing.add(match[1]);
+ }
+ // The seeded validator is a compound command, not a direct feature script.
+ if(scripts['validate:seeded'])tasks.push(['seeded','npm',['run','validate:seeded']]);
+}
+if(args.includes('--list')){for(const [name,command,argv] of tasks)console.log(`${name}: ${command} ${argv.join(' ')}`);process.exit(0);}
 for(const n of ['100','10']){
  const a=get('baseline-'+n),b=get('candidate-'+n);
  if(!!a!==!!b){console.error('Both --baseline-'+n+' and --candidate-'+n+' are required');process.exit(2)}
@@ -36,7 +51,7 @@ for(const n of ['100','10']){
 const reportDir=path.resolve(get('out')||path.join(root,'simulation-results','validation'));
 const cleanupScript=path.join(__dirname,'cleanup-validation-results.cjs');
 fs.mkdirSync(reportDir,{recursive:true});
-const report={tool:'Utumno M2.26 validation orchestrator',mode,startedAt:new Date().toISOString(),coverage:'Scoped validation only; does not certify full browser/headless parity',checks:[]};
+const report={tool:'Utumno validation orchestrator',mode,startedAt:new Date().toISOString(),coverage:'Scoped validation only; does not certify full browser/headless parity',checks:[]};
 let failed=false;
 for(const [name,command,argv] of tasks){
  console.log(`\n=== ${name} ===`);

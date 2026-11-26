@@ -1,3 +1,5 @@
+import { originalDeviceKind } from "../data/OriginalDeviceData";
+import { originalDeviceValue } from "../systems/OriginalDeviceRules";
 import { originalRangedKind } from "../data/OriginalRangedData";
 import { ORIGINAL_KIND_WEIGHTS } from "../data/OriginalItemWeights";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
@@ -17,7 +19,8 @@ export enum ItemType {
     Armor,
     Consumable,
     Launcher,
-    Ammunition
+    Ammunition,
+    Device
 }
 
 export enum ConsumableEffect {
@@ -53,6 +56,7 @@ export interface ItemOptions {
     originalArtifact?: boolean;
     originalArtifactId?: number;
     activationTimeout?: number;
+    devicePval?: number;
     originalEgoId?: number;
     equipmentKnown?: boolean;
     cursed?: boolean;
@@ -95,6 +99,8 @@ export class Item {
     public readonly originalArtifactId?: number;
     /** Remaining source world turns, not milliseconds. */
     public activationTimeout?: number;
+    /** Per-unit charges (wand/staff) or remaining world turns (rod). */
+    public devicePval?: number;
     public readonly originalEgoId?: number;
 
     constructor(
@@ -125,6 +131,16 @@ export class Item {
         this.toHit = options.toHit ?? 0;
         this.attackIntervalMs = options.attackIntervalMs;
         this.originalKindId = options.originalKindId;
+        const device=originalDeviceKind(this.originalKindId);
+        if(type===ItemType.Device){
+            if(!device||name!==device.name||options.baseValue!==device.value||options.devicePval===undefined||
+                !Number.isSafeInteger(options.devicePval)||options.devicePval<0||options.devicePval>32767||
+                this.equipmentSlot!==undefined||options.effect!==undefined||options.damage!==undefined||properties||
+                options.originalArtifact||options.originalArtifactId!==undefined||options.originalEgoId!==undefined||
+                this.defense||this.strength||this.toHit||this.additionalDamage||options.originalMagicBaseValue!==undefined||options.cursed||options.equipmentSensed)
+                throw new Error("Invalid original device.");
+            this.devicePval=options.devicePval;
+        }else if(options.devicePval!==undefined||device)throw new Error("Invalid device metadata.");
         const permanentPhial=this.originalKindId===500&&options.originalArtifact===true&&options.originalArtifactId===1&&type===ItemType.Armor&&this.equipmentSlot===EquipmentSlot.Light;
         if ((this.originalKindId===500||options.originalArtifactId===1)&&!permanentPhial) throw new Error("Invalid permanent light artifact.");
         if (this.equipmentSlot === EquipmentSlot.Light && options.fuel === undefined && !permanentPhial) throw new Error("Light source requires fuel.");
@@ -188,6 +204,7 @@ export class Item {
     }
 
     public get equipmentLabel(): string {
+        if (this.type === ItemType.Device) return this.equipmentKnown ? this.name : `Unknown ${originalDeviceKind(this.originalKindId)!.category}`;
         if (this.type === ItemType.Consumable) return this.name;
         const base = this.name.replace(/ \([+-]\d+(?:,[+-]\d+)?\)$/, "");
         if (isJewellerySlot(this.equipmentSlot)) {
@@ -205,6 +222,7 @@ export class Item {
     }
 
     public get value(): number {
+        if (this.type===ItemType.Device) return originalDeviceValue(originalDeviceKind(this.originalKindId)!,this.devicePval!);
         if (this.type !== ItemType.Consumable && this.cursed) return 0;
         if(this.originalArtifactId!==undefined)return ORIGINAL_ARTIFACT_BY_ID.get(this.originalArtifactId)!.cost;
         if (isJewellerySlot(this.equipmentSlot)) {

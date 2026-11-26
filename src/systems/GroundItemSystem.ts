@@ -8,13 +8,16 @@ import { Monster, MonsterType } from "../entities/Monster";
 import { Player } from "../entities/Player";
 import { GroundItemRendererManager } from "../rendering/GroundItemRendererManager";
 import { LootSystem } from "./LootSystem";
-import { Item } from "../items/Item";
+import { Item, ItemType } from "../items/Item";
+import { originalDeviceKind } from "../data/OriginalDeviceData";
+import { ORIGINAL_ENERGY_STEP_MS } from "./OriginalEnergy";
 import { cloneStockItem } from "../items/ItemFactory";
 import { LootDrop } from "../items/LootDrop";
 
 export class GroundItemSystem {
     private readonly lootSystem = new LootSystem();
     private groundItems: GroundItem[] = [];
+    private deviceRechargeElapsedMs=0;
     // Only manually discarded/overflow piles are protected, not unrelated loot.
     private readonly discarded = new Set<GroundItem>();
     public get artifacts(){return this.lootSystem.artifacts;}
@@ -26,6 +29,15 @@ export class GroundItemSystem {
         return this.groundItems.map(item => ({x: item.x, y: item.y}));
     }
 
+    public advanceDeviceRecharge(deltaMs:number):void {
+        this.deviceRechargeElapsedMs+=Math.max(0,deltaMs);
+        const turnMs=10*ORIGINAL_ENERGY_STEP_MS;
+        const turns=Math.floor(this.deviceRechargeElapsedMs/turnMs);
+        if(!turns)return;
+        this.deviceRechargeElapsedMs-=turns*turnMs;
+        for(const pile of this.groundItems)for(const item of pile.loot.items)
+            if(item.type===ItemType.Device&&originalDeviceKind(item.originalKindId)?.category==="rod"&&item.devicePval)item.devicePval=Math.max(0,item.devicePval-turns);
+    }
     public listItems(): readonly GroundItem[] {
         return this.groundItems;
     }

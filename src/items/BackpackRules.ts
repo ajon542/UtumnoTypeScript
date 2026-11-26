@@ -1,3 +1,4 @@
+import { originalDeviceKind } from "../data/OriginalDeviceData";
 import { Item, ItemType } from "./Item";
 import { sameShopListingItem } from "../shops/ShopListings";
 
@@ -10,6 +11,8 @@ export function canStack(a: Item, b: Item): boolean {
     if (a.type !== b.type || a.originalArtifact || b.originalArtifact ||
         a.originalArtifactId !== undefined || b.originalArtifactId !== undefined ||
         a.activationTimeout || b.activationTimeout) return false;
+    if (a.type===ItemType.Device) return a.originalKindId===b.originalKindId && a.devicePval===b.devicePval &&
+        (originalDeviceKind(a.originalKindId)?.category==="rod" || (a.equipmentKnown&&b.equipmentKnown));
     if (a.type === ItemType.Consumable) return a.originalKindId === b.originalKindId &&
         a.name === b.name && a.effect === b.effect && a.strength === b.strength && a.baseValue === b.baseValue;
     if (a.type === ItemType.Ammunition) {

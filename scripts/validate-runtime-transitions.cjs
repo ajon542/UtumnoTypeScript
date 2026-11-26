@@ -7,7 +7,7 @@ const fs=require('fs'),path=require('path'),cp=require('child_process'),Module=r
 const root=path.resolve(__dirname,'..'),ts=require('typescript');
 require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,file);
 const load=p=>require(path.join(root,'src',p));
-class Node {constructor(){this.children=[];this.position={set:(x,y)=>{this.x=x;this.y=y},x:0,y:0};this.visible=true;this.alpha=1;}addChild(...xs){this.children.push(...xs);return xs[0]}removeChildren(){const c=this.children;this.children=[];return c}removeChild(x){this.children=this.children.filter(v=>v!==x)} }
+class Node {destroy(){} constructor(){this.children=[];this.position={set:(x,y)=>{this.x=x;this.y=y},x:0,y:0};this.visible=true;this.alpha=1;}addChild(...xs){this.children.push(...xs);return xs[0]}removeChildren(){const c=this.children;this.children=[];return c}removeChild(x){this.children=this.children.filter(v=>v!==x)} }
 class Dummy extends Node {constructor(...args){super();this.args=args} update(){}updateTween(){}updateCombatEffects(){}setHealthBar(){}initialize(){}clear(){this.children=[]}add(){}remove(){}updateVisibility(){}updateVisibilityTween(){} }
 const mockClasses=new Set(['Camera','DungeonRenderer','EntityRenderer','MonsterRendererManager','PortalRenderer','HudRenderer','GroundItemRendererManager','TreasureChestRendererManager']);
 const originalLoad=Module._load;
@@ -39,15 +39,19 @@ function state(p){return {hp:p.health,maxHp:p.maxHealth,level:p.level,xp:p.exper
 function createGame(){
  const g=Object.create(Game.prototype),counters={worldClear:0,groundClear:0,chestClear:0,shopClose:0,hud:0,prompt:0,camera:0,monsterInit:0};
  const world=new Node();world.removeChildren=function(){counters.worldClear++;return Node.prototype.removeChildren.call(this)};
- const fakeRenderer=()=>({clear(){},add(){},remove(){},updateVisibility(){}});
+ const fakeRenderer=()=>({clear(){},add(){},remove(){},updateVisibility(){},setLevel(){}});
  g.world=world;g.app={screen:{width:1024,height:768}};g.levelGeneration=new LevelGenerationSystem(new TownGenerator());g.monsterSpawner=new MonsterSpawner();
  g.groundItemSystem=new GroundItemSystem(fakeRenderer());g.treasureChestSystem=new TreasureChestSystem(fakeRenderer());
 
  wireDungeonLifecycle(g,load);
+ g.rangedCombat=new (load('systems/OriginalRangedCombat.ts').OriginalRangedCombat)();
+ g.rangedOverlay={clear(){}};
+ g.playerActionClock=new (load('systems/PlayerActionClock.ts').PlayerActionClock)();
+ g.trapMarkers=new Map();
  for(const [obj,key] of [[g.groundItemSystem,'groundClear'],[g.treasureChestSystem,'chestClear']]){const f=obj.clear.bind(obj);obj.clear=()=>{counters[key]++;f()}};
- g.monsterRenderers={initialize(){counters.monsterInit++}};
+ g.monsterRenderers={clear(){},initialize(){counters.monsterInit++},getMonsterLeaving(){return null}};
  g.shopSystem={close(){counters.shopClose++},restockAll(){},replenishHealthPotions(){}};
- g.input={mouseDestination:[1,1]};g.hud={hideGameOver(){},hideShop(){},hideInventory(){}};
+ g.input={mouseDestination:[1,1]};g.hud={setEquipmentComparisonPlayer(){},hideGameOver(){},hideShop(){},hideInventory(){}};
  g.updateHud=()=>{counters.hud++};g.updateStairPrompt=()=>{counters.prompt++};
  g.entrancePrompt=new Node();g.entrancePromptBackground=new Node();g.entrancePromptKey=new Node();g.entrancePromptLabel=new Node();
  g.debugSystem={isMapRevealed:false};g.depth=1;g.deepestDepthReached=1;g.returnPortalDepth=null;
@@ -57,11 +61,11 @@ function createGame(){
 function sequence(){const all=[];for(let run=0;run<runs;run++){
  Math.random=rng((seed+run*1009)>>>0);const {g,counters}=createGame(),originalPlayer=g.player;
  for(let depth=1;depth<=maxDepth;depth++){
- const before=state(g.player),oldLevel=g.level,oldCamera=g.camera;
+ const before=state(g.player),oldLevel=g.level,oldCamera=g.camera,oldGround=[...g.groundItemSystem.listItems()];
  g.depth=depth;g.loadLevel(depth,'up');
  const after=state(g.player),level=g.level,visible=level.tiles.flat().filter(t=>t.visibility===VisibilityState.Visible).length;
  const monsters=g.monsters.map(m=>[m.x,m.y]);const chests=g.treasureChestSystem.chests.map(c=>[c.x,c.y]);
- all.push({run,depth,before,after,identity:g.player===originalPlayer,levelReplaced:level!==oldLevel,cameraReplaced:g.camera!==oldCamera,spawn:[g.player.x,g.player.y],spawnWalkable:canWalkAt(level,g.player.x,g.player.y),spawnVisible:level.getTile(g.player.x,g.player.y)?.visibility===VisibilityState.Visible,visible,monsterCount:monsters.length,monstersValid:monsters.every(([x,y])=>canWalkAt(level,x,y)&&!(x===g.player.x&&y===g.player.y)),chestCount:chests.length,chestsValid:chests.every(([x,y])=>canWalkAt(level,x,y)&&!(x===g.player.x&&y===g.player.y)&&!monsters.some(([mx,my])=>mx===x&&my===y)),worldChildren:g.world.children.length,clearedItems:g.groundItemSystem.groundItems.length===0,resetTarget:g.combatTarget===null,resetInput:g.input.mouseDestination===null,counters:{...counters}});
+ all.push({run,depth,before,after,identity:g.player===originalPlayer,levelReplaced:level!==oldLevel,cameraReplaced:g.camera!==oldCamera,spawn:[g.player.x,g.player.y],spawnWalkable:canWalkAt(level,g.player.x,g.player.y),spawnVisible:level.getTile(g.player.x,g.player.y)?.visibility===VisibilityState.Visible,visible,monsterCount:monsters.length,monstersValid:monsters.every(([x,y])=>canWalkAt(level,x,y)&&!(x===g.player.x&&y===g.player.y)),chestCount:chests.length,chestsValid:chests.every(([x,y])=>canWalkAt(level,x,y)&&!(x===g.player.x&&y===g.player.y)&&!monsters.some(([mx,my])=>mx===x&&my===y)),worldChildren:g.world.children.length,clearedItems:oldGround.every(item=>!g.groundItemSystem.listItems().includes(item)),resetTarget:g.combatTarget===null,resetInput:g.input.mouseDestination===null,counters:{...counters}});
  }
  }return all;}
 let a=[],b=[],error=null;const originalRandom=Math.random,originalLog=console.log;
@@ -109,7 +113,7 @@ function interactionSequence(){
  events.push({action:'descend',result:descended,depth:g.depth,calls:calls.slice(),playerPreserved:JSON.stringify(state(g.player))===JSON.stringify(initial)});
  const up=findApproach(g.level,'up',g.depth);
  if(!up)throw Error('No reachable up-stair approach');
- g.player.x=up[0];g.player.y=up[1];const ascended=g.checkStairs();
+ g.playerActionClock.update(g.playerActionClock.waitMs);g.player.x=up[0];g.player.y=up[1];const ascended=g.checkStairs();
  events.push({action:'ascend',result:ascended,depth:g.depth,calls:calls.slice(),playerPreserved:JSON.stringify(state(g.player))===JSON.stringify(initial)});
  const depthBeforePortal=g.depth;
  const portal=g.teleportToTown();events.push({action:'teleport-town',result:portal,depth:g.depth,returnPortalDepth:g.returnPortalDepth,portalPresent:!!g.portalRenderer,playerPreserved:JSON.stringify(state(g.player))===JSON.stringify(initial)});

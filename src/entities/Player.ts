@@ -1,3 +1,4 @@
+import { originalDeviceKind } from "../data/OriginalDeviceData";
 import { ORIGINAL_LAUNCHER_HOLD } from "../data/OriginalRangedData";
 import { EQUIPMENT_DEFENSE_FLAGS, equipmentAdjustedStat, type EquipmentFlag, type EquipmentStat } from "../items/EquipmentProperties";
 import type { CombatObserver } from "../systems/CombatTelemetry";
@@ -5,7 +6,7 @@ import { EQUIPPABLE_ARMOR_SLOTS, ArmorSlot, EquipmentSlot, isRingSlot } from "..
 import { Entity } from "./Entity";
 import { Item, ItemType } from "../items/Item";
 import { cloneStockItem } from "../items/ItemFactory";
-import { canCarry, packStackTarget } from "../items/BackpackRules";
+import { canCarry, packStackTarget, canStack, MAX_BACKPACK_STACK } from "../items/BackpackRules";
 import {
     PLAYER_BASE_HEALTH,
     PLAYER_BASE_XP_REQUIREMENT,
@@ -414,8 +415,13 @@ export class Player extends Entity {
         const elapsedTurns=Math.floor(this.artifactRechargeElapsedMs/worldTurnMs);
         if(elapsedTurns){
             this.artifactRechargeElapsedMs-=elapsedTurns*worldTurnMs;
-            // player.cpp Process: equipment only; backpack never recharges.
+            // player.cpp Process: worn artifact activations and backpack rods.
             for(const item of this.wornEquipment())if(item.activationTimeout) item.activationTimeout=Math.max(0,item.activationTimeout-elapsedTurns);
+            let ready=false;
+            for(const item of this.inventory)if(item.type===ItemType.Device&&originalDeviceKind(item.originalKindId)?.category==="rod"&&item.devicePval){
+                item.devicePval=Math.max(0,item.devicePval-elapsedTurns); if(!item.devicePval)ready=true;
+            }
+            if(ready)this.combineDeviceStacks();
         }
         this.acidOppositionRemainingMs = Math.max(0,this.acidOppositionRemainingMs-dt);
         this.elecOppositionRemainingMs = Math.max(0,this.elecOppositionRemainingMs-dt);
@@ -621,6 +627,7 @@ export class Player extends Entity {
         const existing = packStackTarget(this.inventory,item);
         if (existing) {
             existing.quantity += item.quantity;
+            if(existing.type===ItemType.Device&&item.equipmentKnown)existing.equipmentKnown=true;
             this.inventory.splice(this.inventory.indexOf(existing),1);
             this.inventory.unshift(existing);
             return existing;
@@ -629,6 +636,14 @@ export class Player extends Entity {
         return item;
     }
 
+    /** Source combines compatible stacks when a rod finishes charging. */
+    public combineDeviceStacks():void {
+        for(let i=this.inventory.length-1;i>=0;i--){
+            const item=this.inventory[i]; if(item.type!==ItemType.Device)continue;
+            const target=this.inventory.slice(0,i).find(other=>other.quantity+item.quantity<=MAX_BACKPACK_STACK&&canStack(other,item));
+            if(target){target.quantity+=item.quantity; target.equipmentKnown ||= item.equipmentKnown;this.inventory.splice(i,1);}
+        }
+    }
     public removeItem(item: Item, quantity = 1): boolean {
         const index = this.inventory.indexOf(item);
         if (index < 0 || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > item.quantity) return false;
@@ -655,7 +670,7 @@ export class Player extends Entity {
 
     public equipItem(item: Item, onOverflow?: (item: Item) => void): boolean {
         const index = this.inventory.indexOf(item);
-        if (index < 0 || item.type === ItemType.Consumable) return false;
+        if (index < 0 || item.type === ItemType.Consumable || item.type===ItemType.Device) return false;
         let armorSlot: ArmorSlot | undefined;
         if (item.type === ItemType.Armor || item.type === ItemType.Launcher || item.type === ItemType.Ammunition) {
             const slot=item.equipmentSlot;

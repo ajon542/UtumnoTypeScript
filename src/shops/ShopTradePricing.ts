@@ -1,3 +1,5 @@
+import { originalDeviceKind } from "../data/OriginalDeviceData";
+import { originalUnawareDeviceValue } from "../systems/OriginalDeviceRules";
 import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS } from "../data/OriginalEquipment";
 import { ORIGINAL_EGO_BY_ID } from "../data/OriginalEgos";
 import { isJewellerySlot } from "../items/EquipmentSlot";
@@ -15,6 +17,7 @@ import { ItemIdentification } from "../systems/ItemIdentification";
  * instead quote originalApparentTradeValue via Shop.sellPrice.
  */
 export function shopSellOffer(item: Item, knowledge?: ItemIdentification): number {
+    if(item.type===ItemType.Device&&!item.equipmentKnown)return calculateSellValue(originalApparentTradeValue(item,knowledge));
     if (item.type !== ItemType.Consumable && !item.equipmentKnown) {
         if(item.equipmentSensed && item.cursed)return 0;
         if(isJewellerySlot(item.equipmentSlot))return calculateSellValue(45);
@@ -53,6 +56,7 @@ export function originalKnownTradeValue(item: Item): number {
 /** Price before identification: unaware potion/scroll 20, jewellery 45,
  * familiar equipment base kind. Never inspect hidden enchantments. */
 export function originalApparentTradeValue(item:Item,knowledge?:ItemIdentification):number {
+    if(item.type===ItemType.Device&&!item.equipmentKnown){const kind=originalDeviceKind(item.originalKindId)!;return knowledge?.isDeviceAware(item)?kind.value:originalUnawareDeviceValue(kind);}
     if(item.type!==ItemType.Consumable&&!item.equipmentKnown){
         if(item.equipmentSensed&&(item.cursed||item.equipmentFeeling==="broken"))return 0;
         if(isJewellerySlot(item.equipmentSlot))return 45;

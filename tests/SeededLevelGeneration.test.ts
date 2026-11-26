@@ -17,6 +17,7 @@ jest.mock("../src/rendering/EntityRenderer", () => ({
 jest.mock("../src/rendering/PortalRenderer", () => ({ PortalRenderer: class { destroy(): void {} } }));
 jest.mock("../src/rendering/Camera", () => ({ Camera: class { update(): void {} } }));
 
+import { OriginalRangedCombat } from "../src/systems/OriginalRangedCombat";
 import { Game } from "../src/core/Game";
 import { GameAdapter } from "../src/debug/GameAdapter";
 import { exportItem, generateLevelExport, generateLevelExports, LevelExport } from "../src/debug/LevelExport";
@@ -197,6 +198,7 @@ describe("game integration", () => {
         const game = Object.create(Game.prototype) as any;
         Object.assign(game, {
             depth: 1, deepestDepthReached: 1, levelSeed: null, returnPortalDepth: null,
+            rangedCombat: new OriginalRangedCombat(), rangedOverlay: { clear: jest.fn() },
             trapMarkers: new Map(), playerHealthBarTimeMs: 0, trapAlertRemainingMs: 0,
             shopSystem: { restockAll: jest.fn(), replenishHealthPotions: jest.fn(), close: jest.fn() },
             input: { mouseDestination: null },

@@ -26,7 +26,7 @@ function listingKey(item: Item, originalPricing: boolean): string {
             [...(properties?.flags??[])].sort(),Object.entries(properties?.statBonuses??{}).sort(),originalKnownTradeValue(item)]);
     }
     return JSON.stringify([
-        item.name, item.type, item.effect ?? null, item.baseValue ?? null, item.fuel ?? null,
+        item.name, item.type, item.effect ?? null, item.baseValue ?? null, item.fuel ?? null, item.devicePval??null,
         damage ? [damage.count, damage.sides, damage.bonus] : null,
         item.defense, item.additionalDamage, item.strength, item.equipmentSlot ?? null,
         item.visualId ?? null, item.toHit, item.attackIntervalMs ?? null,
@@ -60,7 +60,7 @@ export function shopListings(items: readonly Item[], originalPricing=false): Sho
 
 /** A concise comparison against the item equipped in the same slot. */
 export function equipmentComparison(item: Item, equipped?: Item, context?: WeaponEvaluationContext): string | null {
-    if (item.type === ItemType.Consumable || item.type === ItemType.Launcher || item.type === ItemType.Ammunition || item.equipmentSlot === EquipmentSlot.Light || item === equipped || !item.equipmentKnown || equipped?.equipmentKnown === false) return null;
+    if (item.type === ItemType.Device || item.type === ItemType.Consumable || item.type === ItemType.Launcher || item.type === ItemType.Ammunition || item.equipmentSlot === EquipmentSlot.Light || item === equipped || !item.equipmentKnown || equipped?.equipmentKnown === false) return null;
     if (item.type === ItemType.Weapon) {
         if (context) {
             // Compare damage PER SUCCESSFUL HIT, independently of attack speed and hit chance.
@@ -88,7 +88,7 @@ export function equipmentComparison(item: Item, equipped?: Item, context?: Weapo
 /** Inventory-only fallback: show intrinsic dice or base AC, never a rolled bonus.
  * Full shop comparisons remain unavailable when either item's magic is unknown. */
 export function inventoryBaseComparison(item: Item, equipped?: Item): string | null {
-    if (item.type === ItemType.Consumable || item.type === ItemType.Launcher || item.type === ItemType.Ammunition || item.equipmentSlot === EquipmentSlot.Light || isJewellerySlot(item.equipmentSlot) || item === equipped || (item.equipmentKnown && equipped?.equipmentKnown !== false)) return null;
+    if (item.type === ItemType.Device || item.type === ItemType.Consumable || item.type === ItemType.Launcher || item.type === ItemType.Ammunition || item.equipmentSlot === EquipmentSlot.Light || isJewellerySlot(item.equipmentSlot) || item === equipped || (item.equipmentKnown && equipped?.equipmentKnown !== false)) return null;
     const averageDice = (weapon?: Item): number => weapon?.damage
         ? weapon.damage.count * (weapon.damage.sides + 1) / 2 : 1;
     const difference = item.type === ItemType.Weapon

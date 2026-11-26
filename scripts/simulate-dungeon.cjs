@@ -189,7 +189,7 @@ try{
       const activity=extra.reason||extra.action||'unknown';actionCounts[activity]=(actionCounts[activity]||0)+1;
       progressSnapshot('interval');
     }
-    if(kind==='damage' || kind==='status-damage')lastHarm={tick:totalTicks,depth:depthReached,kind,damage:extra.damage??0,effect:extra.kind||null};
+    if(kind==='damage' || kind==='status-damage')lastHarm={tick:totalTicks,depth:depthReached,kind,damage:extra.damage??0,effect:extra.effect||null};
     // Bounded diagnostic ring: captures the final sequence for every targeted run,
     // including seeds excluded from --detailed-runs.
     if(failureTailEvents>0){
@@ -203,7 +203,7 @@ try{
       throw Error('Event metadata must not override clock fields');
     events.push({run,seed:runSeed,tick:totalTicks,elapsedMs:totalElapsedMs,
       depthElapsedMs:totalElapsedMs-depthClockStartMs,depth:depthReached,kind,
-      level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,...extra});
+      level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,...extra,visit:visitCount});
   };
   let enteringFrom='up';
   for(;currentDepth<=maxDepth&&!player.isDead&&visitCount<maxVisits;){
@@ -223,8 +223,9 @@ try{
      if(!pressure)return;
      const result=pressure.triggerAt(player.x,player.y);
      if(!result)return;
-     event('trap-trigger',{kind:result.kind,damage:result.damage,added:result.addedMonsters.length,
+     event('trap-trigger',{effect:result.kind,damage:result.damage,added:result.addedMonsters.length,
        x:player.x,y:player.y,descend:result.descend});
+     damageTaken+=result.damage;depthDamage+=result.damage;
      if(result.descend)trapdoorTriggered=true;
    };
    snapshotLevel=level;snapshotMonsters=monsters;snapshotGround=ground;snapshotChests=chests;
@@ -237,8 +238,8 @@ try{
     const hpBeforeAI=player.health,poisonBeforeAI=player.poisonRemainingMs,paralysisBeforeAI=player.paralysisRemainingMs;
     event('ai-before',{rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});
     ai.update(monsters,player);
-    if(player.poisonRemainingMs>poisonBeforeAI)event('status-applied',{kind:'poison',remainingMs:player.poisonRemainingMs});
-    if(player.paralysisRemainingMs>paralysisBeforeAI)event('status-applied',{kind:'paralysis',remainingMs:player.paralysisRemainingMs});
+    if(player.poisonRemainingMs>poisonBeforeAI)event('status-applied',{effect:'poison',remainingMs:player.poisonRemainingMs});
+    if(player.paralysisRemainingMs>paralysisBeforeAI)event('status-applied',{effect:'paralysis',remainingMs:player.paralysisRemainingMs});
     if(player.health<hpBeforeAI){monsterAttacks++;const d=hpBeforeAI-player.health;damageTaken+=d;depthDamage+=d;event('damage',{damage:d});}
     event('ai-boundary',{rngCount,monsters:monsters.map((m,id)=>({id,x:m.x,y:m.y,hp:m.health,dead:!!m.isDead,type:m.type}))});
   };
@@ -251,11 +252,16 @@ try{
    let retryUnlockLogged=false;
    const retryLocked=()=>!!priorRetreat && (player.level<=priorRetreat.level && player.defensePower<=priorRetreat.defense && JSON.stringify(itemStats(player.equippedWeapon))===priorRetreat.weapon);
    // A training-floor refresh is a deliberate down/up round trip, not a retry.
+   // Even a zero-action visit must have entry/exit records and a CSV row.
    if(regenerationReturnDepth===depth){
      regenerationReturnDepth=null;
-     const returnStairs=upPositions.find(p=>stairAtEntrance(level,p.x,p.y,depth)==='up');
+     const returnStairs=stairAtEntrance(level,player.x,player.y,depth)==='up'?{x:player.x,y:player.y}:undefined;
      if(!returnStairs){reason='invalid-regeneration-return-stair';event('training-floor-regeneration-error',{depth,reason});break;}
+     event('depth-enter',{monsters:monsters.length,x:player.x,y:player.y,aiClockMs:originalMonsterClock});stateCheckpoint('depth-enter');
      event('training-floor-regeneration-return',{fromDepth:depth,toDepth:depth-1});
+     event('stair-up',{x:player.x,y:player.y});
+     depthRows.push({run,seed:runSeed,visit:visitCount,depth,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills:0,damage:0,ticks:0,elapsedMs:0,monsters:monsters.length,...equipmentSnapshot(player)});
+     stateCheckpoint('depth-exit');event('depth-exit',{kills:0,ticks:0,reason:'training-floor-regeneration-return',descended:false,aiClockMs:originalMonsterClock});
      stairRows.push({run,seed:runSeed,tick:totalTicks,fromDepth:depth,toDepth:depth-1,direction:'up',visit:visitCount,level:player.level,hp:player.health,kills});
      ascents++;enteringFrom='down';currentDepth=depth-1;retreatToUp=false;
      continue;
@@ -282,7 +288,11 @@ try{
      if(exitPositions.length){player.x=exitPositions[0].x;player.y=exitPositions[0].y;}
    }
    progressSnapshot('depth-enter',true);event('depth-enter',{monsters:monsters.length,x:player.x,y:player.y,aiClockMs:originalMonsterClock});stateCheckpoint('depth-enter');
-   while(!player.isDead&&depthTicks<maxTicks&&totalTicks<maxTicks){
+   if(scenario==='forced-stair'){
+     if(stairAtEntrance(level,player.x,player.y,depth)!=='down')throw Error('Forced fixture lacks a valid down stair');
+     event('stair-down',{x:player.x,y:player.y});descended=true;reason='max-depth';
+   }
+   while(!descended&&!player.isDead&&depthTicks<maxTicks&&totalTicks<maxTicks){
     totalTicks++;depthTicks++;const beforeHp=player.health;
     // Production Game.updateRealtime: combat cooldown is advanced BEFORE input.
     // The first bot action occurs within the first frame, not at t=0.
@@ -298,9 +308,9 @@ try{
         const hpBeforeRegen=player.health;const poisonBefore=player.poisonRemainingMs;const paralysisBefore=player.paralysisRemainingMs;
         player.updateRegeneration(Math.min(firstDt,100));
         if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen',{deltaMs:firstDt,hpGained:player.health-hpBeforeRegen});}
-        if(player.health<hpBeforeRegen){const damage=hpBeforeRegen-player.health;damageTaken+=damage;depthDamage+=damage;event('status-damage',{kind:'poison',damage});}
-        if(poisonBefore>0&&player.poisonRemainingMs===0)event('status-expired',{kind:'poison'});
-        if(paralysisBefore>0&&player.paralysisRemainingMs===0)event('status-expired',{kind:'paralysis'});
+        if(player.health<hpBeforeRegen){const damage=hpBeforeRegen-player.health;damageTaken+=damage;depthDamage+=damage;event('status-damage',{effect:'poison',damage});}
+        if(poisonBefore>0&&player.poisonRemainingMs===0)event('status-expired',{effect:'poison'});
+        if(paralysisBefore>0&&player.paralysisRemainingMs===0)event('status-expired',{effect:'paralysis'});
         originalMonsterClock+=firstDt;
         while(originalMonsterClock>=ORIGINAL_ENERGY_STEP_MS&&!player.isDead){originalMonsterClock-=ORIGINAL_ENERGY_STEP_MS;runMonsterStep();if(pressure)pressure.worldStep();}
         event('frame-end' ,{dt:firstDt,frameIndex,aiClockMs:originalMonsterClock});
@@ -611,9 +621,9 @@ try{
       const hpBeforeRegen=player.health;const poisonBefore=player.poisonRemainingMs;const paralysisBefore=player.paralysisRemainingMs;
       player.updateRegeneration(Math.min(dt,100));
       if(player.health>hpBeforeRegen){healed+=player.health-hpBeforeRegen;event('regen',{deltaMs:dt,hpGained:player.health-hpBeforeRegen});}
-        if(player.health<hpBeforeRegen){const damage=hpBeforeRegen-player.health;damageTaken+=damage;depthDamage+=damage;event('status-damage',{kind:'poison',damage});}
-        if(poisonBefore>0&&player.poisonRemainingMs===0)event('status-expired',{kind:'poison'});
-        if(paralysisBefore>0&&player.paralysisRemainingMs===0)event('status-expired',{kind:'paralysis'});
+        if(player.health<hpBeforeRegen){const damage=hpBeforeRegen-player.health;damageTaken+=damage;depthDamage+=damage;event('status-damage',{effect:'poison',damage});}
+        if(poisonBefore>0&&player.poisonRemainingMs===0)event('status-expired',{effect:'poison'});
+        if(paralysisBefore>0&&player.paralysisRemainingMs===0)event('status-expired',{effect:'paralysis'});
       originalMonsterClock+=dt;
         while(originalMonsterClock>=ORIGINAL_ENERGY_STEP_MS&&!player.isDead){originalMonsterClock-=ORIGINAL_ENERGY_STEP_MS;runMonsterStep();if(pressure)pressure.worldStep();}
         event('frame-end' ,{dt,frameIndex,aiClockMs:originalMonsterClock});
@@ -626,7 +636,7 @@ try{
    behaviorRows.push({run,seed:runSeed,depth,initialMonsters,killed:depthKills,clearPercent:initialMonsters?Number((100*depthKills/initialMonsters).toFixed(2)):100,recoveryStarts,recoveryWaits,recoveryInterruptions,recoveryThreatInterruptions,recoveryHpGained,recoveryMaxEpisodeTicks,retreatSteps,retreatStarts,retreatFailures,retreatSuccesses,retreatGoalReuses,retreatGoalSwitches,retreatGoalInvalidations,retreatSafeEscapes,retreatRecoveredWithoutEscape,retreatUnresolved,retreatNoRouteDecisions,retreatDistanceGains,retreatDistanceLosses,retreatDistanceUnchanged,...Object.fromEntries(Object.entries(recoveryAudit).filter(([k])=>!(['lastAction','retreatAtRecoveryStart'].includes(k)))),forcedLowHpFights,lowHpEngagements,exitChosen,unreachableNoGoals,unreachableNoPaths,unreachableExitGoals,unreachableMonsterGoals,blockerApproaches,blockerAttacks,blockerNoRoute,depthTicks,depthOutcome:reason});
    recoveryAudit=null;
    progressSnapshot('depth-exit',true);
-   depthRows.push({run,seed:runSeed,depth,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills:depthKills,damage:depthDamage,ticks:depthTicks,elapsedMs:depthElapsedMs,monsters:monsters.length,...equipmentSnapshot(player)});
+   depthRows.push({run,seed:runSeed,visit:visitCount,depth,level:player.level,hp:player.health,maxHp:player.maxHealth,defense:player.defensePower,weapon:player.equippedWeapon?.name||'Unarmed',kills:depthKills,damage:depthDamage,ticks:depthTicks,elapsedMs:depthElapsedMs,monsters:monsters.length,...equipmentSnapshot(player)});
    stateCheckpoint('depth-exit');event('depth-exit',{kills:depthKills,ticks:depthTicks,reason,descended,aiClockMs:originalMonsterClock});
    if(player.isDead){reason='death';break;}
    if(ascended){
@@ -639,7 +649,7 @@ try{
    if(!descended && !player.isDead && depthTicks<maxTicks && reason==='max-depth'){reason='missing-descent';break;}
    if(['unreachable-target','invalid-entry','invalid-movement','invalid-stair','invalid-regeneration-return-stair','missing-descent'].includes(reason))break;
   }
-  if(visitCount>=maxVisits && !player.isDead)reason='visit-limit';
+  if(visitCount>=maxVisits && currentDepth<=maxDepth && !player.isDead)reason='visit-limit';
   if(reason!=='max-depth'){
     failureInvestigations.push({run,seed:runSeed,outcome:reason,depth:depthReached,
       player:{x:player.x,y:player.y,hp:player.health,maxHp:player.maxHealth,level:player.level,weapon:itemStats(player.equippedWeapon),defense:player.defensePower,gold:player.gold},

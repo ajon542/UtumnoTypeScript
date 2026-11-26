@@ -2,6 +2,7 @@ import { ORIGINAL_OBJECT_KINDS, selectOriginalObjectKind } from '../src/data/Ori
 import { ORIGINAL_ARMOR_KINDS, ORIGINAL_WEAPON_KINDS } from '../src/data/OriginalEquipment';
 import { ORIGINAL_CONSUMABLE_KINDS } from '../src/data/OriginalConsumables';
 import { ORIGINAL_JEWELLERY_KINDS } from '../src/data/OriginalJewellery';
+import { ORIGINAL_RANGED_KINDS } from '../src/data/OriginalRangedData';
 import { ORIGINAL_LIGHT_KINDS, OIL_KIND_ID } from '../src/data/OriginalLight';
 import { LootSystem } from '../src/systems/LootSystem';
 import { GroundItemSystem } from '../src/systems/GroundItemSystem';
@@ -58,6 +59,7 @@ test('unsupported kinds are not replaced with manufactured weapons and armour', 
         ...ORIGINAL_CONSUMABLE_KINDS.map(k => k.id),
         ...ORIGINAL_JEWELLERY_KINDS.map(k => k.id),
         ...ORIGINAL_LIGHT_KINDS.map(k => k.id),
+        ...ORIGINAL_RANGED_KINDS.map(k => k.id),
         OIL_KIND_ID
     ]);
     const rng = seeded(513);

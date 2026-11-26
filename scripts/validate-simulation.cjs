@@ -42,18 +42,18 @@ try{
  const rows=csv(read(path.join(first.out,'runs.csv'))),depthRows=csv(read(path.join(first.out,'depths.csv'))),events=read(path.join(first.out,'events.jsonl')).trim().split(/\r?\n/).filter(Boolean).map(JSON.parse),summary=JSON.parse(read(path.join(first.out,'summary.json')));
  add('expected run count',rows.length===runs,`${rows.length} rows / ${runs} expected`);
  add('unique run IDs',new Set(rows.map(r=>r.run)).size===runs);
- add('valid run outcomes',rows.every(r=>['death','max-depth','tick-limit','unreachable-target','invalid-entry','generation-failure'].includes(r.outcome)),[...new Set(rows.map(r=>r.outcome))].join(', '));
+ add('valid run outcomes',rows.every(r=>['death','max-depth','tick-limit','unreachable-target','invalid-entry','generation-failure','visit-limit'].includes(r.outcome)),[...new Set(rows.map(r=>r.outcome))].join(', '));
  add('nonnegative counters',rows.every(r=>['kills','items','damageTaken','healed','attacks','monsterAttacks','ticks','gold'].every(k=>Number.isFinite(+r[k])&&+r[k]>=0)));
  add('health and level bounds',rows.every(r=>Number.isFinite(+r.hp)&&+r.hp<=+r.maxHp&&+r.level>=1&&+r.maxHp>0));
  add('death implies nonpositive HP',rows.every(r=>r.outcome!=='death'||+r.hp<=0));
- add('depth row coverage',rows.every(r=>depthRows.some(d=>d.run===r.run&&+d.depth===+r.depthReached)));
- add('depth monotonically increases per run',rows.every(r=>{const d=depthRows.filter(x=>x.run===r.run).map(x=>+x.depth);return d.length===+r.depthReached&&d.every((v,i)=>v===i+1);}));
+ add('depth row coverage',rows.every(r=>{const visits=depthRows.filter(d=>d.run===r.run);return visits.length===+r.visitCount&&+visits.at(-1)?.depth===+r.depthReached;}));
+ add('Sequential visit IDs and adjacent depth transitions',rows.every(r=>{const d=depthRows.filter(x=>x.run===r.run);return d.length===+r.visitCount&&d.every((v,i)=>+v.visit===i+1&&(i===0?+v.depth===1:Math.abs(+v.depth-+d[i-1].depth)===1))&&Math.max(...d.map(v=>+v.depth))===+r.maxDepthVisited;}));
  add('run kills equal depth kills',rows.every(r=>depthRows.filter(d=>d.run===r.run).reduce((a,d)=>a+(+d.kills),0)===+r.kills));
  add('run damage equals depth damage',rows.every(r=>depthRows.filter(d=>d.run===r.run).reduce((a,d)=>a+(+d.damage),0)===+r.damageTaken));
  add('run ticks equal depth ticks',rows.every(r=>depthRows.filter(d=>d.run===r.run).reduce((a,d)=>a+(+d.ticks),0)===+r.ticks));
  add('event kill count matches runs',rows.every(r=>events.filter(e=>String(e.run)===r.run&&e.kind==='kill').length===+r.kills));
- add('event damage sum matches runs',rows.every(r=>events.filter(e=>String(e.run)===r.run&&e.kind==='damage').reduce((a,e)=>a+e.damage,0)===+r.damageTaken));
- add('event regen count matches healing',rows.every(r=>events.filter(e=>String(e.run)===r.run&&e.kind==='regen').length===+r.healed),'Assumes each regen event restores exactly 1 HP');
+ add('event damage sum matches runs',rows.every(r=>events.filter(e=>String(e.run)===r.run&&['damage','status-damage','trap-trigger'].includes(e.kind)).reduce((a,e)=>a+e.damage,0)===+r.damageTaken));
+ add('event regen amounts match healing',rows.every(r=>events.filter(e=>String(e.run)===r.run&&e.kind==='regen').reduce((a,e)=>a+e.hpGained,0)===+r.healed));
  const counted=Object.values(summary.results.outcomes).reduce((a,b)=>a+b,0);add('summary outcome totals',counted===runs,`${counted}/${runs}`);
  // Structural audit: explicit gaps are reported as NOT VERIFIED, never silently passed.
  const source=read(script);

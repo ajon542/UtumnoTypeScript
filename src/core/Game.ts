@@ -481,6 +481,7 @@ export class Game {
         );
         const wasBlind = this.player.isBlind;
         this.player.updateRegeneration(Math.min(deltaMs, 100));
+        this.groundItemSystem.advanceDeviceRecharge(Math.min(deltaMs,100));
         const radiusBefore = playerLightRadius(this.player);
         if (this.depth > 0 && !this.player.isBlind) {
             this.lightElapsedMs += deltaMs;
@@ -927,6 +928,9 @@ export class Game {
 
                 if (this.hud.isDroppingItem) {
                     this.requestInventoryDrop(item);
+                    return;
+                } else if(item.type===ItemType.Device){
+                    this.hud.showItemNotice("Device effects are not enabled yet.");
                     return;
                 } else if (item.type === ItemType.Consumable) {
                     if (!this.playerActionClock.isReady) return;

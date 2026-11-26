@@ -1,3 +1,4 @@
+import { deviceDescription } from "../data/OriginalDevices";
 import { BACKPACK_CAPACITY } from "../items/BackpackRules";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { equipmentPropertyLabels } from "../items/EquipmentProperties";
@@ -527,7 +528,7 @@ export class HudRenderer extends Container {
         if (item) {
             this.invText(this.displayItemName(item).slice(0, 32), 36, INVENTORY_LAYOUT.footerName.y, INVENTORY_LAYOUT.footerName.size, 0xffe2ad);
             this.invText(`${(item.weight/10).toFixed(1)} lb${item.quantity>1?" each":""}`, 408, INVENTORY_LAYOUT.footerName.y+3, 12, 0xcbb69b);
-            const detail = originalRangedDescription(item) ?? lightDescription(item) ?? (item.type !== ItemType.Consumable && !item.equipmentKnown
+            const detail = deviceDescription(item) ?? originalRangedDescription(item) ?? lightDescription(item) ?? (item.type !== ItemType.Consumable && !item.equipmentKnown
                 ? item.type === ItemType.Weapon && item.damage ? `Base damage: ${item.damage.count}d${item.damage.sides} | Magic unknown`
                     : item.type === ItemType.Armor && !isJewellerySlot(item.equipmentSlot) ? `Base AC: ${item.originalBaseDefense} | Magic unknown`
                     : "Unknown enchantments"
@@ -593,9 +594,9 @@ export class HudRenderer extends Container {
                 }
             } else {
                 const eligibleTarget = !this.identifyingTarget || Boolean(this.itemKnowledge && !this.itemKnowledge.isKnown(item));
-                this.invButton(this.identifyingTarget ? "IDENTIFY" : item.type === ItemType.Consumable ? (item.originalKindId===OIL_KIND_ID?"REFUEL":"USE") : "EQUIP", 515, 448, 110, 44,
+                this.invButton(this.identifyingTarget ? "IDENTIFY" : item.type===ItemType.Device ? "ZAP" : item.type === ItemType.Consumable ? (item.originalKindId===OIL_KIND_ID?"REFUEL":"USE") : "EQUIP", 515, 448, 110, 44,
                     () => { this.cancelDropMode(); this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)); },
-                    this.identifyingTarget ? eligibleTarget : item.type !== ItemType.Consumable || item.effect !== undefined, true);
+                    this.identifyingTarget ? eligibleTarget : item.type!==ItemType.Device && (item.type !== ItemType.Consumable || item.effect !== undefined), true);
                 if (!this.identifyingTarget && lightKind(item)?.id === 346 && lightKind(armorSlots[EquipmentSlot.Light])?.id === 346) {
                     this.invButton("REFUEL", 515, 492, 110, 18, () => this.onRefuelItem?.(item));
                 }

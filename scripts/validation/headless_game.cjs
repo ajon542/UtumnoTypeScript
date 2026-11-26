@@ -106,6 +106,8 @@ function createGame() {
     // systems and the minimum UI state needed by level transitions.
     const game = Object.assign(Object.create(Game.prototype), {
         world: displayNode(),
+        rangedCombat: new (src('systems/OriginalRangedCombat').OriginalRangedCombat)(),
+        rangedOverlay: { clear: noop },
         app: { screen: { width: 1024, height: 768 } },
         levelGeneration: new LevelGenerationSystem(new TownGenerator()),
         monsterSpawner: new MonsterSpawner(),

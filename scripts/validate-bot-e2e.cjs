@@ -59,7 +59,7 @@ else {
      depthLastMs=e.depthElapsedMs;
    }
    if(e.kind==='depth-enter'){
-     if(lastDepth&&e.depth!==lastDepth+1)badDepth.push({run:id,depth:e.depth,previous:lastDepth});
+     if(lastDepth&&Math.abs(e.depth-lastDepth)!==1)badDepth.push({run:id,depth:e.depth,previous:lastDepth});
      lastDepth=e.depth;px=e.x;py=e.y;descents++;
    }
    if(e.kind==='move'){
@@ -75,11 +75,11 @@ else {
  }
  check('All movement traces are one orthogonal tile',badMove.length===0,{count:moveCount,examples:badMove.slice(0,3)});
  check('Stair interactions occur at player location (if observed)',badStair.length===0,{count:stairs,examples:badStair.slice(0,3)});
- check('Depth transitions increase by one (if observed)',badDepth.length===0,{count:descents,examples:badDepth.slice(0,3)});
+ check('Depth transitions move one floor up or down (if observed)',badDepth.length===0,{count:descents,examples:badDepth.slice(0,3)});
  check('Simulated milliseconds are nondecreasing',badTime.length===0,badTime.slice(0,3));
  check('Depth-local milliseconds are nondecreasing within each depth',badDepthTime.length===0,badDepthTime.slice(0,3));
  check('Depth-local time equals cumulative time minus depth entry time',badDepthClock.length===0,badDepthClock.slice(0,3));
- check('Natural depth-exit time equals depths.csv time',(()=>{const lines=a.depths.trim().split(/\r?\n/),h=lines[0].split(','),ri=h.indexOf('run'),di=h.indexOf('depth'),ti=h.indexOf('elapsedMs');if(Math.min(ri,di,ti)<0)return false;const byKey=new Map(lines.slice(1).map(l=>{const c=l.split(',').map(x=>x.replace(/^"|"$/g,''));return [c[ri]+':'+c[di],Number(c[ti])]}));return a.events.filter(e=>e.kind==='depth-exit').every(e=>byKey.get(e.run+':'+e.depth)===e.depthElapsedMs);})());
+ check('Natural depth-exit time equals depths.csv time',(()=>{const lines=a.depths.trim().split(/\r?\n/),h=lines[0].split(','),ri=h.indexOf('run'),di=h.indexOf('visit'),ti=h.indexOf('elapsedMs');if(Math.min(ri,di,ti)<0)return false;const byKey=new Map(lines.slice(1).map(l=>{const c=l.split(',').map(x=>x.replace(/^"|"$/g,''));return [c[ri]+':'+c[di],Number(c[ti])]}));return a.events.filter(e=>e.kind==='depth-exit').every(e=>byKey.get(e.run+':'+e.visit)===e.depthElapsedMs);})());
  check('Event ticks are nondecreasing',badOrder.length===0,badOrder.slice(0,3));
  check('Event HP stays within upper bound',badHp.length===0,badHp.slice(0,3));
  check('Combat events observed',attacks>0,{attacks});

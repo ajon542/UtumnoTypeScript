@@ -49,9 +49,10 @@ export const ARENA_ITEMS = [
 
 export interface ArenaGearOptions { toHit:number; toDamage:number; toAC:number; known:boolean; cursed:boolean; equipmentProperties?:EquipmentProperties; }
 
-interface ItemSnapshot extends ItemOptions { name:string; type:ItemType; quantity:number; knowledge:"known"|"tried"|"unknown"; }
+interface ItemSnapshot extends ItemOptions { deviceAware?:boolean; name:string; type:ItemType; quantity:number; knowledge:"known"|"tried"|"unknown"; }
 const itemSnapshot=(item:Item, knowledge:ItemIdentification):ItemSnapshot=>({
     name:item.name,type:item.type,quantity:item.quantity,knowledge:knowledge.isKnown(item)?"known":knowledge.wasTried(item)?"tried":"unknown",
+    ...(item.type===ItemType.Device?{devicePval:item.devicePval,deviceAware:knowledge.isDeviceAware(item)}:{}),
     ...(item.fuel!==undefined?{fuel:item.fuel}:{}),effect:item.effect,baseValue:item.baseValue,damage:item.damage?{...item.damage}:undefined,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot,
     ...(item.additionalDamage?{additionalDamage:item.additionalDamage}:{}),visualId:item.visualId,toHit:item.toHit,attackIntervalMs:item.attackIntervalMs,originalKindId:item.originalKindId,originalBaseToHit:item.originalBaseToHit,
     originalBaseToDamage:item.originalBaseToDamage,originalBaseDefense:item.originalBaseDefense,originalArtifact:item.originalArtifact,
@@ -70,8 +71,9 @@ export type ArenaProfile=ReturnType<typeof exportArenaProfile>;
 function checkInt(v:unknown,min:number,max:number,label:string):number {
     if(typeof v!=="number"||!Number.isSafeInteger(v)||v<min||v>max) throw new Error(`Invalid ${label}.`);return v;
 }
-function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowledge"]} {
-    if(!raw||typeof raw.name!=="string"||!raw.name.trim()||raw.name.length>200||![ItemType.Weapon,ItemType.Armor,ItemType.Consumable,ItemType.Launcher,ItemType.Ammunition].includes(raw.type)) throw new Error("Invalid item.");
+function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowledge"];deviceAware?:boolean} {
+    if(!raw||typeof raw.name!=="string"||!raw.name.trim()||raw.name.length>200||![ItemType.Weapon,ItemType.Armor,ItemType.Consumable,ItemType.Launcher,ItemType.Ammunition,ItemType.Device].includes(raw.type)) throw new Error("Invalid item.");
+    if(raw.deviceAware!==undefined&&(raw.type!==ItemType.Device||typeof raw.deviceAware!=="boolean"||(!raw.deviceAware&&raw.knowledge==="known")))throw new Error("Invalid device awareness.");
     const quantity=checkInt(raw.quantity,1,MAX_BACKPACK_STACK,"quantity");
     if(!["known","tried","unknown"].includes(raw.knowledge))throw new Error("Invalid item knowledge.");
     if((raw.type===ItemType.Weapon||raw.type===ItemType.Ammunition)&&!raw.damage)throw new Error("Missing weapon dice.");
@@ -99,7 +101,7 @@ function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowled
     }
     for(const field of ["equipmentKnown","cursed","equipmentSensed"] as const)if(raw[field]!==undefined&&typeof raw[field]!=="boolean")throw new Error(`Invalid ${field}.`);
     if(raw.originalMagicBaseValue!==undefined)checkInt(raw.originalMagicBaseValue,0,1000000,"magic base value");
-    const item=new Item(raw.name,raw.type,{...raw,equipmentKnown:raw.type===ItemType.Consumable||raw.knowledge==="known",damage:raw.damage?{...raw.damage}:undefined});item.quantity=quantity;if(!validPackStack(item))throw new Error("Invalid backpack stack.");return {item,knowledge:raw.knowledge};
+    const item=new Item(raw.name,raw.type,{...raw,equipmentKnown:raw.type===ItemType.Consumable||raw.knowledge==="known",damage:raw.damage?{...raw.damage}:undefined});item.quantity=quantity;if(!validPackStack(item))throw new Error("Invalid backpack stack.");return {item,knowledge:raw.knowledge,deviceAware:raw.deviceAware};
 }
 /** Validate and reconstruct before mutating the active test character. This is a
  * loadout, not a save game: timers, movement and in-progress combat are excluded. */
@@ -121,5 +123,5 @@ export function applyArenaProfile(p:Player, knowledge:ItemIdentification, raw:Ar
     p.inventory.splice(0,p.inventory.length,...inv.map(a=>a.item));p.equippedWeapon=weapon?.item;
     for(const slot of EQUIPPABLE_ARMOR_SLOTS)delete p.equippedArmorSlots[slot];
     for(const a of armor)p.equippedArmorSlots[a.item.equipmentSlot as typeof EQUIPPABLE_ARMOR_SLOTS[number]]=a.item;
-    knowledge.resetKnowledge();for(const a of [...inv,...armor,...(weapon?[weapon]:[])]){if(a.knowledge==="known")knowledge.identify(a.item);else if(a.knowledge==="tried")knowledge.markTried(a.item);}
+    knowledge.resetKnowledge();for(const a of [...inv,...armor,...(weapon?[weapon]:[])]){if(a.knowledge==="known")knowledge.identify(a.item);else if(a.deviceAware)knowledge.discoverDevice(a.item);else if(a.knowledge==="tried")knowledge.markTried(a.item);}
 }

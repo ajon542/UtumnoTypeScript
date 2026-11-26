@@ -1,4 +1,5 @@
 import { ORIGINAL_ARMOR_KINDS, ORIGINAL_WEAPON_KINDS } from '../src/data/OriginalEquipment';
+import { originalRangedKind } from '../src/data/OriginalRangedData';
 import { TownShopType } from '../src/dungeon/TownGenerator';
 import { Item, ItemType } from '../src/items/Item';
 import { generateShopInventory, SHOP_DEFINITIONS } from '../src/shops/ShopConfig';
@@ -19,8 +20,16 @@ describe('M2.39.50i original-mode shop stock', () => {
                     expect(originalKnownTradeValue(item)).toBeGreaterThan(0);
                     expect(item.originalArtifact).toBe(false);
                     if(type===TownShopType.Weaponsmith){
-                        const kind=ORIGINAL_WEAPON_KINDS.find(k=>k.sourceId===item.originalKindId)!;
-                        expect([item.damage!.count,item.damage!.sides]).toEqual(kind.dice);
+                        const ranged=originalRangedKind(item.originalKindId);
+                        if(ranged){
+                            expect(item.weight).toBe(ranged.weight);
+                            expect(item.type).toBe(ranged.dice ? ItemType.Ammunition : ItemType.Launcher);
+                            if(ranged.dice) expect([item.damage!.count,item.damage!.sides]).toEqual(ranged.dice);
+                            else expect(item.damage).toBeUndefined();
+                        }else{
+                            const kind=ORIGINAL_WEAPON_KINDS.find(k=>k.sourceId===item.originalKindId)!;
+                            expect([item.damage!.count,item.damage!.sides]).toEqual(kind.dice);
+                        }
                     }else{
                         const kind=ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===item.originalKindId)!;
                         expect(item.originalBaseDefense).toBe(kind.baseAC);
