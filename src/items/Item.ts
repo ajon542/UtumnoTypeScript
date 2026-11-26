@@ -1,3 +1,4 @@
+import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
 import { ORIGINAL_EGO_BY_ID, isOriginalEgoSupported, originalEgoTickets } from "../data/OriginalEgos";
 import { assertWeaponDamageProperties, normalizeEquipmentProperties, type EquipmentProperties } from "./EquipmentProperties";
 import { calculateItemValue, calculateSellValue } from "./ItemValuation";
@@ -45,6 +46,7 @@ export interface ItemOptions {
     originalBaseToDamage?: number;
     originalBaseDefense?: number;
     originalArtifact?: boolean;
+    originalArtifactId?: number;
     originalEgoId?: number;
     equipmentKnown?: boolean;
     cursed?: boolean;
@@ -78,6 +80,7 @@ export class Item {
     public readonly originalBaseToDamage: number;
     public readonly originalBaseDefense: number;
     public readonly originalArtifact: boolean;
+    public readonly originalArtifactId?: number;
     public readonly originalEgoId?: number;
 
     constructor(
@@ -113,6 +116,11 @@ export class Item {
         this.originalBaseToDamage = options.originalBaseToDamage ?? 0;
         this.originalBaseDefense = options.originalBaseDefense ?? this.defense;
         this.originalArtifact = options.originalArtifact ?? false;
+        if(options.originalArtifactId!==undefined){
+            const artifact=ORIGINAL_ARTIFACT_BY_ID.get(options.originalArtifactId);
+            if(!artifact||!this.originalArtifact||artifact.kindId!==this.originalKindId||type===ItemType.Consumable||options.originalEgoId!==undefined)throw new Error("Invalid original artifact item.");
+            this.originalArtifactId=artifact.id;
+        }
         if(options.originalEgoId!==undefined){
             const ego=ORIGINAL_EGO_BY_ID.get(options.originalEgoId);
             if(!ego||!isOriginalEgoSupported(ego)||this.originalArtifact||type===ItemType.Consumable||this.originalKindId===undefined||options.originalMagicBaseValue===undefined||
@@ -147,6 +155,7 @@ export class Item {
     }
 
     public get equipmentFeeling(): string {
+        if(this.originalArtifactId!==undefined)return this.cursed?"terrible":"special";
         if(this.cursed) return "cursed";
         if(this.originalEgoId!==undefined) return ORIGINAL_EGO_BY_ID.get(this.originalEgoId)?.cost===0 ? "broken" : "excellent";
         if(isJewellerySlot(this.equipmentSlot)) return this.equipmentProperties || this.toHit>0 || this.additionalDamage>0 || this.defense>0 ? "good" : "average";
@@ -164,7 +173,8 @@ export class Item {
         }
         if (!this.equipmentKnown) return base + (this.equipmentSensed ? ` {${this.equipmentFeeling}}` : " {?}");
         const ego = this.originalEgoId===undefined?undefined:ORIGINAL_EGO_BY_ID.get(this.originalEgoId);
-        const identifiedName = ego ? `${base} ${ego.suffix}` : base;
+        const artifact=this.originalArtifactId===undefined?undefined:ORIGINAL_ARTIFACT_BY_ID.get(this.originalArtifactId);
+        const identifiedName = artifact ? `${base} ${artifact.suffix}` : ego ? `${base} ${ego.suffix}` : base;
         const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
         const bonus = this.type === ItemType.Weapon ? ` (${signed(this.toHit)},${signed(this.damage?.bonus ?? 0)})` : ` [${this.originalBaseDefense},${signed(this.defense-this.originalBaseDefense)}]`;
         return (this.originalMagicBaseValue === undefined ? this.name : identifiedName + bonus) + (this.cursed ? " {cursed}" : "");
@@ -172,6 +182,7 @@ export class Item {
 
     public get value(): number {
         if (this.type !== ItemType.Consumable && this.cursed) return 0;
+        if(this.originalArtifactId!==undefined)return ORIGINAL_ARTIFACT_BY_ID.get(this.originalArtifactId)!.cost;
         if (isJewellerySlot(this.equipmentSlot)) {
             const statValues=Object.values(this.equipmentProperties?.statBonuses??{});
             if(!this.baseValue || this.defense<0 || this.toHit<0 || this.additionalDamage<0 || statValues.some(n=>n<0))return 0;

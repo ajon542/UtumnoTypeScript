@@ -1,3 +1,4 @@
+import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
 import { originalWeaponMultiplier, originalWeaponTargetFlags, type WeaponMultiplierResult } from "./OriginalWeaponDamage";
 import { Monster } from "../entities/Monster";
 import { originalMonsterDetected } from "./OriginalMonsterVisibility";
@@ -40,7 +41,7 @@ export class CombatSystem {
                 + armorToHit + (weapon.toHit ?? 0);
             const multiplier = originalWeaponMultiplier(weapon.equipmentProperties?.flags ?? [], originalWeaponTargetFlags(monster.type));
             const multipliedRoll = baseRoll * multiplier.multiplier;
-            const result = originalMeleeCritical(multipliedRoll, originalKind?.weight ?? 0, totalToHit, player.level);
+            const result = originalMeleeCritical(multipliedRoll, (weapon.originalArtifactId===undefined?undefined:ORIGINAL_ARTIFACT_BY_ID.get(weapon.originalArtifactId)?.weight)??originalKind?.weight??0, totalToHit, player.level);
             damage = result.damage + dice.bonus + player.attackPower;
             observeDamage?.({...multiplier, baseRoll, multipliedRoll, criticalTier:result.tier, afterCritical:result.damage,
                 weaponBonus:dice.bonus, playerBonus:player.attackPower, finalDamage:nonNegativeDamage(damage)});

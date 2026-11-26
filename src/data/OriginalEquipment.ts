@@ -111,8 +111,8 @@ function buildOriginalArmor(k:OriginalArmorKind,bonus:number):Item {
  });
 }
 
-export function createMysteryOriginalWeapon(k:OriginalWeaponKind,depth:number,rng:()=>number=Math.random,quality:OriginalLootQuality="normal"):Item {
- return buildMysteryWeapon(k,depth,rng,rollEquipmentPower(depth,quality,rng));
+export function createMysteryOriginalWeapon(k:OriginalWeaponKind,depth:number,rng:()=>number=Math.random,quality:OriginalLootQuality="normal",power?:number):Item {
+ return buildMysteryWeapon(k,depth,rng,power??rollEquipmentPower(depth,quality,rng));
 }
 function buildMysteryWeapon(k:OriginalWeaponKind,depth:number,rng:()=>number,power:number,forcedEgo?:OriginalEgoKind):Item {
  const [hit,damage]=rollEquipmentBonuses(depth,power,2,rng);
@@ -121,8 +121,8 @@ function buildMysteryWeapon(k:OriginalWeaponKind,depth:number,rng:()=>number,pow
  const extra=ego?rollEgoBonuses(ego,rng,cursed,k.properties):undefined;
  return new Item(k.name,ItemType.Weapon,{damage:{count:k.dice[0],sides:k.dice[1],bonus:k.toDamage+damage+(extra?.damage??0)},toHit:k.toHit+hit+(extra?.hit??0),attackIntervalMs:Math.max(350,500+Math.floor(k.weight/30)),baseValue:k.value,originalMagicBaseValue:k.value,originalKindId:k.sourceId,originalBaseToHit:k.toHit,originalBaseToDamage:k.toDamage,equipmentProperties:extra?.properties??k.properties,equipmentKnown:false,cursed:cursed||ego?.cost===0,originalEgoId:ego?.id});
 }
-export function createMysteryOriginalArmor(k:OriginalArmorKind,depth:number,rng:()=>number=Math.random,quality:OriginalLootQuality="normal"):Item {
- return buildMysteryArmor(k,depth,rng,rollEquipmentPower(depth,quality,rng));
+export function createMysteryOriginalArmor(k:OriginalArmorKind,depth:number,rng:()=>number=Math.random,quality:OriginalLootQuality="normal",power?:number):Item {
+ return buildMysteryArmor(k,depth,rng,power??rollEquipmentPower(depth,quality,rng));
 }
 function buildMysteryArmor(k:OriginalArmorKind,depth:number,rng:()=>number,power:number,forcedEgo?:OriginalEgoKind):Item {
  const [bonus]=rollEquipmentBonuses(depth,power,1,rng);

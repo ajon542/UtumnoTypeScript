@@ -1,6 +1,6 @@
 import { createOriginalLight, ORIGINAL_LIGHT_KINDS } from "../data/OriginalLight";
 import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
-import type { EquipmentProperties } from "../items/EquipmentProperties";
+import { normalizeEquipmentProperties, type EquipmentProperties } from "../items/EquipmentProperties";
 import { Item, ItemType, ConsumableEffect, type ItemOptions } from "../items/Item";
 import { EQUIPPABLE_ARMOR_SLOTS, EquipmentSlot } from "../items/EquipmentSlot";
 import { ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createBaseOriginalWeapon, createBaseOriginalArmor, createOriginalEgoExample } from "../data/OriginalEquipment";
@@ -13,6 +13,8 @@ import type { Player } from "../entities/Player";
 import type { ItemIdentification } from "../systems/ItemIdentification";
 import { statIndex } from "../systems/WarriorStartingAttributes";
 
+import { ORIGINAL_ARTIFACT_KINDS, ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
+import { createOriginalArtifact, isOriginalArtifactSupported } from "../data/OriginalArtifacts";
 import { ORIGINAL_EGO_KINDS, originalEgoTickets, isOriginalEgoSupported } from "../data/OriginalEgos";
 // One representative original base kind per supported ego ID. No catalogue
 // enumeration consumes the gameplay RNG or changes production allocation.
@@ -27,6 +29,7 @@ const egoExamples=ORIGINAL_EGO_KINDS.flatMap(ego=>{
 /** Stable developer catalogue, no random enchantments. Actual Item factories. */
 export const ARENA_ITEMS = [
     ...egoExamples,
+    ...ORIGINAL_ARTIFACT_KINDS.filter(isOriginalArtifactSupported).map(a=>({id:`artifact:${a.id}`,label:`Artifact — ${createOriginalArtifact(a,true).equipmentLabel}`,create:()=>createOriginalArtifact(a,true)})),
     ...ORIGINAL_WEAPON_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Weapon — ${k.name}`,create:()=>createBaseOriginalWeapon(k)})),
     ...ORIGINAL_ARMOR_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Armour — ${k.name}`,create:()=>createBaseOriginalArmor(k)})),
     ...WEAPON_DEFINITIONS.map((k,i)=>({id:`weapon:${i}`,label:`Weapon — ${k.name} (adapter)`,create:()=>createWeaponItem(k,k.damageOptions[0])})),
@@ -49,6 +52,7 @@ const itemSnapshot=(item:Item, knowledge:ItemIdentification):ItemSnapshot=>({
     ...(item.fuel!==undefined?{fuel:item.fuel}:{}),effect:item.effect,baseValue:item.baseValue,damage:item.damage?{...item.damage}:undefined,defense:item.defense,strength:item.strength,equipmentSlot:item.equipmentSlot,
     ...(item.additionalDamage?{additionalDamage:item.additionalDamage}:{}),visualId:item.visualId,toHit:item.toHit,attackIntervalMs:item.attackIntervalMs,originalKindId:item.originalKindId,originalBaseToHit:item.originalBaseToHit,
     originalBaseToDamage:item.originalBaseToDamage,originalBaseDefense:item.originalBaseDefense,originalArtifact:item.originalArtifact,
+    ...(item.originalArtifactId!==undefined?{originalArtifactId:item.originalArtifactId}:{}),
     ...(item.originalEgoId!==undefined?{originalEgoId:item.originalEgoId}:{}),
     ...(item.type===ItemType.Consumable?{}:{equipmentKnown:item.equipmentKnown,cursed:item.cursed,equipmentSensed:item.equipmentSensed,originalMagicBaseValue:item.originalMagicBaseValue,equipmentProperties:item.equipmentProperties})
 });
@@ -75,6 +79,21 @@ function parseItem(raw:ItemSnapshot):{item:Item; knowledge:ItemSnapshot["knowled
     if(raw.additionalDamage!==undefined)checkInt(raw.additionalDamage,-1000,1000,"additional damage");
     if(raw.visualId!==undefined&&typeof raw.visualId!=="string")throw new Error("Invalid visual ID.");
     if(raw.originalArtifact!==undefined&&typeof raw.originalArtifact!=="boolean")throw new Error("Invalid artifact flag.");
+    if(raw.originalArtifactId!==undefined){
+        const a=ORIGINAL_ARTIFACT_BY_ID.get(raw.originalArtifactId);
+        if(!a||!isOriginalArtifactSupported(a))throw new Error("Unsupported artifact ID.");
+        const expected=createOriginalArtifact(a,true);
+        const normalized=normalizeEquipmentProperties(raw.equipmentProperties);
+        // Disenchantment can lower bonuses; identity, base dice and properties are fixed.
+        if(raw.type!==expected.type||raw.name!==expected.name||raw.equipmentSlot!==expected.equipmentSlot||
+           raw.originalKindId!==expected.originalKindId||raw.originalBaseDefense!==expected.originalBaseDefense||
+           raw.originalBaseToHit!==expected.originalBaseToHit||raw.originalBaseToDamage!==expected.originalBaseToDamage||
+           raw.originalMagicBaseValue!==expected.originalMagicBaseValue||raw.baseValue!==expected.baseValue||raw.cursed!==expected.cursed||
+           raw.damage?.count!==expected.damage?.count||raw.damage?.sides!==expected.damage?.sides||
+           (raw.additionalDamage??0)!==expected.additionalDamage||JSON.stringify(normalized)!==JSON.stringify(expected.equipmentProperties)||
+           (raw.toHit??0)<0||(raw.toHit??0)>expected.toHit||(raw.defense??0)<expected.originalBaseDefense||(raw.defense??0)>expected.defense||
+           (raw.damage?.bonus??0)<0||(raw.damage?.bonus??0)>(expected.damage?.bonus??0))throw new Error("Invalid artifact properties.");
+    }
     for(const field of ["equipmentKnown","cursed","equipmentSensed"] as const)if(raw[field]!==undefined&&typeof raw[field]!=="boolean")throw new Error(`Invalid ${field}.`);
     if(raw.originalMagicBaseValue!==undefined)checkInt(raw.originalMagicBaseValue,0,1000000,"magic base value");
     const item=new Item(raw.name,raw.type,{...raw,equipmentKnown:raw.type===ItemType.Consumable||raw.knowledge==="known",damage:raw.damage?{...raw.damage}:undefined});item.quantity=quantity;return {item,knowledge:raw.knowledge};
@@ -90,6 +109,8 @@ export function applyArenaProfile(p:Player, knowledge:ItemIdentification, raw:Ar
     for(const k of Object.keys(stats) as Array<keyof typeof stats>)stats[k]=checkInt(raw.stats[k],3,238,k);
     for(const k of Object.keys(defenses) as Array<keyof typeof defenses>){const v=raw.defenses[k];if(k==="savingThrowPercent")defenses[k]=checkInt(v,0,100,k);else{if(typeof v!=="boolean")throw new Error(`Invalid ${k}.`);defenses[k]=v;}}
     const inv=raw.inventory.map(parseItem),weapon=raw.weapon===null?null:parseItem(raw.weapon),armor=raw.armour.map(parseItem);
+    const artifactIds=[...inv,...armor,...(weapon?[weapon]:[])].map(a=>a.item.originalArtifactId).filter(id=>id!==undefined);
+    if(new Set(artifactIds).size!==artifactIds.length)throw new Error("Duplicate original artifact in profile.");
     if(weapon&&weapon.item.type!==ItemType.Weapon)throw new Error("Invalid weapon slot.");
     if(armor.some(a=>a.item.type!==ItemType.Armor)||new Set(armor.map(a=>a.item.equipmentSlot)).size!==armor.length)throw new Error("Invalid armour slots.");
     p.debugRestoreHitPointProgression(progression);p.debugSetLevel(level);p.health=hp;p.gold=gold;p.experience=xp;p.experienceFraction=fraction;

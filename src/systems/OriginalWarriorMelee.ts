@@ -1,3 +1,4 @@
+import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
 import { Item } from "../items/Item";
 import { ORIGINAL_WEAPON_KINDS } from "../data/OriginalEquipment";
 import { WARRIOR_STARTING_STR_INDEX, WARRIOR_STARTING_DEX_INDEX } from "./WarriorStartingAttributes";
@@ -22,7 +23,7 @@ export function warriorBlowsPerRound(weapon: Item | undefined, strIndex = WARRIO
     if (!kind) return 1;
     const s = STR_BLOW[Math.max(0, Math.min(STR_BLOW.length - 1, Math.floor(strIndex)))];
     const d = DEX_BLOW[Math.max(0, Math.min(DEX_BLOW.length - 1, Math.floor(dexIndex)))];
-    const strengthRow = Math.min(11, Math.floor(s * 5 / Math.max(30, kind.weight)));
+    const strengthRow = Math.min(11, Math.floor(s * 5 / Math.max(30, (weapon.originalArtifactId===undefined?undefined:ORIGINAL_ARTIFACT_BY_ID.get(weapon.originalArtifactId)?.weight)??kind.weight)));
     return Math.max(1, Math.min(6, BLOWS[strengthRow][Math.min(11, d)]));
 }
 

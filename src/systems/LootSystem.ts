@@ -2,7 +2,8 @@ import { createOriginalLight } from "../data/OriginalLight";
 import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
 import { ORIGINAL_MONSTER_BY_ID } from "../data/OriginalMonsterCatalog";
 import { createOriginalConsumable } from "../data/OriginalConsumables";
-import { ORIGINAL_GOOD_KIND_IDS, OriginalLootQuality } from "../data/OriginalLootQuality";
+import { OriginalArtifactRegistry } from "../data/OriginalArtifacts";
+import { rollEquipmentPower, ORIGINAL_GOOD_KIND_IDS, OriginalLootQuality } from "../data/OriginalLootQuality";
 import { generateOriginalWeapon, generateOriginalArmor, ORIGINAL_WEAPON_KINDS, ORIGINAL_ARMOR_KINDS, createMysteryOriginalWeapon, createMysteryOriginalArmor, generateMysteryOriginalEquipment } from "../data/OriginalEquipment";
 import { selectOriginalObjectKind } from "../data/OriginalObjectAllocation";
 
@@ -11,6 +12,7 @@ import { MonsterType, MONSTER_DEFINITIONS } from "../data/MonsterConfig";
 import { LootDrop } from "../items/LootDrop";
 
 export class LootSystem {
+    public readonly artifacts=new OriginalArtifactRegistry();
     public generateItem(depth: number): Item {
         const type = Math.random() < 0.5 ? ItemType.Weapon : ItemType.Armor;
 
@@ -23,13 +25,17 @@ export class LootSystem {
      * kinds into weapons/armour: doing so makes almost every floor object gear.
      * Returns null for original categories not yet implemented in Utumno.
      */
-    public generateOriginalAllocatedItem(depth:number, rng:()=>number=Math.random, quality:OriginalLootQuality="normal"):Item|null {
+    public generateOriginalAllocatedItem(depth:number, rng:()=>number=Math.random, quality:OriginalLootQuality="normal", dungeonDepth=depth):Item|null {
         const kind=selectOriginalObjectKind(depth+(quality==="normal"?0:10),rng, k=>quality==="normal" || ORIGINAL_GOOD_KIND_IDS.has(k.id));
         if(!kind)return null;
         const weapon=ORIGINAL_WEAPON_KINDS.find(k=>k.sourceId===kind.id);
-        if(weapon)return createMysteryOriginalWeapon(weapon,depth,rng,quality);
         const armor=ORIGINAL_ARMOR_KINDS.find(k=>k.sourceId===kind.id);
-        if(armor)return createMysteryOriginalArmor(armor,depth,rng,quality);
+        if(weapon||armor){
+            const power=rollEquipmentPower(depth,quality,rng);
+            const artifact=this.artifacts.roll(kind.id,dungeonDepth,power,quality==="great",rng);
+            if(artifact)return artifact;
+            return weapon?createMysteryOriginalWeapon(weapon,depth,rng,quality,power):createMysteryOriginalArmor(armor!,depth,rng,quality,power);
+        }
         const jewellery=ORIGINAL_JEWELLERY_KINDS.find(k=>k.id===kind.id);
         if(jewellery)return createOriginalJewellery(jewellery,depth,rng,false,quality);
         return createOriginalLight(kind.id) ?? createOriginalConsumable(kind);
@@ -58,7 +64,7 @@ export class LootSystem {
                     // Normal rewards retain the existing depth adapter. Quality rewards
                     // use a roll between race and dungeon depths (source rand_range).
                     const generationDepth=quality==="normal"?Math.max(depth,native):Math.min(depth,native)+Math.floor(Math.random()*(Math.abs(depth-native)+1));
-                    const generated=this.generateOriginalAllocatedItem(generationDepth,Math.random,quality);
+                    const generated=this.generateOriginalAllocatedItem(generationDepth,Math.random,quality,depth);
                     if(generated)loot.items.push(generated);
                 }
                 else loot.gold += Math.max(1, Math.floor((depth + 1) * (1 + Math.random()*4)));

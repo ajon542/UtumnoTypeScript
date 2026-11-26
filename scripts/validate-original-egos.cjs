@@ -43,7 +43,7 @@ p.equippedArmorSlots[EquipmentSlot.Chest]=resistance;for(const key of ['acidResi
 assert.equal(cloneStockItem(slaying).originalEgoId,49);assert.equal(cloneStockItem(slaying).additionalDamage,slaying.additionalDamage);
 assert.throws(()=>new Item('Dagger',ItemType.Weapon,{originalKindId:43,originalEgoId:59,originalMagicBaseValue:10,damage:{count:1,sides:4,bonus:0}}),/Invalid original ego/);
 console.log('PASS unidentified and sensed names, identified value, actual brands, resistances, glove damage, curses and clones');
-const loot=new LootSystem();const generate=()=>{const rng=makeRng(3495);return Array.from({length:4000},()=>loot.generateOriginalAllocatedItem(30,rng,'great')).filter(Boolean);};
+const loot=new LootSystem();const generate=()=>{loot.artifacts.reset();const rng=makeRng(3495);return Array.from({length:4000},()=>loot.generateOriginalAllocatedItem(30,rng,'great')).filter(Boolean);};
 const a=generate(),b=generate();assert.deepEqual(a,b);const ids=new Set(a.map(x=>x.originalEgoId).filter(x=>x!==undefined));assert(ids.size>=10);for(const id of ids)assert(isOriginalEgoSupported(ORIGINAL_EGO_BY_ID.get(id)));assert(a.some(x=>x.type!==ItemType.Consumable&&x.originalEgoId===undefined));
 console.log(`PASS deterministic production loot; ${ids.size} supported ego IDs observed in 4,000 great-quality allocations`);
 const runtime=createRuntime(42);let arena;

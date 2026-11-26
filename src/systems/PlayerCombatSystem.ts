@@ -42,7 +42,7 @@ export class PlayerCombatSystem {
         const hit = this.combatSystem.attack(player, monster, this.observer ? detail => { breakdown=detail; } : undefined);
         const damage = healthBefore - monster.health;
         const weaponName = diagnosticWeaponName(player, !!this.observer);
-        this.observer?.({kind:hit?"player-hit":"player-miss", monster:monster.type, weapon:weaponName, weaponBaseName:player.equippedWeapon?.name??"Unarmed", weaponEgoId:player.equippedWeapon?.originalEgoId??null, hpLost:damage, before:healthBefore, after:monster.health, cooldownMs:this.attackCooldown, ...(breakdown?{damageBreakdown:breakdown}:{})});
+        this.observer?.({kind:hit?"player-hit":"player-miss", monster:monster.type, weapon:weaponName, weaponBaseName:player.equippedWeapon?.name??"Unarmed", weaponEgoId:player.equippedWeapon?.originalEgoId??null, weaponArtifactId:player.equippedWeapon?.originalArtifactId??null, hpLost:damage, before:healthBefore, after:monster.health, cooldownMs:this.attackCooldown, ...(breakdown?{damageBreakdown:breakdown}:{})});
         // Diagnostic only: do not alter or add any RNG calls to original melee.
         const accuracy = (() => {
             const armorToHit = Object.values(player.equippedArmorSlots).reduce((sum, item) => sum + (item?.toHit ?? 0), 0);

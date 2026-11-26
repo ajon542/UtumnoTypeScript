@@ -28,6 +28,7 @@
     "validate:equipment-properties": "node scripts/validate-equipment-properties.cjs",
     "validate:equipment-magic": "node scripts/validate-equipment-magic.cjs",
     "validate:egos": "node scripts/validate-original-egos.cjs",
+    "validate:artifacts": "node scripts/validate-original-artifacts.cjs",
     "validate:equipment-catalog": "node scripts/validate-equipment-catalog.cjs",
     "validate:survival-runtime": "node scripts/survival/validate-runtime.cjs",
     "report:monsters": "node scripts/report-monster-capabilities.cjs",

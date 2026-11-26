@@ -696,7 +696,7 @@ export class Player extends Entity {
     public get defensePower(): number {
         const equipmentAC = EQUIPPABLE_ARMOR_SLOTS.reduce((total, slot) => total + (this.equippedArmorSlots[slot]?.defense ?? 0), 0);
         // Original source xtra1.cpp adds DEX to_a to all equipped armour AC.
-        return equipmentAC + warriorDexterityArmorBonus(this.dexterityIndex) + this.temporaryArmorBonus;
+        return equipmentAC + (this.equippedWeapon?.originalArtifactId!==undefined?this.equippedWeapon.defense:0) + warriorDexterityArmorBonus(this.dexterityIndex) + this.temporaryArmorBonus;
     }
 
     /** Pre-rolled Human Warrior maximum HP at a given level. */

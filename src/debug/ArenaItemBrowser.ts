@@ -1,3 +1,4 @@
+import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
 import { ORIGINAL_EGO_BY_ID } from "../data/OriginalEgos";
 import { lightDescription } from "../data/OriginalLight";
 import { EQUIPMENT_FLAGS, EQUIPMENT_STATS, isWeaponDamageFlag, WEAPON_DAMAGE_FLAGS, equipmentPropertyLabels, type EquipmentFlag } from "../items/EquipmentProperties";
@@ -5,7 +6,7 @@ import { ARENA_ITEMS, type ArenaProfile, type ArenaGearOptions } from "../system
 import { EquipmentSlot, isJewellerySlot } from "../items/EquipmentSlot";
 import { ItemType, type Item } from "../items/Item";
 
-const CATEGORIES = ["All", "Egos", "Weapons", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Rings", "Amulets", "Lights", "Potions", "Scrolls", "Supplies"] as const;
+const CATEGORIES = ["All", "Artifacts", "Egos", "Weapons", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Rings", "Amulets", "Lights", "Potions", "Scrolls", "Supplies"] as const;
 type Category = typeof CATEGORIES[number];
 const SLOT_CATEGORY: Partial<Record<EquipmentSlot, Category>> = {
     [EquipmentSlot.Head]: "Head", [EquipmentSlot.Chest]: "Body", [EquipmentSlot.Hands]: "Hands",
@@ -15,6 +16,7 @@ const PAGE_SIZE = 8;
 const BUTTON_STYLE = "background:#334052;color:#fff0ce;border:1px solid #8a754f;padding:7px 10px;cursor:pointer;border-radius:4px;font:inherit";
 
 function categoryOf(item: Item): Category {
+    if(item.originalArtifactId!==undefined)return "Artifacts";
     if(item.originalEgoId!==undefined)return "Egos";
     if (item.type === ItemType.Weapon) return "Weapons";
     if (item.type === ItemType.Armor) return SLOT_CATEGORY[item.equipmentSlot!] ?? "Supplies";
@@ -146,8 +148,8 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         for (const [label, slot] of slots) {
             const item=getWorn(profile,slot);
             const cell=document.createElement("div");cell.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere";
-            const name=document.createElement("span");name.textContent=`${label}: ${item?.name??"Empty"}${item?.originalEgoId!==undefined?` ${ORIGINAL_EGO_BY_ID.get(item.originalEgoId)?.suffix??""}`:""}${item?.fuel!==undefined?` (${item.fuel} fuel)`:""}`;cell.append(name);
-            if(item){const edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.setAttribute("aria-label",`Edit ${label}: ${item.name}`);edit.style.cssText=BUTTON_STYLE+";font-size:11px;padding:3px 6px;flex-shrink:0";edit.addEventListener("click",()=>{if(!active)return;const current=getWorn(actions.profile(),slot);if(!current)return;editing={slot,signature:JSON.stringify(current),item:current};setFields(current);custom.open=true;feedback.textContent="Editing equipped item. Apply changes to update it, or Cancel edit.";render();});cell.append(edit);}
+            const name=document.createElement("span");name.textContent=`${label}: ${item?.name??"Empty"}${item?.originalEgoId!==undefined?` ${ORIGINAL_EGO_BY_ID.get(item.originalEgoId)?.suffix??""}`:""}${item?.originalArtifactId!==undefined?` ${ORIGINAL_ARTIFACT_BY_ID.get(item.originalArtifactId)?.suffix??""}`:""}${item?.fuel!==undefined?` (${item.fuel} fuel)`:""}`;cell.append(name);
+            if(item&&item.originalArtifactId===undefined){const edit=document.createElement("button");edit.type="button";edit.textContent="Edit";edit.setAttribute("aria-label",`Edit ${label}: ${item.name}`);edit.style.cssText=BUTTON_STYLE+";font-size:11px;padding:3px 6px;flex-shrink:0";edit.addEventListener("click",()=>{if(!active)return;const current=getWorn(actions.profile(),slot);if(!current)return;editing={slot,signature:JSON.stringify(current),item:current};setFields(current);custom.open=true;feedback.textContent="Editing equipped item. Apply changes to update it, or Cancel edit.";render();});cell.append(edit);}
             loadout.append(cell);
         }
     }
@@ -177,13 +179,13 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
         for (const entry of matching.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)) {
             const row = document.createElement("div"); row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid #535d67;border-radius:4px";
             const details = document.createElement("div"); details.style.cssText = "min-width:0;overflow-wrap:anywhere";
-            const name = document.createElement("div"); name.textContent = (entry.item.originalEgoId!==undefined?entry.item.equipmentLabel:entry.item.name) + (entry.label.includes("(adapter)") ? " (adapter)" : ""); details.append(name);
+            const name = document.createElement("div"); name.textContent = ((entry.item.originalEgoId!==undefined||entry.item.originalArtifactId!==undefined)?entry.item.equipmentLabel:entry.item.name) + (entry.label.includes("(adapter)") ? " (adapter)" : ""); details.append(name);
             const meta = document.createElement("div"); meta.style.cssText = "font-size:11px;color:#aab2c0";
             meta.textContent = [entry.category, describeItem(entry.item), ...equipmentPropertyLabels(entry.item.equipmentProperties)].filter(Boolean).join(" · "); details.append(meta);
             const grant = document.createElement("button"); grant.type = "button"; grant.style.cssText = BUTTON_STYLE + ";flex-shrink:0";
             const gear = entry.item.type !== ItemType.Consumable;
             grant.textContent = gear && equip.checked ? "Equip" : "Add";
-            grant.setAttribute("aria-label", `${grant.textContent} ${entry.item.originalEgoId!==undefined?entry.item.equipmentLabel:entry.item.name}`); grant.disabled = !active;
+            grant.setAttribute("aria-label", `${grant.textContent} ${(entry.item.originalEgoId!==undefined||entry.item.originalArtifactId!==undefined)?entry.item.equipmentLabel:entry.item.name}`); grant.disabled = !active;
             grant.addEventListener("click", () => {
                 if (!active) return;
                 const amount = gear ? 1 : Number(quantity.value);
@@ -193,7 +195,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
                     if(entry.item.type===ItemType.Armor&&draft?.equipmentProperties?.flags?.some(isWeaponDamageFlag))throw new Error("Clear weapon brands/slays before granting armour.");
                     const config=draft&&(draft.toHit!==0||draft.toDamage!==0||draft.toAC!==0||!draft.known||draft.cursed||draft.equipmentProperties)?draft:undefined;
                     actions.give(entry.id, amount, gear && equip.checked,config);
-                    feedback.textContent = gear && equip.checked ? `Equipped ${entry.item.originalEgoId!==undefined?entry.item.equipmentLabel:entry.item.name}.` : `Added ${amount} × ${entry.item.originalEgoId!==undefined?entry.item.equipmentLabel:entry.item.name}.`;
+                    feedback.textContent = gear && equip.checked ? `Equipped ${(entry.item.originalEgoId!==undefined||entry.item.originalArtifactId!==undefined)?entry.item.equipmentLabel:entry.item.name}.` : `Added ${amount} × ${(entry.item.originalEgoId!==undefined||entry.item.originalArtifactId!==undefined)?entry.item.equipmentLabel:entry.item.name}.`;
                 } catch (error) { feedback.textContent = error instanceof Error ? error.message : String(error); }
                 actions.onChange();
             });

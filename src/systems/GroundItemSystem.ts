@@ -14,6 +14,7 @@ import { LootDrop } from "../items/LootDrop";
 export class GroundItemSystem {
     private readonly lootSystem = new LootSystem();
     private groundItems: GroundItem[] = [];
+    public get artifacts(){return this.lootSystem.artifacts;}
 
     constructor(private readonly renderers: GroundItemRendererManager) {}
 
@@ -29,6 +30,7 @@ export class GroundItemSystem {
     public updateVisibility(level: DungeonLevel, blind = false): void { this.renderers.updateVisibility(level,blind); }
 
     public clear(): void {
+        for(const ground of this.groundItems)for(const item of ground.loot.items)this.artifacts.preserveAbandoned(item);
         this.groundItems = [];
         this.renderers.clear();
     }

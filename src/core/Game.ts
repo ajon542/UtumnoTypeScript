@@ -287,6 +287,10 @@ export class Game {
         if(!this.isArena || this.isGameOver) throw new Error("Enter or reset the arena first.");
         if(!Number.isInteger(quantity)||quantity<1||quantity>99)throw new Error("Quantity must be 1–99.");
         const item=ARENA_ITEMS.find(k=>k.id===id)?.create();if(!item)throw new Error("Unsupported item.");
+        if(item.originalArtifactId!==undefined){
+            if(quantity!==1||gear)throw new Error("Artifacts use their original fixed properties; clear custom modifiers first.");
+            this.groundItemSystem.artifacts.reserve(item.originalArtifactId);
+        }
         if(item.type===ItemType.Consumable){item.quantity=quantity;this.player.addItem(item);}else{
             if(gear){
                 if([gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
@@ -313,6 +317,7 @@ export class Game {
         const item=slot===EquipmentSlot.MainHand?this.player.equippedWeapon:
             EQUIPPABLE_ARMOR_SLOTS.includes(slot as typeof EQUIPPABLE_ARMOR_SLOTS[number])?this.player.getEquippedArmor(slot as typeof EQUIPPABLE_ARMOR_SLOTS[number]):undefined;
         if(!item)throw new Error("No equipment in that slot.");
+        if(item.originalArtifactId!==undefined)throw new Error("Original artifacts cannot be edited.");
         if(!gear||[gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
         if((!item.damage&&!(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)&&gear.toDamage!==0)||(item.type!==ItemType.Armor&&gear.toAC!==0))throw new Error("Modifier does not apply to this item.");
         const properties=normalizeEquipmentProperties(gear.equipmentProperties);
@@ -340,7 +345,10 @@ export class Game {
     }
     public importArenaPlayer(profile:ArenaProfile):void {
         if(!this.isArena||this.isGameOver||this.monsters.length||this.arenaTelemetry?.summary().elapsedMs)throw new Error("Import requires a fresh empty arena.");
-        applyArenaProfile(this.player,this.itemIdentification,profile);this.refreshArenaInventory();
+        applyArenaProfile(this.player,this.itemIdentification,profile);
+        this.groundItemSystem.artifacts.reset();
+        for(const item of [...this.player.inventory,this.player.equippedWeapon,...Object.values(this.player.equippedArmorSlots)])if(item?.originalArtifactId!==undefined)this.groundItemSystem.artifacts.reserve(item.originalArtifactId);
+        this.refreshArenaInventory();
         this.arenaTelemetry?.record({kind:"import-player",profile:this.exportArenaPlayer()});
     }
     public arenaState() {
@@ -1383,6 +1391,7 @@ export class Game {
         this.playerActionClock.reset();
         if (this.isArena) this.playerCombatSystem.resetCooldown();
         this.monsterSpawner.uniqueRegistry.reset();
+        this.groundItemSystem.artifacts.reset();
         this.hud.hideInventory();
         this.hud.hideLootNotification();
         this.hud.hideGameOver();

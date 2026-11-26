@@ -1,4 +1,5 @@
 import type { Player } from "../entities/Player";
+import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
 import { ORIGINAL_EGO_BY_ID } from "../data/OriginalEgos";
 import type { MeleeDamageBreakdown } from "./CombatSystem";
 
@@ -18,7 +19,8 @@ export function diagnosticWeaponName(player: Player, reveal: boolean): string {
     if (!reveal) return item.equipmentLabel;
     const ego = item.originalEgoId === undefined ? undefined : ORIGINAL_EGO_BY_ID.get(item.originalEgoId);
     const base = item.name.replace(/ \([+-]\d+(?:,[+-]\d+)?\)$/, "");
-    return ego ? `${base} ${ego.suffix}` : item.name;
+    const artifact=item.originalArtifactId===undefined?undefined:ORIGINAL_ARTIFACT_BY_ID.get(item.originalArtifactId);
+    return artifact?`${base} ${artifact.suffix}`:ego ? `${base} ${ego.suffix}` : item.name;
 }
 
 export function combatLoadout(player: Player, reveal: boolean) {
