@@ -1,3 +1,6 @@
+import { ORIGINAL_DEVICE_KINDS } from "../data/OriginalDeviceData";
+import { createOriginalDevice } from "../data/OriginalDevices";
+import { isOriginalDeviceUsable } from "../data/OriginalDeviceCapabilities";
 import { ORIGINAL_RANGED_KINDS, createOriginalRangedItem, createMysteryOriginalRanged } from "../data/OriginalRangedKinds";
 import { BACKPACK_CAPACITY, MAX_BACKPACK_STACK, validPackStack } from "../items/BackpackRules";
 import { createOriginalLight, ORIGINAL_LIGHT_KINDS } from "../data/OriginalLight";
@@ -31,6 +34,7 @@ const egoExamples=ORIGINAL_EGO_KINDS.flatMap(ego=>{
 /** Stable developer catalogue, no random enchantments. Actual Item factories. */
 export const ARENA_ITEMS = [
     ...egoExamples,
+    ...ORIGINAL_DEVICE_KINDS.filter(k=>isOriginalDeviceUsable(k.id)).map(k=>({id:`original:${k.id}`,label:`Device — ${k.name}`,create:()=>createOriginalDevice(k.id,()=>0.5,true)!})),
     ...ORIGINAL_ARTIFACT_KINDS.filter(isOriginalArtifactSupported).map(a=>({id:`artifact:${a.id}`,label:`Artifact — ${createOriginalArtifact(a,true).equipmentLabel}`,create:()=>createOriginalArtifact(a,true)})),
     ...ORIGINAL_RANGED_KINDS.map(k=>({id:`original:${k.id}`,label:`${k.multiplier ? "Launcher" : "Ammunition"} — ${k.name}`,create:()=>createOriginalRangedItem(k.id)!})),
     ...ORIGINAL_WEAPON_KINDS.map(k=>({id:`original:${k.sourceId}`,label:`Weapon — ${k.name}`,create:()=>createBaseOriginalWeapon(k)})),

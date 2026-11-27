@@ -1,3 +1,5 @@
+import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
+import { ORIGINAL_EGO_BY_ID } from "../data/OriginalEgos";
 import { originalDeviceKind } from "../data/OriginalDeviceData";
 import { ORIGINAL_LAUNCHER_HOLD } from "../data/OriginalRangedData";
 import { EQUIPMENT_DEFENSE_FLAGS, equipmentAdjustedStat, type EquipmentFlag, type EquipmentStat } from "../items/EquipmentProperties";
@@ -715,7 +717,11 @@ export class Player extends Entity {
     public removeEquipmentCurses(): boolean {
         let changed = false;
         for (const item of [this.equippedWeapon, ...Object.values(this.equippedArmorSlots)]) {
-            if (item?.cursed) { item.cursed = false; item.equipmentSensed = true; changed = true; }
+            if (!item?.cursed) continue;
+            // Source spells2.cpp remove_curse_aux(FALSE): neither heavy nor permanent curses.
+            const flags=[...(ORIGINAL_ARTIFACT_BY_ID.get(item.originalArtifactId ?? -1)?.flags ?? []), ...(ORIGINAL_EGO_BY_ID.get(item.originalEgoId ?? -1)?.flags ?? [])];
+            if(flags.includes("HEAVY_CURSE")||flags.includes("PERMA_CURSE"))continue;
+            item.cursed = false; item.equipmentSensed = true; changed = true;
         }
         return changed;
     }

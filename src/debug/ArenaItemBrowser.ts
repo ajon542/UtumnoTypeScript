@@ -1,3 +1,4 @@
+import { deviceDescription } from "../data/OriginalDevices";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { ORIGINAL_ARTIFACT_BY_ID } from "../data/OriginalArtifactCatalog";
 import { ORIGINAL_EGO_BY_ID } from "../data/OriginalEgos";
@@ -8,7 +9,7 @@ import { EquipmentSlot, isJewellerySlot } from "../items/EquipmentSlot";
 import { originalRangedDescription } from "../data/OriginalRangedKinds";
 import { ItemType, type Item } from "../items/Item";
 
-const CATEGORIES = ["All", "Artifacts", "Egos", "Weapons", "Launchers", "Ammunition", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Rings", "Amulets", "Lights", "Potions", "Scrolls", "Supplies"] as const;
+const CATEGORIES = ["All", "Artifacts", "Egos", "Weapons", "Launchers", "Ammunition", "Head", "Body", "Hands", "Legs", "Feet", "Shields", "Cloaks", "Rings", "Amulets", "Lights", "Potions", "Scrolls", "Devices", "Supplies"] as const;
 type Category = typeof CATEGORIES[number];
 const SLOT_CATEGORY: Partial<Record<EquipmentSlot, Category>> = {
     [EquipmentSlot.Launcher]: "Launchers", [EquipmentSlot.Ammunition]: "Ammunition",
@@ -21,6 +22,7 @@ const BUTTON_STYLE = "background:#334052;color:#fff0ce;border:1px solid #8a754f;
 function categoryOf(item: Item): Category {
     if(item.originalArtifactId!==undefined)return "Artifacts";
     if(item.originalEgoId!==undefined)return "Egos";
+    if (item.type === ItemType.Device) return "Devices";
     if (item.type === ItemType.Weapon) return "Weapons";
     if (item.type === ItemType.Launcher) return "Launchers";
     if (item.type === ItemType.Ammunition) return "Ammunition";
@@ -43,6 +45,7 @@ const entries = ARENA_ITEMS.flatMap(entry => {
 }).sort((a, b) => a.item.name.localeCompare(b.item.name) || a.id.localeCompare(b.id));
 
 function describeItem(item: Item): string {
+    const device=deviceDescription(item); if(device)return device;
     const ranged=originalRangedDescription(item); if(ranged)return ranged;
     const light=lightDescription(item); if(light)return light;
     if ((item.type === ItemType.Weapon || item.type === ItemType.Ammunition) && item.damage) {
@@ -189,7 +192,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
             const meta = document.createElement("div"); meta.style.cssText = "font-size:11px;color:#aab2c0";
             meta.textContent = [entry.category, describeItem(entry.item), ...equipmentPropertyLabels(entry.item.equipmentProperties), originalArtifactActivation(entry.item.originalArtifactId)?.label].filter(Boolean).join(" · "); details.append(meta);
             const grant = document.createElement("button"); grant.type = "button"; grant.style.cssText = BUTTON_STYLE + ";flex-shrink:0";
-            const gear = entry.item.type !== ItemType.Consumable;
+            const gear = entry.item.type !== ItemType.Consumable && entry.item.type !== ItemType.Device;
             grant.textContent = gear && equip.checked ? "Equip" : "Add";
             grant.setAttribute("aria-label", `${grant.textContent} ${(entry.item.originalEgoId!==undefined||entry.item.originalArtifactId!==undefined)?entry.item.equipmentLabel:entry.item.name}`); grant.disabled = !active;
             grant.addEventListener("click", () => {
@@ -197,7 +200,7 @@ export function buildArenaItemBrowser(panel: HTMLElement, feedback: HTMLElement,
                 const amount = gear && entry.item.type!==ItemType.Ammunition ? 1 : Number(quantity.value);
                 try {
                     if(editing)return;
-                    const draft=gear?readFields():undefined;
+                    const draft=gear?readFields():entry.item.type===ItemType.Device?{toHit:0,toDamage:0,toAC:0,known:!unknown.checked,cursed:false,equipmentProperties:undefined}:undefined;
                     if(entry.item.type===ItemType.Armor&&draft?.equipmentProperties?.flags?.some(isWeaponDamageFlag))throw new Error("Clear weapon brands/slays before granting armour.");
                     const config=draft&&(draft.toHit!==0||draft.toDamage!==0||draft.toAC!==0||!draft.known||draft.cursed||draft.equipmentProperties)?draft:undefined;
                     actions.give(entry.id, amount, gear && equip.checked,config);

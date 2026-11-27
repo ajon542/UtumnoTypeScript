@@ -9,13 +9,13 @@ type Point={x:number;y:number};
 /** spells2.cpp lite_area(2d15,3), spells1.cpp GF_LITE_WEAK. Unlike
  * GF_LITE, weak light does not harm ordinary creatures or double damage.
  * Room bounds replace original MAP_ROOM flood fill in the current layout. */
-export function illuminateOriginalArea(level:DungeonLevel,player:Player,monsters:readonly Monster[],raw:number,rng:()=>number=Math.random){
+export function illuminateOriginalArea(level:DungeonLevel,player:Player,monsters:readonly Monster[],raw:number,rng:()=>number=Math.random,radius=3){
     const sight=new VisibilitySystem(level),blast:Point[]=[],roomCells:Point[]=[];
     const lit=new Set<string>();let tilesLit=0,awakened=0;
     const key=(p:Point)=>`${p.x},${p.y}`;
     const light=(p:Point)=>{const t=level.getTile(p.x,p.y);if(!t)return;if(!lit.has(key(p))){lit.add(key(p));if(!t.permanentlyLit||t.magicallyDarkened)tilesLit++;}t.permanentlyLit=true;t.magicallyDarkened=false;t.naturalRoomLight=false;};
-    for(let y=player.y-3;y<=player.y+3;y++)for(let x=player.x-3;x<=player.x+3;x++){
-        if(level.getTile(x,y)&&originalMonsterDistance(x,y,player.x,player.y)<=3&&sight.hasLineOfSight(player.x,player.y,x,y)){const p={x,y};blast.push(p);light(p);}
+    for(let y=player.y-radius;y<=player.y+radius;y++)for(let x=player.x-radius;x<=player.x+radius;x++){
+        if(level.getTile(x,y)&&originalMonsterDistance(x,y,player.x,player.y)<=radius&&sight.hasLineOfSight(player.x,player.y,x,y)){const p={x,y};blast.push(p);light(p);}
     }
     const hits:{monster:Monster;before:number;damage:number;distance:number}[]=[];
     const blastSet=new Set(blast.map(key));

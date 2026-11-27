@@ -49,12 +49,51 @@ try{
  const profile=JSON.parse(JSON.stringify(g.exportArenaPlayer()));assert(profile.weapon.cursed&&profile.weapon.knowledge==='unknown');
  const {MonsterType}=modules;const s={version:1,depth:10,seed:42,player:profile,encounter:{type:MonsterType.BabyRedDragon,quantity:1,distance:4,sleeping:false,companions:false,startingHP:95}};
  arena.loadScenario(s);g=arena.currentGame;assert.deepEqual(JSON.parse(JSON.stringify(g.exportArenaPlayer())),profile);
- const scroll=createOriginalConsumable(originalConsumableKind(176));g.player.addItem(scroll);
- // Actual game action paths, including the equipped-item callback.
- g.playerActionClock.reset();g.useOriginalConsumable(scroll);assert.equal(g.pendingIdentificationScroll,scroll);
- g.hud.onEquipmentUnequip('weapon');assert(!g.player.inventory.includes(scroll));assert(g.player.equippedWeapon.equipmentKnown);assert(g.player.equippedWeapon.cursed);assert(!g.player.equippedArmorSlots.cloak.equipmentKnown);
- g.playerActionClock.reset();const remove=createOriginalConsumable(originalConsumableKind(180));g.player.addItem(remove);g.useOriginalConsumable(remove);
- assert(!g.player.inventory.includes(remove));assert(!g.player.equippedWeapon.cursed);assert(!g.player.equippedArmorSlots.cloak.cursed);assert.equal(g.player.equippedWeapon.toHit,-5);assert.equal(g.player.equippedArmorSlots.cloak.defense,-2);assert(g.player.unequipItem(g.player.equippedWeapon));
+ // Actual backpack entry, not necessarily the object supplied to addItem.
+ const countKind=id=>g.player.inventory.filter(i=>i.originalKindId===id).reduce((n,i)=>n+i.quantity,0);
+ // Use actual keyboard input with the inventory open, as in a real game.
+ const useFromInventory=item=>{
+  assert(!g.hud.isInventoryOpen,'Inventory must start closed');
+  const index=g.player.inventory.indexOf(item);assert(index>=0,'Item not in backpack');
+  g.playerActionClock.reset();r.tap('i');assert(g.hud.isInventoryOpen,'Inventory did not open');
+  for(let page=0;page<Math.floor(index/9);page++)r.tap(']');
+  assert.equal(g.hud.inventoryPage,Math.floor(index/9),'Wrong inventory page');
+  r.tap(String(index%9+1));
+ };
+ const beforeIdentify=countKind(176);
+ const scroll=g.player.addItem(createOriginalConsumable(originalConsumableKind(176)));
+ assert(scroll,'Identify fixture: failed to add scroll');
+ assert.equal(countKind(176),beforeIdentify+1,'Identify fixture: grant must add exactly one scroll');
+ const target=g.player.equippedWeapon;
+ const identifyState=()=>JSON.stringify({pending:g.pendingIdentificationScroll===scroll,scrollPresent:g.player.inventory.includes(scroll),scrollQuantity:scroll.quantity,totalScrolls:countKind(176),targetEquipped:g.player.isEquipped(target),targetKnown:g.itemIdentification.isKnown(target),clockReady:g.playerActionClock.isReady,waitMs:g.playerActionClock.waitMs,betweenRounds:g.arenaBetweenRounds,dead:g.isGameOver,inventoryOpen:g.hud.isInventoryOpen,identifyingTarget:g.hud.identifyingTarget,characterTab:g.hud.isCharacterTabActive,paralyzed:g.player.isParalyzed});
+ assert(target&&target.cursed&&!g.itemIdentification.isKnown(target),'Identify fixture: expected unknown cursed weapon '+identifyState());
+ useFromInventory(scroll);
+ assert.equal(g.pendingIdentificationScroll,scroll,'Identify mode did not open '+identifyState());
+ assert(g.playerActionClock.isReady,'Opening Identify must not spend energy '+identifyState());
+ assert.equal(countKind(176),beforeIdentify+1,'Opening Identify must not consume the scroll '+identifyState());
+ assert(g.hud.isInventoryOpen&&g.hud.identifyingTarget,'Identify target menu must be visible '+identifyState());
+ // Retain the real equipped-item callback; do not bypass it on failure.
+ g.hud.onEquipmentUnequip('weapon');
+ if(countKind(176)!==beforeIdentify){
+  console.error('Identify callback:',String(g.hud.onEquipmentUnequip));
+  console.error('Identify handler:',String(g.identifySelectedItem));
+ }
+ assert.equal(countKind(176),beforeIdentify,'Selecting the equipped weapon must consume exactly one Identify scroll '+identifyState());
+ assert.equal(g.pendingIdentificationScroll,null,'Successful Identify must clear target mode '+identifyState());
+ assert(g.player.equippedWeapon.equipmentKnown,'Weapon must become known '+identifyState());
+ assert.equal(g.player.equippedWeapon,target,'Identify must not unequip weapon');assert(target.cursed);assert(!g.player.equippedArmorSlots.cloak.equipmentKnown);
+ assert(!g.playerActionClock.isReady,'Successful Identify must spend action energy');assert(!g.hud.isInventoryOpen,'Successful Identify must close inventory');
+ const remove=g.player.addItem(createOriginalConsumable(originalConsumableKind(180)));assert(remove);useFromInventory(remove);
+ assert(!g.player.inventory.includes(remove));assert(!g.player.equippedWeapon.cursed);assert(!g.player.equippedArmorSlots.cloak.cursed);assert.equal(g.player.equippedWeapon.toHit,-5);assert.equal(g.player.equippedArmorSlots.cloak.defense,-2);assert(!g.player.equippedArmorSlots.cloak.equipmentKnown);
+ // Exercise a real stack as well: selecting an already known weapon cannot
+ // spend an action or a scroll; selecting the unknown cloak spends one unit.
+ if(g.hud.isInventoryOpen)r.tap('Escape');
+ const stackGrant=createOriginalConsumable(originalConsumableKind(176));stackGrant.quantity=2;
+ const stack=g.player.addItem(stackGrant);assert(stack);assert.equal(countKind(176),beforeIdentify+2);
+ useFromInventory(stack);assert.equal(g.pendingIdentificationScroll,stack);assert(g.hud.isInventoryOpen&&g.hud.identifyingTarget);
+ g.hud.onEquipmentUnequip('weapon');assert.equal(countKind(176),beforeIdentify+2);assert(g.playerActionClock.isReady);assert.equal(g.pendingIdentificationScroll,stack);
+ g.hud.onEquipmentUnequip('cloak');assert.equal(countKind(176),beforeIdentify+1);assert(g.player.equippedArmorSlots.cloak.equipmentKnown);assert(!g.player.equippedArmorSlots.cloak.cursed);assert.equal(g.pendingIdentificationScroll,null);assert(!g.playerActionClock.isReady);
+ assert(g.player.unequipItem(g.player.equippedWeapon));
  const shop=new Shop('Test',[ItemType.Weapon]);const mystery=createMysteryOriginalWeapon(kind,10,seq(.99,0,.99));g.player.addItem(mystery);const offer=shopSellOffer(mystery,g.itemIdentification);assert(shop.sell(g.player,mystery,g.itemIdentification));assert(g.itemIdentification.isKnown(mystery));assert(!shop.inventory.includes(mystery));assert(offer>0);
  arena.exit();assert.equal(JSON.stringify(normal.exportArenaPlayer()),original);
  console.log('PASS cursed weapon and cloak locking, replacement prevention, equipped Identify, Remove Curse, sale, arena round-trip and normal-player isolation');

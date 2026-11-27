@@ -1,3 +1,4 @@
+import { isOriginalDeviceUsable } from "../data/OriginalDeviceCapabilities";
 import { deviceDescription } from "../data/OriginalDevices";
 import { BACKPACK_CAPACITY } from "../items/BackpackRules";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
@@ -596,7 +597,7 @@ export class HudRenderer extends Container {
                 const eligibleTarget = !this.identifyingTarget || Boolean(this.itemKnowledge && !this.itemKnowledge.isKnown(item));
                 this.invButton(this.identifyingTarget ? "IDENTIFY" : item.type===ItemType.Device ? "ZAP" : item.type === ItemType.Consumable ? (item.originalKindId===OIL_KIND_ID?"REFUEL":"USE") : "EQUIP", 515, 448, 110, 44,
                     () => { this.cancelDropMode(); this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)); },
-                    this.identifyingTarget ? eligibleTarget : item.type!==ItemType.Device && (item.type !== ItemType.Consumable || item.effect !== undefined), true);
+                    this.identifyingTarget ? eligibleTarget : (item.type===ItemType.Device ? isOriginalDeviceUsable(item.originalKindId) : item.type !== ItemType.Consumable || item.effect !== undefined), true);
                 if (!this.identifyingTarget && lightKind(item)?.id === 346 && lightKind(armorSlots[EquipmentSlot.Light])?.id === 346) {
                     this.invButton("REFUEL", 515, 492, 110, 18, () => this.onRefuelItem?.(item));
                 }

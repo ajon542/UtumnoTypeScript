@@ -1,3 +1,7 @@
+import { originalDeviceKind } from "../data/OriginalDeviceData";
+import { isOriginalDeviceUsable } from "../data/OriginalDeviceCapabilities";
+import { checkOriginalDeviceUse, finishOriginalDeviceUse, type DeviceUseResult } from "../systems/OriginalDeviceUse";
+import { applyOriginalDeviceUtility } from "../systems/OriginalDeviceUtility";
 import { OriginalRangedCombat, projectileTile, type ShotEvent } from "../systems/OriginalRangedCombat";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { illuminateOriginalArea } from "../systems/OriginalIllumination";
@@ -201,7 +205,7 @@ export class Game {
         this.hud.onArtifactActivate = item => this.runArenaRandom(() => this.beginArtifactActivation(item));
         this.hud.onRefuelItem = item => { if (!this.arenaBetweenRounds) this.runArenaRandom(() => this.refuelFromInventory(item)); };
         this.hud.onEquipmentUnequip = slot => {
-            if (this.arenaBetweenRounds) return;
+            if (this.arenaBetweenRounds || this.isGameOver || this.player.isParalyzed || !this.hud.isInventoryOpen) return;
             const item = slot === "weapon" ? this.player.equippedWeapon : this.player.getEquippedArmor(slot);
             if (!item) return;
             if (this.pendingIdentificationScroll) { this.identifySelectedItem(item); return; }
@@ -224,7 +228,7 @@ export class Game {
             () => !this.suspended && !this.disposed && !this.arenaBetweenRounds,
             (x, y) => {
                 if (!this.hud.isPlayerBarAt(x, y)) return false;
-                if (this.pendingArtifactTarget || this.rangedAim) return true;
+                if (this.pendingArtifactTarget || this.rangedAim || this.pendingIdentificationScroll) return true;
                 const tab = this.hud.playerMenuAt(x, y);
                 if (tab && !this.player.isParalyzed) {
                     this.input.clear();
@@ -351,7 +355,13 @@ export class Game {
         if(item.originalArtifactId!==undefined){
             if(quantity!==1||gear)throw new Error("Artifacts use their original fixed properties; clear custom modifiers first.");
         }
-        if(item.type===ItemType.Consumable){item.quantity=quantity;if(!this.player.addItem(item))throw new Error("Backpack full.");}else{
+        if(item.type===ItemType.Device){
+            if(equip||gear&&(gear.toHit!==0||gear.toDamage!==0||gear.toAC!==0||gear.cursed||gear.equipmentProperties))throw new Error("Devices cannot be equipped or enchanted here.");
+            if(gear){if(typeof gear.known!=="boolean")throw new Error("Invalid device knowledge.");item.equipmentKnown=gear.known;}
+            if(!item.equipmentKnown&&originalDeviceKind(item.originalKindId)?.category!=="rod"&&quantity!==1)throw new Error("Unidentified staves and wands must be granted one at a time.");
+            item.quantity=quantity;const carried=this.player.addItem(item);if(!carried)throw new Error("Backpack full.");
+            if(item.equipmentKnown)this.itemIdentification.identify(carried);
+        }else if(item.type===ItemType.Consumable){item.quantity=quantity;if(!this.player.addItem(item))throw new Error("Backpack full.");}else{
             if(gear){
                 if([gear.toHit,gear.toDamage,gear.toAC].some(n=>!Number.isInteger(n)||Math.abs(n)>50)||typeof gear.known!=="boolean"||typeof gear.cursed!=="boolean")throw new Error("Invalid gear configuration (bonuses -50 to +50).");
                 if(!item.damage&&item.type!==ItemType.Launcher&&!(isJewellerySlot(item.equipmentSlot)||item.equipmentSlot===EquipmentSlot.Hands||item.equipmentSlot===EquipmentSlot.Cloak)&&gear.toDamage!==0)throw new Error("To-damage does not apply to this item.");
@@ -930,7 +940,7 @@ export class Game {
                     this.requestInventoryDrop(item);
                     return;
                 } else if(item.type===ItemType.Device){
-                    this.hud.showItemNotice("Device effects are not enabled yet.");
+                    this.useOriginalDevice(item);
                     return;
                 } else if (item.type === ItemType.Consumable) {
                     if (!this.playerActionClock.isReady) return;
@@ -1154,9 +1164,14 @@ export class Game {
     }
 
     private cancelIdentification(): void {
+        const device=this.pendingIdentificationScroll;
         this.pendingIdentificationScroll = null;
         this.hud.setIdentifyingTarget(false);
         this.hud.updateInventory(this.player.inventory, this.player.equippedWeapon, this.player.equippedArmor, this.player.equippedArmorSlots);
+        if(device?.type===ItemType.Device){
+            const result=finishOriginalDeviceUse(this.player,device,this.itemIdentification,{observed:true,consume:false},i=>this.dropOverflow(i));
+            this.finishDeviceCommand(device,result,"Identification cancelled.");
+        }
     }
 
     /** Identify only after a real target was selected. Cancel and empty targets
@@ -1166,7 +1181,15 @@ export class Game {
         if (!scroll || !this.player.inventory.includes(scroll) || !(this.player.inventory.includes(target) || this.player.isEquipped(target))) {
             this.cancelIdentification(); return;
         }
-        if (target === scroll || this.itemIdentification.isKnown(target) || !this.playerActionClock.isReady) return;
+        if (this.itemIdentification.isKnown(target)) return;
+        if(scroll.type===ItemType.Device){
+            this.pendingIdentificationScroll=null;this.hud.setIdentifyingTarget(false);
+            // Discovery precedes identification, which precedes charge splitting/merging.
+            const result=finishOriginalDeviceUse(this.player,scroll,this.itemIdentification,{observed:true,consume:true},i=>this.dropOverflow(i),()=>{this.itemIdentification.identify(target);});
+            this.finishDeviceCommand(scroll,result,`Identified: ${this.itemIdentification.displayName(target)}`);
+            return;
+        }
+        if (target === scroll || !this.playerActionClock.isReady) return;
         this.playerActionClock.tryMove();
         this.itemIdentification.identify(scroll);
         this.itemIdentification.identify(target);
@@ -1176,6 +1199,51 @@ export class Game {
         this.updateHud();
         this.hud.showItemNotice(`Identified: ${this.itemIdentification.displayName(target)}`);
         console.log(`[UTUMNO][ITEM][IDENTIFY] ${target.name}`);
+    }
+
+    private finishDeviceCommand(item:Item,result:DeviceUseResult,message:string):void {
+        if(result.spendsAction)this.hud.hideInventory();
+        this.hud.showItemNotice(message);
+        this.updateHud();
+        console.log(`[UTUMNO][ITEM][DEVICE] ${this.itemIdentification.displayName(item)} | ${result.outcome} | HP ${this.player.health}/${this.player.maxHealth}`);
+    }
+
+    private useOriginalDevice(item:Item):void {
+        if(this.suspended||this.disposed||this.arenaBetweenRounds||this.isGameOver||this.player.isDead||this.player.isParalyzed||this.pendingIdentificationScroll||!this.hud.isInventoryOpen)return;
+        const kind=originalDeviceKind(item.originalKindId);
+        if(!kind||!isOriginalDeviceUsable(kind.id)){this.hud.showItemNotice("This device effect is not enabled yet.");return;}
+        this.syncEncumbrance();
+        if(!this.playerActionClock.isReady||this.activePlayerStep){this.hud.showItemNotice("Wait until your next action.");return;}
+        const check=checkOriginalDeviceUse(this.player,item);
+        if(check.spendsAction){this.playerActionClock.tryMove();this.input.clear();this.combatTarget=null;}
+        if(check.outcome!=="ready"){
+            const message=check.outcome==="empty"?"The device has no charges left.":check.outcome==="charging"?"The rod is still charging.":check.outcome==="failed"?"You failed to use the device properly.":"Cannot use that device.";
+            this.finishDeviceCommand(item,check,message);return;
+        }
+        if(kind.effect==="IDENTIFY"){
+            this.pendingIdentificationScroll=item;
+            this.hud.setIdentifyingTarget(true);
+            this.hud.updateInventory(this.player.inventory,this.player.equippedWeapon,this.player.equippedArmor,this.player.equippedArmorSlots);
+            return;
+        }
+        const effect=applyOriginalDeviceUtility(kind,this.player,{
+            explore:action=>{
+                const result=applyExplorationScroll(action,this.level,this.player,this.groundItemSystem.listItems(),this.treasureChestSystem.listChests(),this.originalPressure);
+                this.dungeonRenderer.updateVisibility();this.updateMonsterVisibility();return result;
+            },teleport:distance=>this.teleportWithinDungeon(distance),
+            illuminate:(damage,radius)=>{
+                const area=illuminateOriginalArea(this.level,this.player,this.monsters,damage,Math.random,radius);
+                for(const hit of area.hits){
+                    const victim=hit.monster;
+                    if(hit.before>victim.health)this.monsterRenderers.showHit(victim,this.player.x,this.player.y);
+                    if(victim.isDead){this.playerCombatSystem.awardKill(this.player,victim,this.depth);const index=this.monsters.indexOf(victim);if(index>=0)this.monsters.splice(index,1);this.monsterRenderers.remove(victim);}
+                }
+                this.showArtifactFlash(area.blast,"LITE");this.refreshLightVisibility();
+                console.log(`[UTUMNO][ITEM][DEVICE][ILLUMINATE] Raw ${damage} | Radius ${radius} | Tiles lit ${area.tilesLit} | Awakened ${area.awakened}`);
+            }
+        });
+        const result=finishOriginalDeviceUse(this.player,item,this.itemIdentification,{observed:effect.observed,consume:true},i=>this.dropOverflow(i));
+        this.finishDeviceCommand(item,result,`${effect.message}${effect.observed?` ${this.itemIdentification.displayName(item)}`:""}`);
     }
 
     private useOriginalConsumable(item: Item): void {
