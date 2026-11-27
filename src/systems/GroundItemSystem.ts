@@ -13,6 +13,8 @@ import { originalDeviceKind } from "../data/OriginalDeviceData";
 import { ORIGINAL_ENERGY_STEP_MS } from "./OriginalEnergy";
 import { cloneStockItem } from "../items/ItemFactory";
 import { LootDrop } from "../items/LootDrop";
+import { originalFloorItemDestroyed, type DestroyedFloorStack } from "./OriginalFloorElements";
+import type { ProjectionElement, ProjectionPoint } from "./OriginalProjection";
 
 export class GroundItemSystem {
     private readonly lootSystem = new LootSystem();
@@ -140,6 +142,26 @@ export class GroundItemSystem {
         }
 
         return collected.gold || collected.items.length || collected.blocked ? collected : null;
+    }
+
+    /** PROJECT_ITEM resolves before PROJECT_KILL; every vulnerable stack on
+     * an affected grid is destroyed, even if it was previously discarded. */
+    public destroyProjectedItems(cells:readonly ProjectionPoint[],element:ProjectionElement,
+        visible:(pile:GroundItem)=>boolean): DestroyedFloorStack[] {
+        const affected=new Set(cells.map(c=>`${c.x},${c.y}`));
+        const destroyed:DestroyedFloorStack[]=[];
+        this.groundItems=this.groundItems.filter(pile=>{
+            if(!affected.has(`${pile.x},${pile.y}`))return true;
+            pile.loot.items=pile.loot.items.filter(item=>{
+                if(!originalFloorItemDestroyed(item,element))return true;
+                destroyed.push({x:pile.x,y:pile.y,kindId:item.originalKindId,quantity:item.quantity,visible:visible(pile)});
+                return false;
+            });
+            if(!pile.loot.items.length)pile.detectedObjects=false;
+            if(!pile.isEmpty)return true;
+            this.discarded.delete(pile);this.renderers.remove(pile);return false;
+        });
+        return destroyed;
     }
 
     public dropLoot(x: number, y: number, loot: LootDrop): void {

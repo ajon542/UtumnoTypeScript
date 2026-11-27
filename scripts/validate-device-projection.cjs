@@ -20,7 +20,7 @@ for(const [id,element,n,s,chance] of rules){
 }
 const cloud=originalDeviceProjection(originalDeviceKind(290),()=>assert.fail('cloud must not roll damage'));
 assert.deepEqual(cloud,{shape:'ball',element:'POIS',damage:12,radius:2,range:9});
-assert.equal(ORIGINAL_PROJECTILE_DEVICE_IDS.length,10);for(const id of [269,280,287,288,289,291,292,295,296,297,298,356,363,366,367,368,369])assert(!isOriginalDeviceUsable(id));
+assert.equal(ORIGINAL_PROJECTILE_DEVICE_IDS.length,21);for(const id of [269,280,292,298,356,363])assert(!isOriginalDeviceUsable(id));
 console.log('PASS all nine bolt/beam source dice, 900 exact probability buckets, poison cloud, gated unsupported effects');
 const map=new DungeonLevel(32,32,1);for(let y=1;y<31;y++)for(let x=1;x<31;x++)map.setTileType(x,y,modules.TileType.Floor);
 const o={x:10,y:10},a={x:12,y:10},b={x:14,y:10},t={x:16,y:10},bolt=originalDeviceProjection(originalDeviceKind(282),hi),beam={...bolt,shape:'beam'};

@@ -16,10 +16,17 @@ const bolts: Readonly<Record<number, readonly [ProjectionElement, number, number
     282:['MISSILE',2,6,20], 294:['ACID',5,8,20],
     357:['ELEC',3,8,10], 358:['COLD',5,8,10], 359:['FIRE',8,8,10], 370:['ACID',6,8,10]
 };
-/** cmd6.cpp do_zap_wand/rod; elemental balls stay gated until PROJECT_ITEM
- * destruction is implemented. Poison has no floor-object destruction. */
+const balls: Readonly<Record<number, readonly [ProjectionElement,number,number]>> = {
+    287:['ELEC',32,2],288:['COLD',48,2],289:['FIRE',72,2],290:['POIS',12,2],291:['ACID',60,2],
+    295:['FIRE',100,3],296:['COLD',80,3],366:['ELEC',32,2],367:['COLD',48,2],368:['FIRE',72,2],369:['ACID',60,2]
+};
+const dragonBreath: readonly (readonly [ProjectionElement,number,number])[] = [
+    ['ACID',100,3],['ELEC',80,3],['FIRE',100,3],['COLD',80,3],['POIS',60,3]
+];
+/** cmd6.cpp do_zap_wand/rod: fixed ball damage, one uniform breath roll. */
 export function originalDeviceProjection(kind: OriginalDeviceKind, rng:()=>number=Math.random): DeviceProjectionSpec {
-    if (kind.id===290) return {shape:'ball',element:'POIS',damage:12,radius:2,range:9};
+    const ball=kind.id===297?dragonBreath[Math.floor(rng()*5)]:balls[kind.id];
+    if(ball){const [element,damage,radius]=ball;return {shape:'ball',element,damage,radius,range:9};}
     const rule=bolts[kind.id];
     if (!rule) throw new Error(`Unsupported projectile device ${kind.id}`);
     const [element,count,sides,beamChance]=rule;

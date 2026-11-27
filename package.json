@@ -30,6 +30,7 @@
     "validate:device-foundations": "node scripts/validate-device-foundations.cjs",
     "validate:device-utility": "node scripts/validate-device-utility.cjs",
     "validate:device-projection": "node scripts/validate-device-projection.cjs",
+    "validate:device-balls": "node scripts/validate-device-balls.cjs",
     "validate:ranged-loot": "node scripts/validate-ranged-loot.cjs",
     "validate:ranged-combat": "node scripts/validate-ranged-combat.cjs",
     "validate:encumbrance": "node scripts/validate-encumbrance.cjs",

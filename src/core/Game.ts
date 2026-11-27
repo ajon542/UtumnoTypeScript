@@ -1233,6 +1233,13 @@ export class Game {
         const spec=originalDeviceProjection(kind);
         const geometry=traceDeviceProjection(this.level,this.player,target,spec,this.monsters.filter(m=>!m.isDead));
         this.showArtifactFlash([...geometry.path,...geometry.cells],spec.element);
+        // fire_ball requests PROJECT_ITEM, before PROJECT_KILL. Bolts and beams do not.
+        const visibleGrid=(x:number,y:number)=>!this.player.isBlind&&this.level.getTile(x,y)?.visibility===VisibilityState.Visible;
+        const destroyed=spec.shape==="ball"?this.groundItemSystem.destroyProjectedItems(geometry.cells,spec.element,
+            pile=>!this.player.isBlind&&(pile.detectedObjects||visibleGrid(pile.x,pile.y))):[];
+        const chests=spec.shape==="ball"?this.treasureChestSystem.destroyProjectedChests(geometry.cells,spec.element):[];
+        const visibleDestroyed=destroyed.filter(d=>d.visible).reduce((sum,d)=>sum+d.quantity,0)+chests.filter(c=>!this.player.isBlind&&(c.detected||visibleGrid(c.x,c.y))).length;
+        if(destroyed.length||chests.length)this.arenaTelemetry?.record({kind:"device-floor-destruction",deviceId:kind.id,element:spec.element,stacks:destroyed,chests:chests.map(c=>({x:c.x,y:c.y}))});
         const hits:{monster:MonsterType;before:number;after:number;adjusted:number;distance:number}[]=[];
         for(const cell of geometry.cells){
             const victim=this.monsters.find(m=>!m.isDead&&m.x===cell.x&&m.y===cell.y);
@@ -1247,7 +1254,8 @@ export class Game {
         // cmd6.cpp marks these attacks identified even when nothing is hit.
         const result=finishOriginalDeviceUse(this.player,item,this.itemIdentification,{observed:true,consume:true},i=>this.dropOverflow(i));
         this.arenaTelemetry?.record({kind:"device-projection",deviceId:kind.id,target,spec,path:geometry.path,impact:geometry.impact,hits,outcome:result.outcome});
-        this.finishDeviceCommand(item,result,hits.length?`${this.itemIdentification.displayName(item)}: ${hits.reduce((sum,h)=>sum+h.before-h.after,0)} damage.`:"The magic hits no monster.");
+        const notice=hits.length?`${this.itemIdentification.displayName(item)}: ${hits.reduce((sum,h)=>sum+h.before-h.after,0)} damage.`:"The magic hits no monster.";
+        this.finishDeviceCommand(item,result,visibleDestroyed?`${notice} ${visibleDestroyed} floor item(s) destroyed.`:notice);
         this.updateMonsterVisibility();
     }
 

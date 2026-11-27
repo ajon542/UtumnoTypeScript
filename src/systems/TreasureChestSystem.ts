@@ -9,6 +9,8 @@ import { LootDrop } from "../items/LootDrop";
 import { rollChestGold, rollChestEquipment } from "../data/ChestRewardConfig";
 import { LootSystem } from "./LootSystem";
 import { listChestSpawnPositions } from "./DungeonContentPlacement";
+import { originalFloorTypeVulnerable } from "./OriginalFloorElements";
+import type { ProjectionElement, ProjectionPoint } from "./OriginalProjection";
 
 export class TreasureChestSystem {
     private chests: TreasureChest[] = [];
@@ -66,6 +68,16 @@ export class TreasureChestSystem {
         this.renderers.remove(chest);
 
         return { gold, items, overflow };
+    }
+
+    /** Source TV_CHEST hates acid and fire; no reward is generated on destruction. */
+    public destroyProjectedChests(cells:readonly ProjectionPoint[],element:ProjectionElement):TreasureChest[] {
+        if(!originalFloorTypeVulnerable(7,element))return [];
+        const affected=new Set(cells.map(c=>`${c.x},${c.y}`));
+        const destroyed=this.chests.filter(c=>affected.has(`${c.x},${c.y}`));
+        this.chests=this.chests.filter(c=>!affected.has(`${c.x},${c.y}`));
+        for(const chest of destroyed)this.renderers.remove(chest);
+        return destroyed;
     }
 
     public getChestAt(x: number, y: number): TreasureChest | undefined {
