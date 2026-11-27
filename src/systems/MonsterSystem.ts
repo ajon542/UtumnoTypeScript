@@ -67,6 +67,7 @@ export class MonsterSystem {
                 monster.x, monster.y, player.x, player.y);
             if (!originalMonsterSensesPlayer(sourceDistance, awareness, seesPlayer)) continue;
             if (monster.processOriginalSleep(sourceDistance)) continue;
+            if(monster.originalConfusion>0)monster.processOriginalConfusion();
             const offspring = tryOriginalReproduction(monster, player, this.level, monsters, Math.random,
                 (x,y) => (this.playerInFlight?.from.x === x && this.playerInFlight?.from.y === y) || this.reproductionBlocked(x,y));
             if (offspring) { monsters.push(offspring); continue; }
@@ -80,7 +81,7 @@ export class MonsterSystem {
                     playerTeleported: () => { this.playerInFlight = null; world.playerTeleported(); }
                 }, this.observer, this.onSpellFeedback)) continue;
                 const target = { x: player.x, y: player.y };
-                const randomMovement = monster.originalRandomMovement > 0 && Math.random() * 100 < monster.originalRandomMovement;
+                const randomMovement = monster.originalConfusion>0 || (monster.originalRandomMovement > 0 && Math.random() * 100 < monster.originalRandomMovement);
                 if (randomMovement) {
                     this.moveOriginalRandom(monster, player, monsters);
                 } else {

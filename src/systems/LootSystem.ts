@@ -1,3 +1,5 @@
+import { isOriginalDeviceUsable } from "../data/OriginalDeviceCapabilities";
+import { createOriginalDevice } from "../data/OriginalDevices";
 import { originalRangedKind, createMysteryOriginalRanged, originalMissilePile } from "../data/OriginalRangedKinds";
 import { createOriginalLight } from "../data/OriginalLight";
 import { ORIGINAL_JEWELLERY_KINDS, createOriginalJewellery } from "../data/OriginalJewellery";
@@ -43,6 +45,7 @@ export class LootSystem {
         }
         const jewellery=ORIGINAL_JEWELLERY_KINDS.find(k=>k.id===kind.id);
         if(jewellery)return createOriginalJewellery(jewellery,depth,rng,false,quality);
+        if(isOriginalDeviceUsable(kind.id))return createOriginalDevice(kind.id,rng);
         return createOriginalLight(kind.id) ?? createOriginalConsumable(kind);
     }
 

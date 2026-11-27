@@ -24,7 +24,7 @@ export function canStack(a: Item, b: Item): boolean {
 }
 export function validPackStack(item: Item): boolean {
     return Number.isSafeInteger(item.quantity) && item.quantity >= 1 && item.quantity <= MAX_BACKPACK_STACK &&
-        (item.quantity === 1 || canStack(item,item));
+        (item.quantity === 1 || item.type === ItemType.Device || canStack(item,item));
 }
 export function packStackTarget(items: readonly Item[], item: Item): Item | undefined {
     return items.find(i => i !== item && i.quantity + item.quantity <= MAX_BACKPACK_STACK && canStack(i,item));

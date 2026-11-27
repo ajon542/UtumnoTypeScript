@@ -1,3 +1,5 @@
+import { isOriginalDeviceUsable } from "../data/OriginalDeviceCapabilities";
+import { createOriginalDevice } from "../data/OriginalDevices";
 import { originalRangedKind, createMysteryOriginalRanged } from "../data/OriginalRangedKinds";
 import { createOriginalLight } from "../data/OriginalLight";
 import { createOriginalConsumable, originalConsumableKind } from "../data/OriginalConsumables";
@@ -21,7 +23,7 @@ export const SHOP_DEFINITIONS: ShopDefinition[] = [
     {type:TownShopType.Weaponsmith,name:"Weaponsmith",acceptedTypes:[ItemType.Weapon,ItemType.Launcher,ItemType.Ammunition],stapleIds:[43,44]},
     {type:TownShopType.Armoury,name:"Armoury",acceptedTypes:[ItemType.Armor],stapleIds:[91,94,101,125,128]},
     {type:TownShopType.GeneralStore,name:"General Store",acceptedTypes:[ItemType.Armor,ItemType.Consumable],stapleIds:[21,123,346,347,348,224]},
-    {type:TownShopType.Alchemist,name:"Alchemist",acceptedTypes:[ItemType.Consumable,ItemType.Armor],stapleIds:[237,240,176,185,181,220]},
+    {type:TownShopType.Alchemist,name:"Alchemist",acceptedTypes:[ItemType.Consumable,ItemType.Armor,ItemType.Device],stapleIds:[237,240,176,185,181,220]},
 ];
 export const cloneItem = cloneStockItem;
 const int = (rng:()=>number,n:number) => Math.min(n-1,Math.floor(rng()*n));
@@ -33,6 +35,7 @@ export function createShopKind(id:number,rng:()=>number=Math.random,plain=false)
     if(weapon) item=plain?createMysteryOriginalWeapon(weapon,1,rng,"normal",0):createMysteryOriginalWeapon(weapon,1+int(rng,5),rng);
     else if(armor) item=plain?createMysteryOriginalArmor(armor,1,rng,"normal",0):createMysteryOriginalArmor(armor,1+int(rng,5),rng);
     else if(originalRangedKind(id))item=createMysteryOriginalRanged(id,plain?1:1+int(rng,5),rng,"normal",plain?0:undefined);
+    else if(isOriginalDeviceUsable(id))item=createOriginalDevice(id,rng,true);
     else if(id===21) item=new Item("Ration of Food",ItemType.Consumable,{baseValue:3,originalKindId:21});
     else { const kind=originalConsumableKind(id); item=kind?createOriginalConsumable(kind):createOriginalLight(id); }
     if(!item||originalKnownTradeValue(item)<=0)return null;
@@ -42,6 +45,7 @@ export function createShopKind(id:number,rng:()=>number=Math.random,plain=false)
 export function pileSize(item:Item,rng:()=>number):number {
     const value=originalKnownTradeValue(item),id=item.originalKindId;
     if(id===21||id===346||id===347||id===348) return 1+(value<=5?dice(rng,3,5):0)+(value<=20?dice(rng,3,5):0);
+    if(item.type===ItemType.Device)return 1;
     if(originalConsumableKind(id)) return 1+(value<=60?dice(rng,3,5):0)+(value<=240?dice(rng,1,5):0);
     if(item.type===ItemType.Ammunition)return 1+(value<=5?dice(rng,5,5):0)+(value<=50?dice(rng,5,5):0)+(value<=500?dice(rng,5,5):0);
     if(item.originalEgoId!==undefined)return 1;

@@ -1,3 +1,5 @@
+import { ORIGINAL_DEVICE_KINDS } from '../src/data/OriginalDeviceData';
+import { isOriginalDeviceUsable } from '../src/data/OriginalDeviceCapabilities';
 import { ORIGINAL_OBJECT_KINDS, selectOriginalObjectKind } from '../src/data/OriginalObjectAllocation';
 import { ORIGINAL_ARMOR_KINDS, ORIGINAL_WEAPON_KINDS } from '../src/data/OriginalEquipment';
 import { ORIGINAL_CONSUMABLE_KINDS } from '../src/data/OriginalConsumables';
@@ -60,6 +62,7 @@ test('unsupported kinds are not replaced with manufactured weapons and armour', 
         ...ORIGINAL_JEWELLERY_KINDS.map(k => k.id),
         ...ORIGINAL_LIGHT_KINDS.map(k => k.id),
         ...ORIGINAL_RANGED_KINDS.map(k => k.id),
+        ...ORIGINAL_DEVICE_KINDS.filter(k=>isOriginalDeviceUsable(k.id)).map(k=>k.id),
         OIL_KIND_ID
     ]);
     const rng = seeded(513);

@@ -9,7 +9,9 @@ export const ORIGINAL_SHOP_TICKETS: Record<TownShopType, readonly number[]> = {
     [TownShopType.Weaponsmith]: [43,38,44,46,35,45,39,33,34,42,32,41,31,64,62,65,63,59,70,66,68,49,77,73,74,75,82,83,78,78,80,80],
     [TownShopType.Alchemist]: [173,174,175,176,176,176,176,181,185,185,185,188,189,192,193,194,197,201,206,210,220,220,220,220,261,262,227,230,233,252,253,236,
         // Supported Temple consumables are folded into the four-shop town.
-        180,217,218,259,257,237,240,240,241,241,260,260,260],
+        180,217,218,259,257,237,240,240,241,241,260,260,260,
+        // Original Magic-User store device tickets, including unsupported misses.
+        277,278,279,282,290,292,306,328,300,316,301,302,313,318,303,326],
 };
 export interface OriginalShopOwner { readonly name: string; readonly maxCost: number; readonly minInflate: number; readonly humanRaceFactor: number; }
 // tables.cpp owners and store.cpp rgold_adj (Human player column).

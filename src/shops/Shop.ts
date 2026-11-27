@@ -1,3 +1,4 @@
+import { isOriginalDeviceUsable } from "../data/OriginalDeviceCapabilities";
 import { cloneStockItem } from "../items/ItemFactory";
 import { ItemIdentification } from "../systems/ItemIdentification";
 import { originalKnownTradeValue, originalApparentTradeValue, shopSellOffer } from "./ShopTradePricing";
@@ -24,6 +25,7 @@ export class Shop {
     public setCharisma(value:number):void { this.charisma=value; }
     public accepts(item:Item):boolean {
         if(!this.acceptedTypes.includes(item.type))return false;
+        if(item.type===ItemType.Device)return isOriginalDeviceUsable(item.originalKindId)&&(!this.original||this.original.type===TownShopType.Alchemist);
         switch(this.original?.type){
             case TownShopType.GeneralStore:return item.equipmentSlot===EquipmentSlot.Light||item.equipmentSlot===EquipmentSlot.Cloak||item.originalKindId===348||item.originalKindId===21||item.name==="Ration of Food";
             case TownShopType.Armoury:return !isJewellerySlot(item.equipmentSlot)&&item.equipmentSlot!==EquipmentSlot.Light;

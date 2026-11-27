@@ -1,7 +1,10 @@
+import { originalDeviceRecharge } from "../systems/OriginalDeviceRules";
 import { originalDeviceKind } from "../data/OriginalDeviceData";
-import { isOriginalDeviceUsable, isOriginalProjectileDevice } from "../data/OriginalDeviceCapabilities";
+import { isOriginalDeviceUsable, isOriginalProjectileDevice, isOriginalMonsterTargetDevice, isOriginalMonsterAreaDevice } from "../data/OriginalDeviceCapabilities";
 import { checkOriginalDeviceUse, finishOriginalDeviceUse, type DeviceUseResult } from "../systems/OriginalDeviceUse";
 import { applyOriginalDeviceUtility } from "../systems/OriginalDeviceUtility";
+import { originalMonsterDeviceEffect, originalMonsterDevicePower, originalMonsterDeviceTargets, applyOriginalMonsterDevice, teleportOriginalDeviceMonster } from "../systems/OriginalDeviceMonsterEffects";
+import { originalMonsterRendered } from "../systems/OriginalMonsterVisibility";
 import { originalDeviceProjection, traceDeviceProjection } from "../systems/OriginalDeviceProjection";
 import { OriginalRangedCombat, projectileTile, type ShotEvent } from "../systems/OriginalRangedCombat";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
@@ -1194,6 +1197,26 @@ export class Game {
         if (!scroll || !this.player.inventory.includes(scroll) || !(this.player.inventory.includes(target) || this.player.isEquipped(target))) {
             this.cancelIdentification(); return;
         }
+        if(scroll.effect===ConsumableEffect.Recharge){
+            const kind=originalDeviceKind(target.originalKindId);
+            if(target.type!==ItemType.Device||!kind||!this.player.inventory.includes(target)||!this.playerActionClock.isReady)return;
+            this.playerActionClock.tryMove();
+            this.itemIdentification.identify(scroll);
+            const result=originalDeviceRecharge(kind,target.devicePval!,60);
+            const quantity=target.quantity;
+            if(result.outcome==="destroyed")this.player.removeItem(target,quantity);
+            else {
+                if(result.forgetCharges&&target.equipmentKnown)this.itemIdentification.identify(target);
+                target.devicePval=Math.min(32767,result.pval);
+                if(result.forgetCharges)target.equipmentKnown=false;
+                this.player.combineDeviceStacks();
+            }
+            this.player.removeItem(scroll);
+            this.cancelIdentification();this.hud.hideInventory();this.updateHud();
+            this.hud.showItemNotice(result.outcome==="destroyed"?`Recharge backfire! ${quantity} device(s) destroyed.`:result.outcome==="backfire"?"Recharge backfire! The rod takes longer to charge.":"The device is recharged.");
+            console.log(`[UTUMNO][ITEM][RECHARGE] ${result.outcome} | Quantity ${quantity}`);
+            return;
+        }
         if (this.itemIdentification.isKnown(target)) return;
         if(scroll.type===ItemType.Device){
             this.pendingIdentificationScroll=null;this.hud.setIdentifyingTarget(false);
@@ -1223,13 +1246,14 @@ export class Game {
 
     private finishDeviceProjection(item:Item,target:{x:number;y:number}):void {
         const kind=originalDeviceKind(item.originalKindId);
-        if(!kind||!isOriginalProjectileDevice(kind.id)||this.suspended||this.disposed||this.arenaBetweenRounds||this.isGameOver||this.activePlayerStep||!this.playerActionClock.isReady)return;
+        if(!kind||!(isOriginalProjectileDevice(kind.id)||isOriginalMonsterTargetDevice(kind.id))||this.suspended||this.disposed||this.arenaBetweenRounds||this.isGameOver||this.activePlayerStep||!this.playerActionClock.isReady)return;
         this.syncEncumbrance();
         const check=checkOriginalDeviceUse(this.player,item);
         if(check.spendsAction){this.playerActionClock.tryMove();this.input.clear();this.combatTarget=null;}
         if(check.outcome!=="ready"){
             this.finishDeviceCommand(item,check,check.outcome==="empty"?"The device has no charges left.":check.outcome==="charging"?"The rod is still charging.":"You failed to use the device properly.");return;
         }
+        if(isOriginalMonsterTargetDevice(kind.id)){this.resolveMonsterDevice(item,target);return;}
         const spec=originalDeviceProjection(kind);
         const geometry=traceDeviceProjection(this.level,this.player,target,spec,this.monsters.filter(m=>!m.isDead));
         this.showArtifactFlash([...geometry.path,...geometry.cells],spec.element);
@@ -1259,6 +1283,27 @@ export class Game {
         this.updateMonsterVisibility();
     }
 
+    /** Called only after successful skill check and shared action payment. */
+    private resolveMonsterDevice(item:Item,target?:{x:number;y:number}):void {
+        const kind=originalDeviceKind(item.originalKindId)!;
+        const effect=originalMonsterDeviceEffect(kind),power=originalMonsterDevicePower(effect,this.player.level);
+        const {path,victims}=originalMonsterDeviceTargets(this.level,this.player,this.monsters,target,effect==='teleport');
+        if(target)this.showArtifactFlash(path,"MISSILE");
+        let observed=false,visibleApplied=0;
+        for(const victim of victims){
+            const from={x:victim.x,y:victim.y};
+            const seen=!this.player.isBlind&&originalMonsterRendered(victim,this.level.getTile(victim.x,victim.y)?.visibility,this.player);
+            const before={hp:victim.health,sleep:victim.originalSleep,fast:victim.originalDeviceFast,slow:victim.originalDeviceSlow,confusion:victim.originalConfusion};
+            const result=applyOriginalMonsterDevice(effect,victim,power,seen,()=>teleportOriginalDeviceMonster(victim,this.player,this.monsters,this.level,power,Math.random));
+            observed=observed||result.observed;if(seen&&result.applied)visibleApplied++;
+            if(from.x!==victim.x||from.y!==victim.y)this.monsterRenderers.snapMonster(victim);
+            this.arenaTelemetry?.record({kind:"device-monster-effect",deviceId:kind.id,effect,power,monster:victim.type,from,to:{x:victim.x,y:victim.y},before,after:{hp:victim.health,sleep:victim.originalSleep,fast:victim.originalDeviceFast,slow:victim.originalDeviceSlow,confusion:victim.originalConfusion},...result});
+        }
+        const result=finishOriginalDeviceUse(this.player,item,this.itemIdentification,{observed,consume:true},i=>this.dropOverflow(i));
+        this.finishDeviceCommand(item,result,visibleApplied?`${this.itemIdentification.displayName(item)}: ${visibleApplied} monster(s) affected.`:"You notice nothing new.");
+        this.updateMonsterVisibility();
+    }
+
     private useOriginalDevice(item:Item):void {
         if(this.suspended||this.disposed||this.arenaBetweenRounds||this.isGameOver||this.player.isDead||this.player.isParalyzed||this.pendingIdentificationScroll||!this.hud.isInventoryOpen)return;
         const kind=originalDeviceKind(item.originalKindId);
@@ -1266,7 +1311,7 @@ export class Game {
         this.syncEncumbrance();
         if(!this.playerActionClock.isReady||this.activePlayerStep){this.hud.showItemNotice("Wait until your next action.");return;}
         // Original direction cancellation precedes the skill roll and paid action.
-        if(isOriginalProjectileDevice(kind.id)){
+        if(isOriginalProjectileDevice(kind.id)||isOriginalMonsterTargetDevice(kind.id)){
             this.input.clear();this.combatTarget=null;this.hud.hideInventory();
             this.pendingArtifactTarget=item;this.syncArtifactAimUI();return;
         }
@@ -1276,6 +1321,7 @@ export class Game {
             const message=check.outcome==="empty"?"The device has no charges left.":check.outcome==="charging"?"The rod is still charging.":check.outcome==="failed"?"You failed to use the device properly.":"Cannot use that device.";
             this.finishDeviceCommand(item,check,message);return;
         }
+        if(isOriginalMonsterAreaDevice(kind.id)){this.resolveMonsterDevice(item);return;}
         if(kind.effect==="IDENTIFY"){
             this.pendingIdentificationScroll=item;
             this.hud.setIdentifyingTarget(true);
@@ -1312,6 +1358,13 @@ export class Game {
         }
         const wasBlind = this.player.isBlind;
         const result = this.consumableSystem.useOriginal(item, this.player);
+        if(result.worldAction==="recharge"){
+            if(!this.player.inventory.some(i=>i.type===ItemType.Device)){this.hud.showItemNotice("No device to recharge.");return;}
+            this.pendingIdentificationScroll=item;
+            this.hud.setIdentifyingTarget(true,true);
+            this.hud.updateInventory(this.player.inventory,this.player.equippedWeapon,this.player.equippedArmor,this.player.equippedArmorSlots);
+            return;
+        }
         if (result.worldAction === "identify") {
             if (!this.itemIdentification.hasUnknown([...this.player.inventory, ...(this.player.equippedWeapon?[this.player.equippedWeapon]:[]), ...Object.values(this.player.equippedArmorSlots).filter((i): i is Item => !!i)], item)) {
                 this.hud.showItemNotice("Nothing unidentified to select.");

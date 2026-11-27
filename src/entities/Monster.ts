@@ -26,6 +26,17 @@ export class Monster extends Entity {
     /** Source spawned flag: offspring grant XP but no generated treasure. */
     public originalReproduced = false;
     public originalHasteActions = 0;
+    // Source fast/slow counters: spells1.cpp increments and caps at 200.
+    // The archived source has no decrement path for these counters.
+    public originalDeviceFast = 0;
+    public originalDeviceSlow = 0;
+    public originalConfusion = 0;
+    public processOriginalConfusion(rng:()=>number=Math.random):void {
+        if(this.originalConfusion>0)this.originalConfusion=Math.max(0,this.originalConfusion-1-Math.floor(rng()*(Math.floor((MONSTER_DEFINITIONS[this.type].originalDepth??0)/10)+1)));
+    }
+    public get originalEffectiveSpeed():number {
+        return (MONSTER_DEFINITIONS[this.type].originalSpeed??110)+((this.originalHasteActions>0||this.originalDeviceFast>0)?10:0)-(this.originalDeviceSlow>0?10:0);
+    }
     public hitsTaken = 0;
 
     constructor(
@@ -89,8 +100,7 @@ export class Monster extends Entity {
     }
 
     public canAct(): boolean {
-        const base = MONSTER_DEFINITIONS[this.type].originalSpeed ?? 110;
-        this.originalEnergyMeter.setSpeed(base + (this.originalHasteActions > 0 ? 10 : 0));
+        this.originalEnergyMeter.setSpeed(this.originalEffectiveSpeed);
         const ready = this.originalEnergyMeter.step();
         if (ready && this.originalHasteActions > 0) this.originalHasteActions--;
         return ready;

@@ -40,6 +40,7 @@ export const ORIGINAL_CONSUMABLE_KINDS: readonly OriginalConsumableKind[] = [
     { id: 217, name: "Scroll of Blessing", category: "scroll", effect: ConsumableEffect.Blessing, value: 15 },
     { id: 218, name: "Scroll of Holy Chant", category: "scroll", effect: ConsumableEffect.HolyChant, value: 40 },
     { id: 180, name: "Scroll of Remove Curse", category: "scroll", effect: ConsumableEffect.RemoveCurse, value: 100 },
+    { id: 206, name: "Scroll of Recharging", category: "scroll", effect: ConsumableEffect.Recharge, value: 200 },
     { id: 176, name: "Scroll of Identify", category: "scroll", effect: ConsumableEffect.Identify, value: 50 },
     { id: 181, name: "Scroll of Light", category: "scroll", effect: ConsumableEffect.Light, value: 15 },
     { id: 185, name: "Scroll of Phase Door", category: "scroll", effect: ConsumableEffect.PhaseDoor, value: 15 },

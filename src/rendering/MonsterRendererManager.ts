@@ -110,7 +110,7 @@ export class MonsterRendererManager {
                     // Match visual travel time to the next scheduled logical action.
                     // The previous 150ms tween could end before the normal-speed
                     // energy interval, causing robotic pauses.
-                    const speed = MONSTER_DEFINITIONS[monster.type].originalSpeed ?? 110;
+                    const speed = monster.originalEffectiveSpeed ?? MONSTER_DEFINITIONS[monster.type].originalSpeed ?? 110;
                     const travelMs = ORIGINAL_ENERGY_STEP_MS * ORIGINAL_ENERGY_PER_ACTION / energyAtSpeed(speed);
                     // A movement is reported on a discrete energy tick, while
                     // frames may arrive slightly before/after that tick. Ending
@@ -131,6 +131,12 @@ export class MonsterRendererManager {
             renderer.zIndex = monster.y;
         }
         this.updateVisibility(monsters, level, _player);
+    }
+
+    public snapMonster(monster:Monster):void {
+        const renderer=this.renderers.get(monster);
+        if(renderer){renderer.updatePosition();renderer.zIndex=monster.y;}
+        this.transits.delete(monster);
     }
 
     public updateTweens(deltaMs: number): void {

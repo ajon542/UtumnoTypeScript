@@ -24,8 +24,9 @@ type InventoryTab = HudMenu;
 export class HudRenderer extends Container {
     private itemKnowledge?: ItemIdentification;
     private identifyingTarget = false;
+    private rechargingTarget = false;
     public setItemIdentification(knowledge: ItemIdentification): void { this.itemKnowledge = knowledge; }
-    public setIdentifyingTarget(value: boolean): void { this.identifyingTarget = value; }
+    public setIdentifyingTarget(value: boolean, recharge=false): void { this.identifyingTarget = value; this.rechargingTarget=value&&recharge; }
     private displayItemName(item: Item, shopStock = false): string {
         return shopStock ? (item.type === ItemType.Consumable ? item.name : item.equipmentLabel) : (this.itemKnowledge?.displayName(item) ?? item.name);
     }
@@ -60,6 +61,7 @@ export class HudRenderer extends Container {
             case ConsumableEffect.Water:
             case ConsumableEffect.AppleJuice:
             case ConsumableEffect.SlimeMoldJuice: return "A refreshing drink";
+            case ConsumableEffect.Recharge: return "Recharges a device; may backfire";
             case ConsumableEffect.Identify: return "Identifies an unknown item";
             case ConsumableEffect.RemoveCurse: return "Removes ordinary curses from equipped items";
             case ConsumableEffect.PhaseDoor: return "Teleports a short distance";
@@ -313,7 +315,7 @@ export class HudRenderer extends Container {
     }
 
     public hideInventory(): void {
-        this.identifyingTarget = false;
+        this.setIdentifyingTarget(false);
         this.inventoryWindow.visible = false;
         this.inventoryText.visible = false;
         this.refreshInventoryButton();
@@ -400,7 +402,7 @@ export class HudRenderer extends Container {
             return;
         }
         this.dropSelection = undefined;
-        this.invText(this.identifyingTarget ? "IDENTIFY: CHOOSE AN ITEM" : this.droppingItem ? "DROP: CHOOSE AN ITEM" : "ADVENTURER", 35, 24, (this.identifyingTarget || this.droppingItem) ? 21 : 25, 0xffd58a);
+        this.invText(this.rechargingTarget ? "RECHARGE: CHOOSE A DEVICE" : this.identifyingTarget ? "IDENTIFY: CHOOSE AN ITEM" : this.droppingItem ? "DROP: CHOOSE AN ITEM" : "ADVENTURER", 35, 24, (this.identifyingTarget || this.droppingItem) ? 21 : 25, 0xffd58a);
         this.invText("GAME PAUSED", 35, 52, 12, 0xbcd4b0);
         this.invButton("×", 725, 25, 38, 34, () => {
             if (this.identifyingTarget) this.onInventoryAction?.("Escape");
@@ -417,7 +419,7 @@ export class HudRenderer extends Container {
             return;
         }
         this.invText("EQUIPMENT", 34, 91, 17);
-        this.invText(this.identifyingTarget ? "SELECT UNKNOWN ITEM" : "BACKPACK", 379, 91, 17);
+        this.invText(this.rechargingTarget ? "SELECT A DEVICE" : this.identifyingTarget ? "SELECT UNKNOWN ITEM" : "BACKPACK", 379, 91, 17);
         const carriedWeight=[...new Set([...items,...(equippedWeapon?[equippedWeapon]:[]),...Object.values(armorSlots),...(equippedArmor?[equippedArmor]:[])])].reduce((n,i)=>n+(i?.totalWeight??0),0);
         if (!this.identifyingTarget) this.invText(`${(carriedWeight/10).toFixed(1)} lbs  ·  ${items.length}/${BACKPACK_CAPACITY}`, 594, 92, 13);
         // Equipment area: use actual character sprite, not an image of a different hero.
@@ -583,7 +585,7 @@ export class HudRenderer extends Container {
             }
             if (this.selectedEquipment) {
                 const slot = this.selectedEquipment;
-                this.invButton(this.identifyingTarget ? "IDENTIFY" : "UNEQUIP", 515, 448, 110, 44, () => this.onEquipmentUnequip?.(slot), !this.identifyingTarget || !item.equipmentKnown, true);
+                this.invButton(this.identifyingTarget ? "IDENTIFY" : "UNEQUIP", 515, 448, 110, 44, () => this.onEquipmentUnequip?.(slot), !this.identifyingTarget || (!this.rechargingTarget && !item.equipmentKnown), true);
                 if(this.identifyingTarget) this.invButton("CANCEL", 641, 448, 112, 44, () => this.onInventoryAction?.("Escape"));
                 else if(item.equipmentKnown){
                     const activation=originalArtifactActivation(item.originalArtifactId);
@@ -594,8 +596,8 @@ export class HudRenderer extends Container {
                     }
                 }
             } else {
-                const eligibleTarget = !this.identifyingTarget || Boolean(this.itemKnowledge && !this.itemKnowledge.isKnown(item));
-                this.invButton(this.identifyingTarget ? "IDENTIFY" : item.type===ItemType.Device ? "ZAP" : item.type === ItemType.Consumable ? (item.originalKindId===OIL_KIND_ID?"REFUEL":"USE") : "EQUIP", 515, 448, 110, 44,
+                const eligibleTarget = !this.identifyingTarget || (this.rechargingTarget ? item.type===ItemType.Device : Boolean(this.itemKnowledge && !this.itemKnowledge.isKnown(item)));
+                this.invButton(this.rechargingTarget ? "RECHARGE" : this.identifyingTarget ? "IDENTIFY" : item.type===ItemType.Device ? "ZAP" : item.type === ItemType.Consumable ? (item.originalKindId===OIL_KIND_ID?"REFUEL":"USE") : "EQUIP", 515, 448, 110, 44,
                     () => { this.cancelDropMode(); this.onInventoryAction?.(String(this.selectedInventoryIndex % 9 + 1)); },
                     this.identifyingTarget ? eligibleTarget : (item.type===ItemType.Device ? isOriginalDeviceUsable(item.originalKindId) : item.type !== ItemType.Consumable || item.effect !== undefined), true);
                 if (!this.identifyingTarget && lightKind(item)?.id === 346 && lightKind(armorSlots[EquipmentSlot.Light])?.id === 346) {
@@ -840,7 +842,7 @@ const artName = shopArtNames[shop.name] ?? shop.name.toLowerCase().replace(/\s+/
                 ? [nameLines[0], nameLines.slice(1).join(" ").slice(0, 15) + "…"]
                 : nameLines;
             this.drawLabel(visibleName.join("\n"), x + tileW / 2, y + 125, 15, 0xffe6bf, true);
-            const stat = mode === "sell" && this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "UNKNOWN"
+            const stat = item.type===ItemType.Device ? (!item.equipmentKnown ? "UNKNOWN" : deviceDescription(item)?.replace(/^Charging: (\d+) turns$/, "$1 turns left") ?? "DEVICE") : mode === "sell" && this.itemKnowledge && !this.itemKnowledge.isKnown(item) ? "UNKNOWN"
                 : lightKind(item) ? (isPermanentLight(item)?"PERMANENT LIGHT":`FUEL ${item.fuel??0}`) : item.originalKindId===OIL_KIND_ID?"LANTERN FUEL" : isJewellerySlot(item.equipmentSlot) ? "JEWELLERY" : item.type === ItemType.Armor ? `DEF ${item.defense}`
                 : item.type === ItemType.Weapon && item.damage
                     ? `DMG ${item.damage.count}d${item.damage.sides}${item.equipmentKnown && item.damage.bonus ? `${item.damage.bonus>0?"+":""}${item.damage.bonus}` : ""}`

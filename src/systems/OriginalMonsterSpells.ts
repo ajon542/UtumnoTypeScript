@@ -62,7 +62,7 @@ export function tryOriginalMonsterSpell(
     random: Random = Math.random, world?: UtilitySpellWorld, observer?: CombatObserver,
     onFeedback?: (spell:string,damage:number,fearApplied:boolean)=>void
 ): boolean {
-    if (monster.isDead || player.isDead) return false;
+    if (monster.isDead || player.isDead || monster.originalConfusion>0) return false;
     const race = MONSTER_DEFINITIONS[monster.type];
     const frequency = race.originalSpellFrequency ?? 0;
     const spells = race.originalSpells ?? [];

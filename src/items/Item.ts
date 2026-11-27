@@ -33,7 +33,7 @@ export enum ConsumableEffect {
     SlowPoison, Boldness, ResistHeat, ResistCold, Weakness, Clumsiness,
     RestoreStrength, RestoreDexterity, Water, AppleJuice, SlimeMoldJuice,
     Heroism, BerserkStrength, Blessing, HolyChant,
-    WordOfRecall, SummonMonster, AggravateMonster, TrapCreation, TrapDoorDestruction, RemoveCurse, RefuelLight
+    WordOfRecall, SummonMonster, AggravateMonster, TrapCreation, TrapDoorDestruction, RemoveCurse, RefuelLight, Recharge
 }
 
 export interface ItemOptions {

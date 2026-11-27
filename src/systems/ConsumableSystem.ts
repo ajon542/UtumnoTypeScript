@@ -4,7 +4,7 @@ import { ORIGINAL_ENERGY_STEP_MS } from "./OriginalEnergy";
 
 import type { ExplorationScrollAction } from "./ExplorationScrolls";
 
-export type ConsumableWorldAction = "phase" | "teleport" | "light" | "darkness" | "identify" | ExplorationScrollAction | "summonMonster" | "aggravateMonster" | "createTraps" | "destroyTraps";
+export type ConsumableWorldAction = "phase" | "teleport" | "light" | "darkness" | "identify" | "recharge" | ExplorationScrollAction | "summonMonster" | "aggravateMonster" | "createTraps" | "destroyTraps";
 export interface OriginalUseResult {
     readonly consumed: boolean;
     readonly observed: boolean;
@@ -161,6 +161,7 @@ export class ConsumableSystem {
                 const observed=player.removeEquipmentCurses();
                 return {consumed:true,observed,message:observed?"You feel as if someone is watching over you.":"Nothing happens."};
             }
+            case ConsumableEffect.Recharge: return { consumed: false, observed: true, message: "Choose a device to recharge.", worldAction: "recharge" };
             case ConsumableEffect.Identify: return { consumed: false, observed: true, message: "Choose an unidentified item.", worldAction: "identify" };
             case ConsumableEffect.PhaseDoor: return { consumed: true, observed: true, message: "Space twists around you.", worldAction: "phase" };
             case ConsumableEffect.Teleport: return { consumed: true, observed: true, message: "You are transported elsewhere!", worldAction: "teleport" };

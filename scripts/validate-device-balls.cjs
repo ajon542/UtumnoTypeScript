@@ -23,7 +23,7 @@ const fixed=[[287,'ELEC',32,2],[288,'COLD',48,2],[289,'FIRE',72,2],[291,'ACID',6
 const breath=[['ACID',100,3],['ELEC',80,3],['FIRE',100,3],['COLD',80,3],['POIS',60,3]];
 for(const [id,element,damage,radius] of fixed){assert(isOriginalDeviceUsable(id));assert.deepEqual(originalDeviceProjection(originalDeviceKind(id),()=>assert.fail('fixed damage must not roll')),{shape:'ball',element,damage,radius,range:9});}
 for(let i=0;i<100;i++){const [element,damage,radius]=breath[Math.floor(i/20)];let calls=0;assert.deepEqual(originalDeviceProjection(originalDeviceKind(297),()=>{calls++;return(i+.5)/100;}),{shape:'ball',element,damage,radius,range:9});assert.equal(calls,1);}
-assert.equal(ORIGINAL_DEVICE_KINDS.filter(k=>isOriginalDeviceUsable(k.id)).length,40);
+assert.equal(ORIGINAL_DEVICE_KINDS.filter(k=>isOriginalDeviceUsable(k.id)).length,52);
 assert.deepEqual([366,367,368,369].map(id=>originalDeviceKind(id).recharge),[23,25,30,27]);
 console.log('PASS eleven new source ball devices, 100 dragon breath buckets, fixed damage/radius and exact rod recharge');
 const expected={ACID:[1,2,7,17,18,19,21,22,23,30,31,32,33,34,35,36,37,38,55,70],ELEC:[45,65],FIRE:[7,17,19,21,22,30,31,35,36,39,55,70,90,91],COLD:[2,75,77],POIS:[],MISSILE:[],LITE:[],DARK:[],ARROW:[]};
