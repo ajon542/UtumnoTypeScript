@@ -32,7 +32,7 @@ describe("M2.39.45a actual consumables in developer toolkit", () => {
 
     test("all real potion and scroll types are selectable", () => {
         const {adapter} = create();
-        expect(adapter.getTestableItems()).toHaveLength(42);
+        expect(adapter.getTestableItems()).toHaveLength(43);
         expect(adapter.getTestableItems().some(kind => kind.name === "Scroll of Identify")).toBe(true);
     });
 
