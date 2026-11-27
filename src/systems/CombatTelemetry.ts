@@ -15,7 +15,7 @@ export class CombatTelemetry {
     public readonly record: CombatObserver = event => {
         const key = event.kind;
         this.counts[key] = (this.counts[key] ?? 0) + 1;
-        if (key === 'player-hit' || key === 'artifact-hit' || key === 'ranged-hit') this.dealt += Number(event.hpLost ?? 0);
+        if (key === 'player-hit' || key === 'artifact-hit' || key === 'ranged-hit' || key === 'device-hit') this.dealt += Number(event.hpLost ?? 0);
         if (key === 'player-damage') {
             this.received += Number(event.hpLost ?? 0);
             this.calculatedReceived += Number(event.calculatedDamage ?? event.incoming ?? event.hpLost ?? 0);

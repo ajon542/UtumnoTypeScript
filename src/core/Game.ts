@@ -1,7 +1,8 @@
 import { originalDeviceKind } from "../data/OriginalDeviceData";
-import { isOriginalDeviceUsable } from "../data/OriginalDeviceCapabilities";
+import { isOriginalDeviceUsable, isOriginalProjectileDevice } from "../data/OriginalDeviceCapabilities";
 import { checkOriginalDeviceUse, finishOriginalDeviceUse, type DeviceUseResult } from "../systems/OriginalDeviceUse";
 import { applyOriginalDeviceUtility } from "../systems/OriginalDeviceUtility";
+import { originalDeviceProjection, traceDeviceProjection } from "../systems/OriginalDeviceProjection";
 import { OriginalRangedCombat, projectileTile, type ShotEvent } from "../systems/OriginalRangedCombat";
 import { originalArtifactActivation } from "../data/OriginalArtifactActivations";
 import { illuminateOriginalArea } from "../systems/OriginalIllumination";
@@ -237,7 +238,7 @@ export class Game {
                 }
                 return true;
             },
-            () => this.rangedAim
+            () => this.rangedAim || this.pendingArtifactTarget?.type===ItemType.Device
         );
         this.input.hasCombatTarget = () => this.combatTarget !== null;
         this.loadLevel(this.depth);
@@ -798,6 +799,12 @@ export class Game {
         if(this.rangedAim){this.fireRangedAt(x,y);return true;}
         if(this.pendingArtifactTarget){
             const item=this.pendingArtifactTarget;
+            if(item.type===ItemType.Device){
+                if(!Number.isInteger(x)||!Number.isInteger(y)||!this.level.getTile(x,y)||x===this.player.x&&y===this.player.y){
+                    this.artifactAimError="Choose a dungeon grid other than your own (Esc cancels).";this.syncArtifactAimUI();return true;
+                }
+                this.cancelArtifactAim();this.finishDeviceProjection(item,{x,y});return true;
+            }
             if(!this.validArtifactTargets().some(m=>m.x===x&&m.y===y)){
                 this.artifactAimError="Click a highlighted monster (Esc cancels).";
                 this.syncArtifactAimUI();return true;
@@ -872,6 +879,10 @@ export class Game {
         }
         if(this.pendingArtifactTarget){
             if(event.key==="Escape"){this.cancelArtifactAim();this.input.clear();this.hud.showItemNotice("Activation cancelled.");}
+            else if(this.pendingArtifactTarget.type===ItemType.Device){
+                const direction=movementVectorForKey(movementKey(event));
+                if(direction){const item=this.pendingArtifactTarget;this.cancelArtifactAim();this.finishDeviceProjection(item,{x:this.player.x+direction[0]*9,y:this.player.y+direction[1]*9});}
+            }
             return;
         }
         if (!this.isGameOver && this.player.isParalyzed) return;
@@ -1080,12 +1091,14 @@ export class Game {
             else if(this.pendingArtifactTarget&&this.app.canvas.style.cursor==="crosshair")this.app.canvas.style.cursor="";
         }
         if(!aiming)return;
-        const targets=this.validArtifactTargets();
+        const device=this.pendingArtifactTarget!.type===ItemType.Device;
+        const targets=device?[]:this.validArtifactTargets();
         this.artifactFlashMs=0;this.artifactOverlay.clear();this.artifactOverlay.alpha=1;
         for(const m of targets)this.artifactOverlay.rect(m.x*TILE_SIZE-1,m.y*TILE_SIZE-1,TILE_SIZE+2,TILE_SIZE+2).stroke({color:0xffd75e,width:2});
         this.artifactAimText.style.wordWrapWidth=Math.max(1,this.app.screen.width-32);
         this.artifactAimText.position.set(this.app.screen.width/2,this.app.screen.height-24);
-        this.artifactAimText.text=`TARGET: ${this.pendingArtifactTarget!.equipmentLabel}\n${this.artifactAimError||(targets.length?"Click a highlighted monster to activate · Esc cancels":"No visible monster in range · Esc cancels")}`;
+        const name=device?this.itemIdentification.displayName(this.pendingArtifactTarget!):this.pendingArtifactTarget!.equipmentLabel;
+        this.artifactAimText.text=`TARGET: ${name}\n${this.artifactAimError||(device?"Click a grid or press a direction · Esc cancels":targets.length?"Click a highlighted monster to activate · Esc cancels":"No visible monster in range · Esc cancels")}`;
     }
     private cancelArtifactAim():void {
         if(this.pendingArtifactTarget&&this.app.canvas.style?.cursor==="crosshair")this.app.canvas.style.cursor="";
@@ -1208,12 +1221,47 @@ export class Game {
         console.log(`[UTUMNO][ITEM][DEVICE] ${this.itemIdentification.displayName(item)} | ${result.outcome} | HP ${this.player.health}/${this.player.maxHealth}`);
     }
 
+    private finishDeviceProjection(item:Item,target:{x:number;y:number}):void {
+        const kind=originalDeviceKind(item.originalKindId);
+        if(!kind||!isOriginalProjectileDevice(kind.id)||this.suspended||this.disposed||this.arenaBetweenRounds||this.isGameOver||this.activePlayerStep||!this.playerActionClock.isReady)return;
+        this.syncEncumbrance();
+        const check=checkOriginalDeviceUse(this.player,item);
+        if(check.spendsAction){this.playerActionClock.tryMove();this.input.clear();this.combatTarget=null;}
+        if(check.outcome!=="ready"){
+            this.finishDeviceCommand(item,check,check.outcome==="empty"?"The device has no charges left.":check.outcome==="charging"?"The rod is still charging.":"You failed to use the device properly.");return;
+        }
+        const spec=originalDeviceProjection(kind);
+        const geometry=traceDeviceProjection(this.level,this.player,target,spec,this.monsters.filter(m=>!m.isDead));
+        this.showArtifactFlash([...geometry.path,...geometry.cells],spec.element);
+        const hits:{monster:MonsterType;before:number;after:number;adjusted:number;distance:number}[]=[];
+        for(const cell of geometry.cells){
+            const victim=this.monsters.find(m=>!m.isDead&&m.x===cell.x&&m.y===cell.y);
+            if(!victim)continue;
+            const before=victim.health;
+            const adjusted=applyOriginalProjectionToMonster(victim,spec.element,spec.damage,cell.distance,Math.random,true);
+            hits.push({monster:victim.type,before,after:victim.health,adjusted,distance:cell.distance});
+            this.arenaTelemetry?.record({kind:"device-hit",deviceId:kind.id,monster:victim.type,before,after:victim.health,hpLost:before-victim.health,element:spec.element,raw:spec.damage,adjusted,distance:cell.distance});
+            if(before>victim.health)this.monsterRenderers.showHit(victim,this.player.x,this.player.y);
+            if(victim.isDead){this.playerCombatSystem.awardKill(this.player,victim,this.depth);this.monsters.splice(this.monsters.indexOf(victim),1);this.monsterRenderers.remove(victim);}
+        }
+        // cmd6.cpp marks these attacks identified even when nothing is hit.
+        const result=finishOriginalDeviceUse(this.player,item,this.itemIdentification,{observed:true,consume:true},i=>this.dropOverflow(i));
+        this.arenaTelemetry?.record({kind:"device-projection",deviceId:kind.id,target,spec,path:geometry.path,impact:geometry.impact,hits,outcome:result.outcome});
+        this.finishDeviceCommand(item,result,hits.length?`${this.itemIdentification.displayName(item)}: ${hits.reduce((sum,h)=>sum+h.before-h.after,0)} damage.`:"The magic hits no monster.");
+        this.updateMonsterVisibility();
+    }
+
     private useOriginalDevice(item:Item):void {
         if(this.suspended||this.disposed||this.arenaBetweenRounds||this.isGameOver||this.player.isDead||this.player.isParalyzed||this.pendingIdentificationScroll||!this.hud.isInventoryOpen)return;
         const kind=originalDeviceKind(item.originalKindId);
         if(!kind||!isOriginalDeviceUsable(kind.id)){this.hud.showItemNotice("This device effect is not enabled yet.");return;}
         this.syncEncumbrance();
         if(!this.playerActionClock.isReady||this.activePlayerStep){this.hud.showItemNotice("Wait until your next action.");return;}
+        // Original direction cancellation precedes the skill roll and paid action.
+        if(isOriginalProjectileDevice(kind.id)){
+            this.input.clear();this.combatTarget=null;this.hud.hideInventory();
+            this.pendingArtifactTarget=item;this.syncArtifactAimUI();return;
+        }
         const check=checkOriginalDeviceUse(this.player,item);
         if(check.spendsAction){this.playerActionClock.tryMove();this.input.clear();this.combatTarget=null;}
         if(check.outcome!=="ready"){

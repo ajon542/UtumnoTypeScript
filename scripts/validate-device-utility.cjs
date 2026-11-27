@@ -3,14 +3,14 @@ if(require.main===module)require('./validation/console-status.cjs').installValid
 const assert=require('node:assert/strict');
 const {createRuntime,modules}=require('./survival/headless-runtime.cjs');
 const {ORIGINAL_DEVICE_KINDS,originalDeviceKind}=require('../src/data/OriginalDeviceData.ts');
-const {isOriginalDeviceUsable}=require('../src/data/OriginalDeviceCapabilities.ts');
+const {isOriginalDeviceUsable,isOriginalUtilityDevice,ORIGINAL_PROJECTILE_DEVICE_IDS}=require('../src/data/OriginalDeviceCapabilities.ts');
 const {createOriginalDevice}=require('../src/data/OriginalDevices.ts');
 const {applyOriginalDeviceUtility}=require('../src/systems/OriginalDeviceUtility.ts');
 const {ARENA_ITEMS}=require('../src/systems/ArenaProfile.ts');
 const {Player}=require('../src/entities/Player.ts');
 const ids=[300,301,302,303,306,312,314,315,316,317,326,328,351,352,354,355,371,372,377];
-assert.deepEqual(ORIGINAL_DEVICE_KINDS.filter(k=>isOriginalDeviceUsable(k.id)).map(k=>k.id),ids);
-for(const k of ORIGINAL_DEVICE_KINDS)assert.equal(ARENA_ITEMS.some(i=>i.id===`original:${k.id}`),ids.includes(k.id));
+assert.deepEqual(ORIGINAL_DEVICE_KINDS.filter(k=>isOriginalUtilityDevice(k.id)).map(k=>k.id),ids);
+for(const k of ORIGINAL_DEVICE_KINDS)assert.equal(ARENA_ITEMS.some(i=>i.id===`original:${k.id}`),ids.includes(k.id)||ORIGINAL_PROJECTILE_DEVICE_IDS.includes(k.id));
 const high=()=>.99999,low=()=>0;
 const p=new Player(0,0);let explore,dist,light;
 const world={explore:a=>{explore=a;return{observed:a==='mapping',message:a}},teleport:d=>{dist=d;return true},illuminate:(damage,radius)=>{light=[damage,radius]}};
@@ -27,7 +27,7 @@ const ordinary=new FixtureItem('fixture',FixtureType.Weapon,{cursed:true});p.equ
 assert(effect(317).observed);assert(!ordinary.cursed);assert(ordinary.equipmentSensed);assert(!effect(317).observed);
 for(const [id,kind] of [[71,31],[13,511]]){const protectedItem=new FixtureItem('protected fixture',FixtureType.Weapon,{originalArtifact:true,originalArtifactId:id,originalKindId:kind,cursed:true});p.equippedWeapon=protectedItem;assert(!effect(317).observed);assert(protectedItem.cursed);}
 assert.throws(()=>effect(269),/Unsupported/);
-console.log('PASS exact 19-kind capability gate, all utility routes, source healing/speed/slowness/recall values');
+console.log('PASS exact 19-kind utility gate, all utility routes, source healing/speed/slowness/recall values');
 const r=createRuntime(42),arena=new modules.ArenaSession(r.game,r.app);
 try{
  arena.enter(1,12345);const g=arena.currentGame,p=g.player,clock=g.playerActionClock,k=g.itemIdentification;

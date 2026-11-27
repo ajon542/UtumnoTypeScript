@@ -1,4 +1,4 @@
-import { isOriginalDeviceUsable } from "../data/OriginalDeviceCapabilities";
+import { isOriginalUtilityDevice } from "../data/OriginalDeviceCapabilities";
 import type { OriginalDeviceKind } from "../data/OriginalDeviceData";
 import type { Player } from "../entities/Player";
 import type { ExplorationScrollAction } from "./ExplorationScrolls";
@@ -13,7 +13,7 @@ const unit=10*ORIGINAL_ENERGY_STEP_MS;
 const roll=(sides:number,rng:()=>number)=>1+Math.floor(rng()*sides);
 /** Source cmd6.cpp do_zap_staff/rod. No charge, knowledge or action mutation here. */
 export function applyOriginalDeviceUtility(kind:OriginalDeviceKind,player:Player,world:UtilityWorld,rng:()=>number=Math.random):{observed:boolean;message:string} {
-    if(!isOriginalDeviceUsable(kind.id))throw new Error(`Unsupported utility device ${kind.id}`);
+    if(!isOriginalUtilityDevice(kind.id))throw new Error(`Unsupported utility device ${kind.id}`);
     switch(kind.effect){
         case "DETECT_TRAP": return world.explore("detectTraps");
         case "DETECT_GOLD": return world.explore("detectTreasure");
