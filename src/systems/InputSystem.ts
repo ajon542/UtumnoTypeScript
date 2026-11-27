@@ -1,6 +1,7 @@
 import { Application, Container } from "pixi.js";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { VisibilityState } from "../dungeon/Tile";
+import { canPlanPlayerStep } from "./DoorSystem";
 import { TILE_SIZE } from "../core/GameConfig";
 
 export type MovementFacing = "up" | "down" | "left" | "right";
@@ -127,7 +128,7 @@ export class InputSystem {
                 return;
             }
             const tile = getLevel().getTile(x, y);
-            if (!tile?.isWalkable || tile.visibility === VisibilityState.Unexplored) return;
+            if (!tile || !canPlanPlayerStep(getLevel(), x, y) || tile.visibility === VisibilityState.Unexplored) return;
             this.mouseDestination = { x, y };
             this.clearHeldKeys();
         };

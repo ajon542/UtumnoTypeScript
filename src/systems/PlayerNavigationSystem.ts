@@ -1,5 +1,5 @@
 import { DungeonLevel } from "../dungeon/DungeonLevel";
-import { VisibilityState } from "../dungeon/Tile";
+import { TileType, VisibilityState } from "../dungeon/Tile";
 import { Player } from "../entities/Player";
 import { Monster } from "../entities/Monster";
 import { PathfindingSystem } from "./PathfindingSystem";
@@ -56,11 +56,14 @@ export class PlayerNavigationSystem {
         if (!step) return true;
         const tile = this.level.getTile(step.x, step.y);
         if (!tile || tile.visibility === VisibilityState.Unexplored) return true;
+        const wasClosed = tile.type === TileType.DoorClosed;
         const oldX = player.x;
         const oldY = player.y;
         movePlayer(step.x - oldX, step.y - oldY);
         if (getCurrentLevel() !== this.level) return false;
         const monsterOnStep = monsters.some(monster => monster.x === step.x && monster.y === step.y);
+        // Opening a door spends an action without moving. Keep the route alive.
+        if (wasClosed && this.level.getTile(step.x, step.y)?.type === TileType.DoorOpen) return false;
         if (player.x === oldX && player.y === oldY && !monsterOnStep) return true;
         return player.x === destination.x && player.y === destination.y;
     }

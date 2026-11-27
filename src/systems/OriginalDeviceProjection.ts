@@ -39,7 +39,7 @@ const same=(a:ProjectionPoint,b:ProjectionPoint)=>a.x===b.x&&a.y===b.y;
  * spells1.cpp project: bolts stop at the first monster; beams continue;
  * balls stop at the selected grid or immediately before a wall, not a monster.
  * A ball whose target is beyond MAX_RANGE and is not blocked does not explode.
- * Terrain/LOS use the current Utumno tile model (no original doors yet). */
+ * Terrain/LOS treat ordinary closed doors as solid and open doors as passable. */
 export function traceDeviceProjection(level:DungeonLevel, origin:ProjectionPoint,target:ProjectionPoint,
     spec:DeviceProjectionSpec,occupied:readonly ProjectionPoint[]):ProjectionGeometry {
     const path:ProjectionPoint[]=[];

@@ -31,6 +31,7 @@
     "validate:device-utility": "node scripts/validate-device-utility.cjs",
     "validate:device-projection": "node scripts/validate-device-projection.cjs",
     "validate:device-monsters": "node scripts/validate-device-monsters.cjs",
+    "validate:doors": "node scripts/validate-doors.cjs",
     "validate:device-economy": "node scripts/validate-device-economy.cjs",
     "validate:device-balls": "node scripts/validate-device-balls.cjs",
     "validate:ranged-loot": "node scripts/validate-ranged-loot.cjs",

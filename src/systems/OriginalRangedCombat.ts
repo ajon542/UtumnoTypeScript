@@ -91,7 +91,7 @@ export class OriginalRangedCombat {
             this.shots=this.shots.filter(p=>{
                 const old=projectileTile(p);advanceShot(p);const pos=projectileTile(p),tile=level.getTile(pos.x,pos.y);
                 if(!tile||pos.x<=0||pos.y<=0||pos.x>=level.width-1||pos.y>=level.height-1)return this.land(p,"edge",pos,level,drop,random);
-                if(tile.type===TileType.Wall)return this.land(p,"wall",old,level,drop,random);
+                if(tile.type===TileType.Wall||tile.type===TileType.DoorClosed)return this.land(p,"wall",old,level,drop,random);
                 if(p.z<=0)return this.land(p,"floor",pos,level,drop,random);
                 const m=monsters.find(m=>!m.isDead&&m.x===pos.x&&m.y===pos.y);
                 if(!m)return true;

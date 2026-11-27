@@ -145,7 +145,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = fal
         const p = game.player, level = game.level;
         const tileRows = level.tiles.map(row => row.map(tile => {
             if (tile.visibility === modules.VisibilityState.Unexplored) return '?';
-            return ['#', '.', '<', '>'][tile.type];
+            return ['#', '.', '<', '>', '+', '/'][tile.type];
         }).join(''));
         // Resource policy gets only stats displayed by the inventory/character UI.
         const equipmentStats = item => !item.equipmentKnown ? {slot:item.equipmentSlot} : item.type === modules.ItemType.Weapon ? {
@@ -275,7 +275,7 @@ function createRuntime(seed = 12345, { dungeonSeed, depth = 1, startInTown = fal
         const level = game.level;
         const position = ({x,y}) => ({x,y});
         const glyph = { [modules.TileType.Wall]:'#', [modules.TileType.Floor]:'.',
-            [modules.TileType.StairsUp]:'<', [modules.TileType.StairsDown]:'>' };
+            [modules.TileType.StairsUp]:'<', [modules.TileType.StairsDown]:'>', [modules.TileType.DoorClosed]:'+', [modules.TileType.DoorOpen]:'/' };
         const stairs = type => level.tiles.flat().filter(t => t.type === type).map(position);
         return { seed: game.levelSeed, depth: level.depth, mode: 'original', width:level.width, height:level.height,
             tiles: level.tiles.map(row => row.map(t => glyph[t.type]).join('')),

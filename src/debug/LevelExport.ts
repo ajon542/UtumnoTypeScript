@@ -52,7 +52,9 @@ const TILE_CHARACTERS: Record<TileType, string> = {
     [TileType.Wall]: "#",
     [TileType.Floor]: ".",
     [TileType.StairsUp]: "<",
-    [TileType.StairsDown]: ">"
+    [TileType.StairsDown]: ">",
+    [TileType.DoorClosed]: "+",
+    [TileType.DoorOpen]: "'"
 };
 
 const noRenderer = { add(): void {}, remove(): void {}, clear(): void {}, updateVisibility(): void {}, setLevel(): void {} };

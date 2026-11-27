@@ -1,4 +1,5 @@
 import { canWalkAt } from "./StairCollision";
+import { canPlanPlayerStep } from "./DoorSystem";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 
 export interface Position {
@@ -60,12 +61,7 @@ export class PathfindingSystem {
                     continue;
                 }
 
-                const tile = this.level.getTile(
-                    next.x,
-                    next.y
-                );
-
-                if (!tile?.isWalkable || !canWalkAt(this.level, next.x, next.y)) {
+                if (!canPlanPlayerStep(this.level, next.x, next.y)) {
                     continue;
                 }
 
@@ -106,7 +102,7 @@ export class PathfindingSystem {
             for (const direction of directions) {
                 const next = { x: current.x + direction.x, y: current.y + direction.y };
                 const key = this.getKey(next.x, next.y);
-                if (visited.has(key) || occupied.has(key) || !canWalkAt(this.level, next.x, next.y)) continue;
+                if (visited.has(key) || occupied.has(key) || !canPlanPlayerStep(this.level, next.x, next.y)) continue;
                 visited.add(key);
                 previous.set(key, current);
                 queue.push(next);

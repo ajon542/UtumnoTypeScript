@@ -2,7 +2,9 @@ export enum TileType {
     Wall,
     Floor,
     StairsUp,
-    StairsDown
+    StairsDown,
+    DoorClosed,
+    DoorOpen
 }
 
 // Direction is the side of the stair tile on which the entrance opens.
@@ -32,7 +34,12 @@ export class Tile {
         private readonly dungeon = false
     ) {}
 
+    public get isDoor(): boolean {
+        return this.type === TileType.DoorClosed || this.type === TileType.DoorOpen;
+    }
+
     public get isWalkable(): boolean {
-        return this.type === TileType.Floor || (!this.dungeon && this.type !== TileType.Wall);
+        return this.type === TileType.Floor || this.type === TileType.DoorOpen ||
+            (!this.dungeon && (this.type === TileType.StairsUp || this.type === TileType.StairsDown));
     }
 }

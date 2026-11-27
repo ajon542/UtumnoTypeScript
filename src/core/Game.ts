@@ -25,6 +25,7 @@ import { TownGenerator } from "../dungeon/TownGenerator";
 import { ShopSystem } from "../systems/ShopSystem";
 import { DungeonLevel } from "../dungeon/DungeonLevel";
 import { TileType, VisibilityState } from "../dungeon/Tile";
+import { changeAdjacentDoor } from "../systems/DoorSystem";
 import { stairAtEntrance } from "../systems/StairFootprint";
 import { Player } from "../entities/Player";
 import { Camera } from "../rendering/Camera";
@@ -988,6 +989,10 @@ export class Game {
             this.debugChangeDepth(-1);
             return;
         }
+        if (event.key.toLowerCase() === "c" && !event.repeat) {
+            this.closeNearbyDoor();
+            return;
+        }
         if (event.key.toLowerCase() === "e" && !event.repeat) {
             if (!this.playerActionClock.isReady) return;
             if (this.checkStairs()) {
@@ -1507,6 +1512,37 @@ export class Game {
         return true;
     }
 
+    private doorOccupied(x: number, y: number): boolean {
+        return this.monsters.some(m => !m.isDead && m.x === x && m.y === y) ||
+            !!this.monsterRenderers?.getMonsterLeaving?.(x, y) ||
+            !!this.treasureChestSystem.getChestAt(x, y) ||
+            this.groundItemSystem.listPositions().some(p => p.x === x && p.y === y);
+    }
+
+    private closeNearbyDoor(): void {
+        if (this.depth <= 0 || this.level.terrainStyle !== "standard" || this.activePlayerStep ||
+            !this.playerActionClock.isReady || this.player.isParalyzed || this.player.isConfused) return;
+        const nearby = [];
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue;
+            const tile = this.level.getTile(this.player.x + dx, this.player.y + dy);
+            if (tile?.type === TileType.DoorOpen && tile.visibility === VisibilityState.Visible) nearby.push(tile);
+        }
+        if (nearby.length !== 1) {
+            this.hud.showItemNotice(nearby.length ? "Move beside just one open door to close it." : "No nearby open door.");
+            return;
+        }
+        if (!changeAdjacentDoor(this.level, this.player, nearby[0], false, (x,y) => this.doorOccupied(x,y))) {
+            this.hud.showItemNotice("The doorway is obstructed.");
+            return;
+        }
+        this.playerActionClock.tryMove();
+        this.input.clear();
+        this.combatTarget = null;
+        this.refreshLightVisibility();
+        this.hud.showItemNotice("You close the door.");
+    }
+
     private movePlayer(deltaX: number, deltaY: number): void {
         if (this.player.isParalyzed) return;
         if (!this.playerActionClock.isReady) return;
@@ -1517,6 +1553,14 @@ export class Game {
         this.setPlayerTravelFacing(deltaX, deltaY);
         const targetX = this.player.x + deltaX;
         const targetY = this.player.y + deltaY;
+        if (this.level?.getTile?.(targetX, targetY)?.type === TileType.DoorClosed) {
+            if (this.activePlayerStep || !changeAdjacentDoor(this.level, this.player, {x:targetX,y:targetY},
+                true, (x,y) => this.doorOccupied(x,y))) return;
+            this.playerActionClock.tryMove();
+            this.refreshLightVisibility();
+            this.hud.showItemNotice("You open the door.");
+            return;
+        }
         const monster = this.monsters.find(
             monster => !monster.isDead && monster.x === targetX && monster.y === targetY
         ) ?? this.monsterRenderers?.getMonsterLeaving?.(targetX,targetY);
